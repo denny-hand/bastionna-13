@@ -89,14 +89,24 @@ class Figure {
   dispose() { this.root.removeFromParent(); this.sets.flat().forEach(g => g.dispose()); this.cup.geometry.dispose(); this.mesh.skeleton.dispose(); }
 }
 
+// Форма патруля (patrol.js): ткань, окрашенная чистым зелёным, становится пиксельным камуфляжем; у оливковой футболки ремень; на левом плече флажок
+const CAMO = `varying float vRo; varying vec3 vBP;
+  float cmH(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
+  float cmN(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec2 e=vec2(0.,1.); return mix(mix(mix(cmH(i),cmH(i+e.yxx),f.x),mix(cmH(i+e.xyx),cmH(i+e.yyx),f.x),f.y),mix(mix(cmH(i+e.xxy),cmH(i+e.yxy),f.x),mix(cmH(i+e.xyy),cmH(i+e.yyy),f.x),f.y),f.z); }
+  void uniformed(inout vec3 c){ bool cm=c.g>.03&&max(c.r,c.b)<(vBP.y>.13?.80:.12)*c.g&&c.g>.12, ol=!cm&&abs(c.r/max(c.g,.001)-.83)<.05&&abs(c.b/max(c.g,.001)-.50)<.05; if(!cm&&!ol) return;
+    if(cm){ vec3 q=floor(vBP/.0085), j=vec3(cmH(q),cmH(q+9.),cmH(q+17.))-.5; float a=cmN(q*vec3(.17,.12,.17)+j*.9), b=cmN(q*vec3(.21,.15,.21)+40.+j*.9), d=cmN(q*vec3(.26,.19,.26)+80.+j);
+      vec3 k=vec3(.40,.35,.22); if(a>.52) k=vec3(.235,.225,.130); if(b>.60) k=vec3(.105,.120,.062); if(d>.70) k=vec3(.120,.085,.050); c=k*c.g/.55; }
+    else if(vBP.y>.893&&vBP.y<.928) c=vec3(.018);
+    if(vBP.x>.226&&abs(vBP.z+.012)<.027&&vBP.y>1.262&&vBP.y<1.298) c=vBP.y>1.28?vec3(.02,.12,.50):vec3(.80,.55,.03); }
+`;
 function materials(ctx, own) { // own: уже готовая фактура ткани; у каждого набора свои носки и обувь
   const wr = own ?? bakeShader(ctx.renderer, `vec3 pattern(vec2 uv){ vec2 w=vec2(noise(uv*4.,vec2(4.)),noise(uv*4.+7.,vec2(4.))); float a=fbm(uv*vec2(5.,11.)+w,vec2(5.,11.),4), r=1.-abs(2.*fbm(uv*vec2(7.,5.)+w*1.5+3.,vec2(7.,5.),3)-1.); vec2 k=abs(fract(uv*vec2(160.))-.5); return vec3(.55*a+.38*pow(r,4.)+.05*(k.x+k.y)); }`, { w: 512, h: 512, mx: .5, my: .5, data: true });
   const uShoe = { value: 1 }, uSock = { value: new THREE.Color() };
   const mk = inside => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, bumpMap: wr, bumpScale: 1.4 }); if (inside) indoor(m); const old = m.onBeforeCompile, key = m.customProgramCacheKey;
     m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.uniforms.uShoe = uShoe; s.uniforms.uSock = uSock;
-      s.vertexShader = 'attribute vec2 aX; varying float vRo; uniform float uShoe; uniform vec3 uSock;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRo=aX.y; transformed-=objectNormal*aX.x*(1.-uShoe)*.005;').replace('#include <color_vertex>', '#include <color_vertex>\n if(aX.x>.5) vColor.rgb=mix(uSock,vColor.rgb,uShoe);');
-      s.fragmentShader = 'varying float vRo;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=vRo;'); };
-    m.customProgramCacheKey = () => (inside ? key.call(m) : 'out') + ':friend'; return m; };
+      s.vertexShader = 'attribute vec2 aX; varying float vRo; varying vec3 vBP; uniform float uShoe; uniform vec3 uSock;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRo=aX.y; vBP=position; transformed-=objectNormal*aX.x*(1.-uShoe)*.005;').replace('#include <color_vertex>', '#include <color_vertex>\n if(aX.x>.5) vColor.rgb=mix(uSock,vColor.rgb,uShoe);');
+      s.fragmentShader = CAMO + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n uniformed(diffuseColor.rgb);').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=vRo;'); };
+    m.customProgramCacheKey = () => (inside ? key.call(m) : 'out') + ':friend2'; return m; };
   return { in: mk(true), out: mk(false), uShoe, uSock, wr };
 }
 

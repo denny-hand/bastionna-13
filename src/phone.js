@@ -12,7 +12,7 @@ export default function phone(ctx) {
     home() { body.className = ''; const on = ctx.alarm?.on; main.innerHTML = `<p class="clock">${time()}</p><p class="date" lang="ru">${on ? 'Воздушная тревога' : 'Тихо. Можно кофейку'}</p><div class="apps"><button data-go="alarm" class="app-alarm ${on ? 'on' : ''}">${BELL}Тривога</button><button data-go="call" lang="ru">${CALL}${RU[mate()]}</button></div>`; },
     alarm() { const on = ctx.alarm?.on; body.className = `app-alarm ${on ? 'on' : ''}`; main.innerHTML = `<div class="ring">${BELL}</div><h3>${on ? 'Повітряна тривога' : 'Тривоги немає'}</h3><p>${on ? 'Пройдіть в укриття. Підвал: кут будинку, з боку двору.' : 'м. Київ. Стежимо за небом.'}</p>${on ? '' : `<button class="wide" data-go="drill">Навчальна тривога</button>`}`; },
     call() { body.className = 'app-call'; const n = RU[mate()]; main.lang = 'ru'; main.innerHTML = `<div class="face">${n[0]}</div><h3>${n}</h3><p>Звоним…</p><button class="wide end" data-go="home">Сбросить</button>`; tone(425, .1, .9); tone(425, 2, .5);
-      later(() => { const r = ctx.friend?.come?.() ?? 'busy', L = ctx.friend?.line?.(r === 'ok' ? 'call' : r === 'near' ? 'callNear' : 'callBusy') ?? 'Бегу!'; main.innerHTML = `<div class="face">${n[0]}</div><h3>${n}</h3><p>0:01</p><p class="said">${L}</p>`; later(close, 2.3); }, 2.3); },
+      later(() => { const r = ctx.friend?.come?.() ?? 'busy', L = ctx.friend?.line?.(r === 'ok' ? 'call' : r === 'near' ? 'callNear' : 'callBusy') ?? 'Бегу!'; main.innerHTML = `<div class="face">${n[0]}</div><h3>${n}</h3><p>0:01</p><p class="said">${L}</p>`; ctx.voice?.(n, L); later(close, 2.3); }, 2.3); },
     drill() { ctx.alarm?.start?.(true); close(); },
   };
   function go(k) { stop(); page = k; draw[k](); clock.textContent = time(); }

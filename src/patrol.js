@@ -13,9 +13,10 @@ const FIRST = [65, 110], PAUSE = [120, 240];        // секунды до пе�
 const FAR = 440, CRUISE = 13, SLOW = 5.6;           // откуда выезжает из дымки, м; скорость вдали и рядом с героем, м/с
 const SEE = 28, SIDE = -.26, NOTICE = .35;          // дальность взгляда, косинус угла от носа (около 105 градусов), сколько надо видеть, с
 const REACT = 2.2, RUN = 3.75, WALK = 1.7;          // запас героя, с; бег двоих (герой бежит 4.3) и шаг, м/с
-const LOOK = [
-  { name: 'one', long: 1, cap: '#4a4f39', spots: '#3f4531', height: 1.82, build: 1.08, skin: '#d3a283', eyes: '#5d6470', hair: { color: '#3b4030', top: .026, side: .021, back: .022, line: 0, wave: 0 }, beard: { amount: .35, len: .002 }, mustache: { amount: .5, len: .003 }, shirt: '#565b43', pants: '#4e533e', shoes: '#2b2a27', sole: '#1d1c1a', socks: '#2b2a27' },
-  { name: 'two', long: 1, cap: '#50543f', spots: '#454a36', height: 1.76, build: 1, skin: '#dcae90', eyes: '#6a5a40', hair: { color: '#43483a', top: .024, side: .020, back: .021, line: 0, wave: 0 }, beard: { amount: 0, len: 0 }, mustache: { amount: 0, len: 0 }, shirt: '#5c604a', pants: '#545842', shoes: '#33302b', sole: '#1f1e1b', socks: '#33302b' }];
+const CAMO = '#00c400'; // чистый зелёный: шейдер фигуры (friend.js) кладёт сюда пиксельный камуфляж
+const LOOK = [ // один в полной форме, второй в оливковой футболке; у обоих кепи с козырьком и песочные ботинки
+  { name: 'one', long: 1, cap: CAMO, height: 1.82, build: 1.08, skin: '#d3a283', eyes: '#5d6470', hair: { color: '#3a2d22', top: .024, side: .008, back: .009, line: 0, wave: 0 }, beard: { amount: .45, len: .002 }, mustache: { amount: .5, len: .003 }, shirt: CAMO, pants: CAMO, loose: .010, shoes: '#96794f', sole: '#5f5038', socks: '#96794f' },
+  { name: 'two', long: 0, cap: CAMO, height: 1.77, build: 1.04, skin: '#dcae90', eyes: '#6a5a40', hair: { color: '#5a4632', top: .022, side: .007, back: .008, line: 0, wave: 0 }, beard: { amount: 0, len: 0 }, mustache: { amount: 0, len: 0 }, shirt: '#4e553d', pants: CAMO, loose: .010, shoes: '#a08259', sole: '#66563d', socks: '#a08259' }];
 
 export default async function (ctx) {
   const { scene, camera, PLAN, state, query } = ctx, { BLD, SHOP } = PLAN, tick = () => new Promise(r => setTimeout(r));
@@ -189,6 +190,7 @@ export default async function (ctx) {
   me.visit = visit;
   function atDoor(dt, p) { if (p && !p.active || state.patrol === false) { for (const m of team) stow(m); return set('away'); }
     if ((knockT -= dt) <= 0 && knocks < 4) { knocks++; knockT = rr(5.5, 8); rap(); if (knocks > 1) setTimeout(() => { if (mode === 'door' && !p.paused) say('one', pick(lines('door')), 2.6); }, 900); }
+    uCab.value = .42; // светит плафон площадки
     for (const m of team) { m.y = YL; m.fig.S.talk = clock - saidAt < 1.6 && !m.i ? 1 : 0; show(m, dt, eyeV.set(1.2, YL + 1.5, 5.95)); m.fig.mesh.geometry = m.fig.geo[0]; }
     const E = entry(); if (E?.to && p && hypot(p.x - 1.3, p.z - 5.95) < 3.2) { V.dir = -1; V.x = -20; V.z = lane(V.x, -1); V.v = 8; V.yaw = -PI / 2; survey(); caught(p); scene3.l = pick(lines('opened')) ?? scene3.l; scene3.over = true; return; }
     if (T > 34 || !inFlat(p)) { if (inFlat(p)) say('two', pick(lines('leave')), 2.4); for (const m of team) stow(m); nextKnock = rr(480, 840); set('away'); } }
