@@ -1,7 +1,7 @@
 // Персонаж от первого лица: ходьба, столкновения, высота, взаимодействие, выключатели.
 // Интерфейс (ui.js) общается с ним через ctx.player.
 const BODY_R = 0.22, R = BODY_R;           // радиус
-const HEIGHT = { denis: 1.75, vlados: 1.75 }, BROW = 0.07; // рост героев, пока friend.js не дал ctx.heroes[герой] = { height, eye }; глаза ниже макушки на BROW
+const HEIGHT = { denis: 1.65, vlados: 1.75 }, BROW = 0.07; // рост героев, пока friend.js не дал ctx.heroes[герой] = { height, eye }; глаза ниже макушки на BROW
 const LOW = 0.12;                          // порожек ниже этого не мешает
 const STEP_UP = 0.5, STEP_DOWN = 0.35;     // подъём по договору; вниз «прилипаем» к ступеням
 const WALK = 2.0, RUN = 4.3, G = 9.8, MAX_MOVE = 0.08;
@@ -203,9 +203,10 @@ export default function (ctx) {
       trail.length = 0; put(s.x, YF, s.z, 0, -0.04); return;
     }
     if (where !== 'start') while (trail.length) { const t = trail.pop(); if (free(t.x, t.z, t.y)) { put(t.x, t.y, t.z); return; } }
-    const s = findFree(START.x, START.z, land0(START.x, START.z), 4, () => true) || START, y = land0(s.x, s.z), [lx, ly, lz] = START.look, dx = lx - s.x, dz = lz - s.z;
+    const w = ctx.room?.slot ?? 0, sx = START.x + w * .7, sz = START.z + w * .7; // в комнате с друзьями встаём рядом, а не друг в друге
+    const s = findFree(sx, sz, land0(sx, sz), 4, () => true) || START, y = land0(s.x, s.z), [lx, ly, lz] = START.look, dx = lx - s.x, dz = lz - s.z;
     trail.length = 0; put(s.x, y, s.z, Math.atan2(-dx, -dz), Math.atan2(ly - y - EYE, Math.hypot(dx, dz)));
-    const D = ctx.doors?.entry; if (D?.to) { D.to = 0; D.box.off = D.wait = true; } // путь начинается с закрытой квартиры
+    const D = ctx.doors?.entry; if (D?.to && !ctx.room?.on) { D.to = 0; D.box.off = D.wait = true; } // путь начинается с закрытой квартиры
   }
   function remember() {
     if (!p.active || !p.grounded || scripted || stuck || under?.bouncy) return;

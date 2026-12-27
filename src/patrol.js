@@ -109,7 +109,7 @@ export default async function (ctx) {
   const me = ctx.patrol = { get state() { return mode; }, pos, speed: 0, near: false, team, safe, go: (from = FAR, dir = random() < .6 ? -1 : 1) => launch(from, dir) };
   const set = s => { if (mode === s) return; mode = s; T = 0; ctx.emit('patrol', s); };
   const local = (lx, lz) => { const c = cos(V.yaw), s = sin(V.yaw); return [V.x + lx * c + lz * s, V.z - lx * s + lz * c]; };
-  const lines = k => ctx.friend?.patrolSay?.[k], names = { one: 'Старший', two: 'Второй' }, heroName = () => state.hero === 'vlados' ? 'Владос' : 'Денис';
+  const lines = k => ctx.friend?.patrolSay?.[k], names = { one: 'Старший', two: 'Второй' }, heroName = () => ctx.heroes?.[state.hero]?.ru ?? 'Денис';
   const say = (who, text, time = 2.4) => { if (!text) return; saidAt = clock; ctx.talk?.say?.({ who: who === 'hero' ? heroName() : ctx.friend?.patrolSay?.names?.[who] ?? names[who] ?? who, text, time }); };
   const openDoor = o => { if (doorTo === +o) return; doorTo = +o; const [x, z] = local(-1, .3); ctx.emit('patrolDoor', { open: o, pos: { x, y: pos.y, z } }); };
   // полоса: к дому едем носом в -x, от дома дальней стороной; стоящее на проезжей части объезжаем

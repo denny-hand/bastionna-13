@@ -36,13 +36,13 @@ export default function life(ctx) {
   if (ctx.query.has('cam') || !ctx.player) return;
 
   // ================= СОН =================
-  const p = ctx.player, F = () => ctx.friend, hero = () => state.hero === 'vlados' ? 'Владос' : 'Денис', own = () => state.hero === 'vlados' ? 'vlados' : 'denis';
+  const p = ctx.player, F = () => ctx.friend, hero = () => ctx.heroes?.[state.hero]?.ru ?? 'Денис', own = () => state.hero === 'vlados' ? 'vlados' : 'denis';
   const say = (text, time = 3) => ctx.talk?.say?.({ who: hero(), text, time }), any = a => a[Math.random() * a.length | 0], nap = s => new Promise(r => setTimeout(r, s * 1000));
   const veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;background:#07070a;opacity:0;pointer-events:none;z-index:4;transition:opacity .8s'; document.body.append(veil);
   ctx.fade = k => { veil.style.opacity = k; return nap(.85); };
   let asleep = false;
   async function sleep(x, z, top) {
-    if (asleep || p.ride) return; if (ctx.alarm?.on) return void say('Тревога. Не до сна.');
+    if (asleep || p.ride) return; if (ctx.room?.on) return void say('Какой сон, ребята пришли.'); if (ctx.alarm?.on) return void say('Тревога. Не до сна.');
     asleep = true; let run = 1; const eye = ctx.heroes?.[state.hero]?.eye ?? 1.65; ctx.on('restart', () => { run = 0; });
     try { p.move({ x, z, y: top + .32 - eye, duration: 1.3, hold: true }); await nap(1.7); await ctx.fade(1); if (!run) return;
       const h = state.hour, day = h >= 9 && h < 17; state.hour = day ? h + 2 : 8; if (!day) state.lamps = Object.fromEntries(Object.keys(state.lamps).map(k => [k, false])); state.preset = null; ctx.emit('state'); await nap(1.4);

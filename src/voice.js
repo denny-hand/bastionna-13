@@ -1,12 +1,12 @@
 // Голоса: смешное бормотание, пока идёт реплика. Каждый слог это гудок с двумя формантами своей гласной, согласные щёлкают и шипят.
 export default function voice(ctx) {
   const F = { а: [760, 1250], я: [700, 1500], о: [480, 880], ё: [470, 1250], у: [320, 680], ю: [320, 1150], э: [560, 1750], е: [480, 1850], и: [300, 2250], ы: [330, 1500], і: [300, 2250], ї: [300, 2300], є: [480, 1850] };
-  const WHO = { Денис: { f: 138, k: 1, v: .9, d: .088 }, Владос: { f: 222, k: 1.17, v: .75, d: .080 }, Касса: { f: 262, k: 1.2, v: .6, d: .076 } }, REST = { f: 84, k: .86, v: 1, d: .098, dry: 1 }; // остальные это военные: низко и сухо
+  const WHO = { Денис: { f: 138, k: 1, v: .9, d: .088 }, Владос: { f: 222, k: 1.17, v: .75, d: .080 }, Романыч: { f: 112, k: .93, v: .95, d: .094 }, Даныч: { f: 164, k: 1.06, v: .85, d: .082 }, Касса: { f: 262, k: 1.2, v: .6, d: .076 } }, REST = { f: 84, k: .86, v: 1, d: .098, dry: 1 }; // остальные это военные: низко и сухо
   let end = 0, last = null, noise = null;
   function parse(text) { // слоги, паузы и интонация
     const out = [], t = text.toLowerCase(); let c = ''; for (const s of t) { if (F[s]) { out.push({ v: s, c }); c = ''; } else if (/[а-яґ]/.test(s)) c += s; else if (/[.,!?…:;]/.test(s)) { if (out.length) out.at(-1).gap = s === ',' ? .07 : .15; if (out.length) out.at(-1).mark = s; c = ''; } else if (s === ' ' && out.length) out.at(-1).gap = Math.max(out.at(-1).gap ?? 0, .018); } return out; }
   ctx.voice = (who, text) => {
-    const a = ctx.audioCtx, to = ctx.sound?.out; if (!a || !to || a.state !== 'running' || ctx.sound.on === false || !text) return; const P = WHO[who] ?? REST, S = parse(text), me = who === (ctx.state.hero === 'vlados' ? 'Владос' : 'Денис');
+    const a = ctx.audioCtx, to = ctx.sound?.out; if (!a || !to || a.state !== 'running' || ctx.sound.on === false || !text) return; const P = WHO[who] ?? REST, S = parse(text), me = who === (ctx.heroes?.[ctx.state.hero]?.ru ?? 'Денис');
     if (!noise) { noise = a.createBuffer(1, a.sampleRate * .3, a.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     // новая реплика ждёт хвост прежней не больше полусекунды, дальше перебивает
     let t = a.currentTime + .03; if (end > t) { const w = Math.min(end - t, .5); t += w; last?.gain.setTargetAtTime(0, t - .02, .012); }

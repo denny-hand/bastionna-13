@@ -1,6 +1,6 @@
 // Интерфейс: обложка, настройки, план, подсказки, снимки, качество картинки.
 const KEY = 'kvartira.settings';
-const NAME = { denis: 'Denis', vlados: 'Vlados' };
+const NAME = { denis: 'Denis', vlados: 'Vlados' }; // Романыч и Даныч только в комнате (room.js)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICON = {
@@ -77,7 +77,7 @@ export default function (ctx) {
     <button type="button" data-go="light">Time &amp; light</button><button type="button" data-go="set">Settings</button>
     <button type="button" data-go="help">Controls</button><button type="button" data-go="start">Back to the start</button>
     <button type="button" data-go="flat" hidden>Straight to the flat</button>
-    <button type="button" data-go="hero"></button>
+    <button type="button" data-go="hero"></button><button type="button" data-go="room" hidden>Leave the room</button>
     <button type="button" data-go="cover">Title screen</button></nav>
     <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data © OpenStreetMap contributors. Terrain: Copernicus DEM © DLR, Airbus; GEDTM30</a></section>
   <section id="help" class="sheet" role="dialog" aria-label="Controls" hidden><header><h2>Controls</h2><button type="button" class="close" aria-label="Close controls">${ICON.close}</button></header><div class="body"></div></section>
@@ -225,13 +225,14 @@ export default function (ctx) {
     // 'restart': путь начат заново из меню; сцены бросают своё и снимают паузу
     start: () => { talk.close(); ctx.emit('restart'); p.respawn('start'); closeMenu(); }, flat: () => { talk.close(); ctx.emit('restart'); p.respawn('flat'); closeMenu(); }, cover: goOut,
     hero: () => { setHero(other()); ctx.emit('restart'); p.respawn('start'); closeMenu(); },
+    room: () => { closeMenu(); ctx.room?.leave(); },
   };
   for (const b of all) {
     b.addEventListener('click', () => { item = items.indexOf(b); GO[b.dataset.go](); });
     b.addEventListener('pointermove', e => { const n = items.indexOf(b); if (e.pointerType === 'mouse' && item !== n) pickItem(n); });
   }
   // «Straight to the flat» появляется, когда человек один раз дошёл сам
-  const known = () => { all.find(b => b.dataset.go === 'flat').hidden = !opts.been; items = all.filter(b => !b.hidden); };
+  const known = () => { const go = k => all.find(b => b.dataset.go === k), r = !!ctx.room?.on; go('hero').hidden = r; go('room').hidden = !r; go('flat').hidden = !opts.been; items = all.filter(b => !b.hidden); };
   known();
   // ---------- за кого играем ----------
   const other = () => state.hero === 'denis' ? 'vlados' : 'denis';
@@ -252,17 +253,20 @@ export default function (ctx) {
     p.leave();                             // за рулём героя не меняем: сначала выходит
     talk.close(); state.hero = opts.hero = h; heroShown(); ctx.emit('hero'); save();
   }
-  $('who').addEventListener('change', e => setHero(e.target.value));
+  $('who').addEventListener('change', e => ctx.room?.on ? ctx.room.pick(e.target.value) : setHero(e.target.value));
+  // комната: герой на время, в настройки не пишем; null возвращает своего
+  ctx.setHero = h => { h ??= opts.hero; if (h !== state.hero) { p.leave(); talk.close(); state.hero = h; ctx.emit('hero'); } heroShown(); };
+  ctx.on('room', known);
   cover.addEventListener('keydown', e => { // стрелки выбирают героя и тогда, когда выделена кнопка Start; Enter начинает
     if (p.active || enter.disabled) return;
-    if (/^Arrow/.test(e.code)) { e.preventDefault(); setHero(other()); }
+    if (/^Arrow/.test(e.code)) { if (ctx.room?.on || /^(text|button)$/.test(e.target.type) && e.target !== enter) return; e.preventDefault(); setHero(other()); }
     else if (/Enter$/.test(e.code) && e.target.name === 'hero') { e.preventDefault(); goIn(); }
   });
 
   // ---------- реплики ----------
   // ctx.talk.say({ who, text, options, time }) -> Promise<номер варианта | 0, реплика закрыта | -1, прервана>.
   // options (до 4): вопрос, игрок стоит. time: слова на ходу, уходят сами. Без обоих: закрывается по E, щелчку, касанию.
-  const talkBox = $('talk'), answers = talkBox.querySelector('div'), log = talkBox.querySelector('ol'), RU = { denis: 'Денис', vlados: 'Владос' };
+  const talkBox = $('talk'), answers = talkBox.querySelector('div'), log = talkBox.querySelector('ol'), RU = Object.fromEntries(['denis', 'vlados', 'romanych', 'danych'].map((k, i) => [k, ['Денис', 'Владос', 'Романыч', 'Даныч'][i]]));
   // переписка облачками: герой игрока справа, остальные слева; остаются последние реплики
   let fadeT; const wipe = () => { clearTimeout(fadeT); talkBox.hidden = true; log.replaceChildren(); };
   function bubble(who, text) { ctx.voice?.(who, text); const li = document.createElement('li'), was = log.lastElementChild; li.dataset.who = who; if (who === RU[state.hero]) li.className = 'me'; if (who && was?.dataset.who !== who) { const b = document.createElement('b'); b.textContent = who; li.append(b); } li.append(text); log.append(li); while (log.children.length > 4) log.firstElementChild.remove(); }
@@ -276,6 +280,7 @@ export default function (ctx) {
     done(v);
   }
   const talk = ctx.talk = {
+    chat(who, text) { clearTimeout(fadeT); bubble(who, text); talkBox.hidden = false; if (!line) { talkBox.dataset.kind = 'pass'; fadeT = setTimeout(wipe, 5000 + text.length * 60); } }, // слова живых игроков (room.js)
     get open() { return !!line; },
     close: () => endLine(-1),
     say({ who = '', text = '', options = [], time = 0 }) {

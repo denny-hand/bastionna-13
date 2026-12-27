@@ -9,12 +9,20 @@ import * as THREE from 'three';
 // Владос по описанию Дениса (27.12.2026): каре с пробором, синяя рубашка-куртка поверх чёрной футболки, красная кепка, зелёные кроксы. Denis пока догадка.
 // bob каре; hat кепка, которую снимают (Figure.wear); tee расстёгнутая куртка поверх футболки; loose свободные брюки; crocs; ring серёжка; grin изгиб губ; smile улыбка в покое
 export const LOOKS = {
-  denis: { name: 'Denis', ru: 'Денис', height: 1.80, build: 1, skin: '#d9a888', eyes: '#5b6a55', hair: { color: '#4a3324', top: .034, side: .014, back: .016, line: .2, wave: .25 },
-    beard: { amount: 0, len: 0 }, mustache: { amount: 0, len: 0 }, shirt: '#e4e0d6', pants: '#3b4a63', shoes: '#f0eee8', socks: '#54565c' },
+  denis: { name: 'Denis', ru: 'Денис', height: 1.65, build: 1, skin: '#dcab8b', eyes: '#4d3626', hair: { color: '#38261b', top: .027, side: .007, back: .010, line: .35, wave: .45 },
+    beard: { amount: 1.1, len: .005, color: '#2c1e16' }, mustache: { amount: 1, len: .003 }, long: 1, shirt: '#43202a', spots: '#582a2c', fleck: 3, collar: '#1a1a1d', pants: '#3b4a63', shoes: '#f0eee8', socks: '#54565c' },
   vlados: { name: 'Vlados', ru: 'Владос', height: 1.75, build: .92, skin: '#e8c3a8', eyes: '#6b7f86', hair: { color: '#ab835a', bob: 1 }, smile: .75, grin: 13, ring: '#dcb75c',
     beard: { amount: .62, len: .004, goat: 1, color: '#7f5c3c' }, mustache: { amount: .55, len: .0025 }, hat: '#c01a1f', long: 1, shirt: '#1f55c4', tee: '#17181b', buttons: '#1a1c24', pants: '#ddd3bd', loose: .012, shoes: '#3f9a4c', sole: '#57b163', crocs: 1, socks: '#e9e6df' },
+  // только в комнате с друзьями (room.js); внешность по описанию Дениса
+  romanych: { name: 'Romanych', ru: 'Романыч', height: 1.70, build: 1.0, skin: '#e0b59c', eyes: '#6d8496', hair: { color: '#211814', top: .024, side: .034, back: .030, line: 1, wave: .75, mane: 1 }, smile: .12,
+    beard: { amount: 1.35, len: .010, color: '#1d1512' }, mustache: { amount: 1.25, len: .006 }, shirt: '#17181b', pants: '#3a3d45', shoes: '#e4e1d8', socks: '#2b2d33' },
+  danych: { name: 'Danych', ru: 'Даныч', height: 1.90, build: .92, skin: '#dfb091', eyes: '#5d6f78', hair: { color: '#6e5138', top: .015, side: .005, back: .007, line: .3, wave: .2 }, smile: .35, ring: '#c9ccd0', shades: 1,
+    beard: { amount: .32, len: .0012, color: '#553a26' }, mustache: { amount: 1.3, len: .004 }, long: 1, shirt: '#7a9dbd', tee: '#c4c2ca', buttons: '#3a4048', pants: '#25272b', shoes: '#1c1e22', sole: '#e9e7e1', socks: '#8fb0d8' },
 };
 
+// безымянный прохожий: от него собираются кассир и патруль, сам он никого не изображает
+export const BASE = { name: 'Denis', ru: 'Денис', height: 1.80, build: 1, skin: '#d9a888', eyes: '#5b6a55', hair: { color: '#4a3324', top: .034, side: .014, back: .016, line: .2, wave: .25 },
+    beard: { amount: 0, len: 0 }, mustache: { amount: 0, len: 0 }, shirt: '#e4e0d6', pants: '#3b4a63', shoes: '#f0eee8', socks: '#54565c' };
 // ================= МЕЛОЧИ =================
 const { sin, cos, PI, abs, min, max, sqrt, hypot, atan2, exp } = Math, TAU = PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t, cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -50,7 +58,7 @@ function headD(x, y, z) { const ax = abs(x);
   d = sm(d, el(x, y, z, 0, -.052, .070, .028, .021, .020), .016);
   const my = y + .0535 - GRIN * x * x; d = sm(d, el(x, my, z, 0, .0042, .0850, .0185 * WIDE, .0046, .0078), .0045); d = sm(d, el(x, my, z, 0, -.0062, .0845, .0160 * WIDE, .0058, .0082), .0045); // губы
   return cut(d, el(x, my, z, 0, -.0006, .097, .0215 * WIDE, .0013, .009), .0022); }
-function ray(dx, dy, dz) { let r = .035; for (let i = 0; i < 26; i++) { const d = headD(dx * r, dy * r, dz * r); r -= d * .85; if (abs(d) < .00015) break; } return r; }
+export function ray(dx, dy, dz) { let r = .035; for (let i = 0; i < 26; i++) { const d = headD(dx * r, dy * r, dz * r); r -= d * .85; if (abs(d) < .00015) break; } return r; }
 
 export function build(look, q, hat) {               // q: 1 вблизи, .5 вдали; hat: снимаемая кепка на голове
   GRIN = look.grin ?? 4; WIDE = look.grin ? 1.32 : 1;
@@ -75,7 +83,7 @@ export function build(look, q, hat) {               // q: 1 вблизи, .5 в�
     return grid(nu, nv, (u, v) => { const p = at(v), a = at(max(0, v - .02)), b = at(min(1, v + .02)); T.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); N.set(...front).addScaledVector(T, -T.dot(N.set(...front))).normalize(); B.crossVectors(N, T);
       const m = o.gap ? cl((u * nu - 1) / (nu - 2)) : u, lap = o.gap && (u <= 0 || u >= 1), g = o.gap?.(p[1]), t = o.gap ? PI / 2 + g + m * (TAU - 2 * g) + (lap ? (u ? -.25 : .25) : 0) : u * TAU, ca = cos(t), sa = sin(t), x = Math.sign(ca) * abs(ca) ** e * max(0, p[3]), z = Math.sign(sa) * abs(sa) ** e * max(0, p[4]), k = (lap ? .93 : 1) + (o.wr ? o.wr * ss(1.47, 1.42, p[1]) * (vn(ca * 2.1 + 9, p[1] * 17 + sa * 1.7, sa * 2.1 + (o.seed ?? 0)) + .5 * vn(ca * 4, p[1] * 38, sa * 4 + 3)) : 0);
       return [p[0] + (B.x * x + N.x * z) * k, p[1] + (B.y * x + N.y * z) * k, p[2] + (B.z * x + N.z * z) * k]; }, w, c, o); }
-  const n = v => max(4, Math.round(v * (q < 1 ? .58 : 1))), sk = rgb(look.skin), hc = rgb(look.hair.color), F = look.build ?? 1, shirt = rgb(look.shirt), tee = look.tee ? rgb(look.tee) : shirt, bc = look.beard.color ? rgb(look.beard.color) : dark(hc, .9), loose = look.loose ?? 0, pants = rgb(look.pants), cap = look.cap && rgb(look.cap), spot = look.spots && rgb(look.spots), tint = (c, x, y, z) => spot && vn(x * 13 + 3, y * 10, z * 13 + 5) > .1 ? spot : c, capped = (x, y, z) => cap && Math.asin(y / (hypot(x, y, z) || 1)) > .34 + .10 * z / (hypot(x, z) || 1);
+  const n = v => max(4, Math.round(v * (q < 1 ? .58 : 1))), sk = rgb(look.skin), hc = rgb(look.hair.color), F = look.build ?? 1, shirt = rgb(look.shirt), tee = look.tee ? rgb(look.tee) : shirt, bc = look.beard.color ? rgb(look.beard.color) : dark(hc, .9), loose = look.loose ?? 0, pants = rgb(look.pants), cap = look.cap && rgb(look.cap), spot = look.spots && rgb(look.spots), tint = (c, x, y, z) => spot && vn(x * 13 * (look.fleck ?? 1) + 3, y * 10 * (look.fleck ?? 1), z * 13 * (look.fleck ?? 1) + 5) > .1 ? spot : c, capped = (x, y, z) => cap && Math.asin(y / (hypot(x, y, z) || 1)) > .34 + .10 * z / (hypot(x, z) || 1);
   // расстёгнутая рубашка-куртка: полотно вокруг торса, воротник, карманы с клапанами, пуговицы
   function jacket() { const J = [[0, .858, .002, .188, .132], [0, .863, .002, .195, .139], [0, .95, .004, .190, .132], [0, 1.05, .004, .183, .126], [0, 1.15, .003, .184, .127], [0, 1.25, .004, .194, .132], [0, 1.33, 0, .199, .128], [0, 1.39, -.006, .194, .114], [0, 1.434, -.012, .168, .099], [0, 1.462, -.016, .118, .085], [0, 1.482, -.018, .080, .073]];
     const gap = y => y > 1.40 ? lerp(.20, .52, ss(1.40, 1.48, y)) : lerp(.42, .20, ss(.84, 1.34, y)), sh = (x, y, z, k = 1) => dark(shirt, k * (.95 + .09 * vn(x * 8, y * 7, z * 8)));
@@ -92,7 +100,7 @@ export function build(look, q, hat) {               // q: 1 вблизи, .5 в�
   // ---------- футболка ----------
   const trunk = (x, y, z) => { const a = ss(.92, 1.10, y), b = ss(1.08, 1.27, y), g = (1 - ss(.86, .99, y)) * ss(.02, .10, abs(x)) * ss(-.04, .06, z) * .6, h = ss(.10, .20, abs(x)) * ss(1.30, 1.40, y) * .35, L = x > 0 ? ID.uarmL : ID.uarmR; return [[x > 0 ? ID.thighL : ID.thighR, g], [0, max(0, 1 - a - g)], [1, a * (1 - b)], [2, b * (1 - h)], [L, b * h]]; };
   tube([[0, .868, .004, .176, .118], [0, .872, .004, .183 * F, .125 * F], [0, .95, .006, .178 * F, .122 * F], [0, 1.05, .004, .165 * F, .112 * F], [0, 1.15, .003, .169 * F, .113 * F], [0, 1.25, .004, .181, .119], [0, 1.33, .000, .187, .116], [0, 1.39, -.006, .184, .102], [0, 1.430, -.012, .160, .088], [0, 1.458, -.016, .112, .076], [0, 1.480, -.018, .072, .065], [0, 1.488, -.018, .0655, .061], [0, 1.488, -.018, .060, .056], [0, 1.466, -.018, .058, .053]],
-    n(24), 1.35, trunk, (x, y, z) => dark(tint(tee, x, y, z), y > 1.476 ? .86 : .97 + .05 * vn(x * 9, y * 9, z * 9)), { cloth: 1.05, sq: 2.35, wr: .018 });
+    n(24), 1.35, trunk, (x, y, z) => look.collar && y > 1.45 ? rgb(look.collar) : dark(tint(tee, x, y, z), y > 1.476 ? .86 : .97 + .05 * vn(x * 9, y * 9, z * 9)), { cloth: 1.05, sq: 2.35, wr: .018 });
   if (look.tee) jacket();
   for (const s of [1, -1]) { const S = s > 0 ? 'L' : 'R', A = ID['uarm' + S], FA = ID['farm' + S], H = ID['hand' + S], X0 = .182 * s, Z = -.012;
     const sleeve = (x, y) => { const t = ss(.11, .20, abs(x)) * (1 - .35 * ss(1.38, 1.46, y)); return [[A, t], [2, 1 - t]]; };
@@ -108,7 +116,7 @@ export function build(look, q, hat) {               // q: 1 вблизи, .5 в�
     // ---------- нога ----------
     const TH = ID['thigh' + S], SH = ID['shin' + S], FT = ID['foot' + S], lx = .09 * s;
     tube([[lx * .80, .965, .002, .040, .05], [lx * .92, .935, .002, .082 * F, .100 * F], [lx, .85, .000, .086 * F, .103 * F], [lx, .74, .002, .078 * F, .092 * F], [lx, .62, .004, .067, .077], [lx, .50, .004, .060, .068], [lx, .40, -.004, .059, .068], [lx, .26, -.006, .055, .063], [lx, .13, -.004, .053, .061], [lx, .075, .000, .056, .066], [lx, .060, .002, .056, .067], [lx, .064, .002, .046, .055], [lx, .10, 0, .038, .045]].map(q => { const k = loose * ss(.80, .5, q[1]); return [q[0], q[1], q[2], q[3] + k, q[4] + k * 1.2]; }),
-      n(13), 1.35, (x, y) => y > .75 ? zone(y, .86, .99, 0, TH) : zone(y, .43, .57, TH, SH), (x, y, z) => dark(tint(pants, x, y, z), y < .078 && y > .064 ? .78 : .95 + .07 * vn(x * 11, y * 7, z * 11) + (z > .05 && y > .55 && y < .8 ? .07 : 0)), { cloth: .42, wr: .03, seed: s * 3 });
+      n(13), 1.35, (x, y) => y > .75 ? zone(y, .86, .99, 0, TH) : zone(y, .43, .57, TH, SH), (x, y, z) => dark((look.fleck ? c => c : tint)(pants, x, y, z), y < .078 && y > .064 ? .78 : .95 + .07 * vn(x * 11, y * 7, z * 11) + (z > .05 && y > .55 && y < .8 ? .07 : 0)), { cloth: .42, wr: .03, seed: s * 3 });
     // стопа: кольца по z, подошва плоская
     const sole = rgb(look.sole ?? '#e9e6df'), sh = rgb(look.shoes), R = [[-.074, 0, .045, .02], [-.070, .020, .070, .012], [-.055, .032, .096, .004], [-.015, .036, .112, 0], [.03, .037, .100, 0], [.075, .042, .078, 0], [.12, .0465, .060, 0], [.155, .043, .050, .003], [.18, .031, .040, .010], [.192, .012, .028, .016], [.194, 0, .022, .02]];
     grid(n(13), n(12), (u, v) => { const m = R.length - 1, t = v * m, i = min(m - 1, Math.floor(t)), g = k => R[cl(k, 0, m)], a = [0, 1, 2, 3].map(k => cr(g(i - 1)[k], g(i)[k], g(i + 1)[k], g(i + 2)[k], t - i)), p = u * TAU, c = cos(p), d = sin(p), y0 = max(0, a[3]), h = max(.001, a[2] - y0); if (look.crocs) { const w = ss(.02, .10, a[0]); a[1] *= 1.06 + .14 * w; a[2] *= 1 + .14 * w; }
@@ -155,10 +163,10 @@ export function build(look, q, hat) {               // q: 1 вблизи, .5 в�
     for (const f of [0, 1]) grid(n(14), 4, (u, v) => { const a = lerp(-1.0, 1.0, u), e = EC(a) + .035, d = [sin(a) * cos(e), sin(e), cos(a) * cos(e)], r = ray(...d) + .020, o = .072 * v * max(0, cos(a * 1.57)) ** .7; return [d[0] * r * HS * (1 + .06 * v), HY + (d[1] * r - .020 * v * v - .010 * v * (a * a) - f * .004) * HS, (d[2] * r + o) * HS]; }, 4, dark(h, f ? .5 : .84), { open: 1, rough: .85, flip: f, ref: [0, HY - .3, 0] }); }
   // ---------- волосы: оболочка над линией роста ----------
   if (look.hair.bob) bob(); else {
-  const hr = look.hair, line = a => { a = abs(a) * 180 / PI; const K = [[0, 46 + 8 * hr.line], [28, 47 + 10 * hr.line], [48, 38 + 8 * hr.line], [60, 16], [70, 2], [80, -10], [84, 8], [97, 12], [112, -4], [130, -24], [180, -33]]; for (let i = 1; i < K.length; i++) if (a <= K[i][0]) return lerp(K[i - 1][1], K[i][1], ss(0, 1, (a - K[i - 1][0]) / (K[i][0] - K[i - 1][0]))) * PI / 180; return -.55; };
-  const thick = (d) => { const m = d[4] - line(d[3]), up = ss(.35, 1.0, d[4]), bk = ss(1.7, 2.6, abs(d[3])), t = lerp(lerp(hr.side, hr.back, bk), hr.top, up), front = 1 + .35 * ss(.9, .2, abs(d[3])) * up * ss(1.45, .9, d[4]); return [m, t * front]; };
+  const hr = look.hair, line = a => { a = abs(a) * 180 / PI; const K = hr.mane ? [[0, 57], [22, 53], [38, 40], [50, 18], [58, 0], [70, -6], [88, -4], [104, -14], [122, -34], [180, -42]] : [[0, 46 + 8 * hr.line], [28, 47 + 10 * hr.line], [48, 38 + 8 * hr.line], [60, 16], [70, 2], [80, -10], [84, 8], [97, 12], [112, -4], [130, -24], [180, -33]]; for (let i = 1; i < K.length; i++) if (a <= K[i][0]) return lerp(K[i - 1][1], K[i][1], ss(0, 1, (a - K[i - 1][0]) / (K[i][0] - K[i - 1][0]))) * PI / 180; return -.55; };
+  const thick = (d) => { const m = d[4] - line(d[3]), up = ss(.35, 1.0, d[4]), bk = ss(1.7, 2.6, abs(d[3])), t = lerp(lerp(hr.side, hr.back, bk), hr.top, up), front = 1 + .35 * ss(.9, .2, abs(d[3])) * up * ss(1.45, .9, d[4]); if (hr.mane) return [m, t * (1 - .5 * exp(-((d[0] / .035) ** 2)) * ss(-.5, 0, d[2]) * up)]; return [m, t * front]; }; // mane: пробор посередине, волны до ушей
   grid(n(44), n(20), (u, v) => { const t = u * 2 - 1, a = PI * (.7 * t + .3 * t * t * t), e = lerp(cap ? min(line(a) - .05, .36 + .10 * cos(a)) : line(a) - .05, PI / 2, v ** .85), d = [sin(a) * cos(e), sin(e), cos(a) * cos(e), a, e], [m, k] = thick(d), w = hr.wave, f = 13 + 22 * w;
-      const st = .5 + .5 * vn(d[0] * 26 + 3, d[1] * 9, d[2] * 26), cu = vn(d[0] * f, d[1] * f + 7, d[2] * f), r = ray(d[0], d[1], d[2]) + (capped(...d) ? .019 : m < 0 ? -.002 : k * ss(-.02, .30, m) * lerp(.80 + .28 * st, .85 + .45 * cu, w) + .0012); return [d[0] * r * HS, HY + d[1] * r * HS, d[2] * r * HS]; }, 4,
+      const st = .5 + .5 * vn(d[0] * 26 + 3, d[1] * 9, d[2] * 26), cu = vn(d[0] * f, d[1] * f + 7, d[2] * f), r = ray(d[0], d[1], d[2]) + (capped(...d) ? .019 : m < 0 ? -.002 : k * ss(-.02, hr.mane ? .13 : .30, m) * lerp(.80 + .28 * st, .85 + .45 * cu, w) + .0012); return [d[0] * r * HS, HY + d[1] * r * HS, d[2] * r * HS]; }, 4,
     (x, y, z) => { if (capped(x, y - HY, z)) return dark(cap, .96 + .06 * vn(x * 30, y * 30, z * 30)); const a = vn(x * 210, y * 34, z * 210), b = vn(x * 60 + 5, y * 20, z * 60); return dark(hc, cl(.92 + .28 * a + .22 * b, .5, 1.45)); }, { rough: .72, ref: [0, HY, 0] }); }
 
   if (cap) grid(n(16), 4, (u, v) => { const a = lerp(-1.0, 1.0, u), e = .455 - .05 * v, d = [sin(a) * cos(e), sin(e), cos(a) * cos(e)], r = ray(...d) + .0185, o = .062 * v * cos(a * 1.35); return [d[0] * r * HS, HY + (d[1] * r - .016 * v * v) * HS, (d[2] * r + o) * HS]; }, 4, dark(cap, .8), { open: 1, ref: [0, HY - .3, 0] });

@@ -134,14 +134,15 @@ export default function (ctx) {
 
   // ---------- сел, вышел ----------
   const world = (a, b, o = V()) => o.set(D.x + cos(D.yaw) * a + sin(D.yaw) * b, 0, D.z - sin(D.yaw) * a + cos(D.yaw) * b);
-  const seatM = new THREE.Matrix4(), off = V(), door = { pos: V(), r: 1.9, aim: 1.1, off: false, label: () => ctx.friend?.out && close(ctx.friend) ? 'Get in the Mini together' : 'Get in the Mini', act: () => getIn() };
+  let shutD = false; // в комнате с друзьями Mini стоит: её движение ещё не общее
+  const seatM = new THREE.Matrix4(), off = V(), door = { pos: V(), r: 1.9, aim: 1.1, get off() { return shutD || !!ctx.room?.on; }, set off(v) { shutD = v; }, label: () => ctx.friend?.out && close(ctx.friend) ? 'Get in the Mini together' : 'Get in the Mini', act: () => getIn() };
   const close = f => f?.pos && hypot(f.pos.x - D.x, f.pos.z - D.z) < 7 && abs(f.pos.y - D.y) < 2;
   function parkDoor() { world(HW, .15, door.pos).y = D.y + .95; }
   parkDoor(); ctx.interactables.push(door);
   function pose(dt) { root.visible = true; M.set?.(D.x, y, D.z, D.yaw, pitch, roll); if (!M.set) { root.position.set(D.x, y, D.z); root.rotation.set(pitch, D.yaw, roll, 'YXZ'); } D.y = y; M.wheels?.(steer, spin); M.lean?.(leanP, leanR);
     if (D.pass) { root.updateMatrixWorld(); seatM.makeTranslation(...SEAT.pass).premultiply(root.matrixWorld); } }
   function getIn() {
-    const p = ctx.player; if (D.on) return; D.on = true; door.off = true; v = side = steer = was = leanP = leanR = lpV = lrV = 0; u = null; glide = 0; nx = 1e9; edgeT = 0; from.copy(camera.position);
+    const p = ctx.player; if (D.on || ctx.room?.on) return; D.on = true; door.off = true; v = side = steer = was = leanP = leanR = lpV = lrV = 0; u = null; glide = 0; nx = 1e9; edgeT = 0; from.copy(camera.position);
     for (const c of M.colliders ?? []) c.off = true; lastYaw = p.yaw; lastPitch = p.pitch; offYaw = wrap(p.yaw - D.yaw - PI); idle = 1; dist = 3; y = D.y;
     const f = ctx.friend; if (f?.ride && f.out && close(f)) { D.pass = f; if (f.ride({ m: seatM, x: D.x, y: D.y, z: D.z }) === false) D.pass = null; }
     M.inside?.(D.inside); cast(false); p.ride = ride; pose(0); tell('in'); }
