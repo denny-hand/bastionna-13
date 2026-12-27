@@ -15,8 +15,8 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="cover" class="loading">
-  <div class="shot" aria-hidden="true"><div class="hole"></div><div class="undeveloped"></div><div class="deckle"></div><i></i><i></i><i></i><i></i></div>
+<div id="cover" class="loading" data-look="2">
+  <div class="shot" aria-hidden="true"><div class="hole"></div><div class="undeveloped"></div><div class="photo"></div><div class="deckle"></div><i></i><i></i><i></i><i></i></div>
   <main class="leaf">
     <h1>bastionna 13</h1>
     <p class="when">Kyiv</p>
@@ -24,6 +24,7 @@
     <fieldset id="who"><legend>Who are you today?</legend>
       <label><input type="radio" name="hero" value="denis"><span>Denis</span></label><label><input type="radio" name="hero" value="vlados"><span>Vlados</span></label></fieldset>
     <button id="enter" type="button" disabled>Start</button>
+    <p class="hint">Controls: Esc, then Controls</p>
     <dl class="keys for-mouse">
       <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>walk</dd></div>
       <div><dt>mouse</dt><dd>look around</dd></div>
