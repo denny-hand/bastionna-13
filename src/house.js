@@ -749,18 +749,19 @@ export default async function (ctx) {
   const leafT = canvas(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); for (let i = 0; i < 360; i++) { const a = R() * 6.28, r = Math.sqrt(R()) * 59; c.save(); c.translate(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); c.rotate(R() * 6.28); const l = 150 + R() * 105 | 0; c.fillStyle = `rgb(${l},${l},${l})`; c.beginPath(); c.ellipse(0, 0, 3.7, 1.8, 0, 0, 6.28); c.fill(); c.restore(); } });
   const leafMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(.42, .43, .42), map: leafT, alphaTest: .4, side: THREE.DoubleSide, vertexColors: true });
   // ветер: крона качается целиком, листья дрожат; фаза от места дерева
-  patch(leafMat, 'leaf', [LIT], `
+  // ночью листву не светим: за окном подъезда темно (IMG_9370). Только дерево у (10.2, -16.1) просвечивает, если смотреть со склона на окна, как на IMG_7967
+  patch(leafMat, 'leaf', [['#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(.34,.36,.16)*uOn*smoothstep(4.2,2.6,distance(vHP.xz,vec2(10.2,-16.1)))*smoothstep(.1,.5,normalize(vHP-cameraPosition).z);']], `
     #ifdef USE_INSTANCING
     { vec3 ip=instanceMatrix[3].xyz; float sc=length(instanceMatrix[0].xyz), ph=ip.x*.13+ip.z*.17, gust=.6+.4*sin(uTime*.31+ph*.6), up=clamp(position.y+1.,0.,2.);
       vec2 sw=vec2(sin(uTime*1.1+ph),cos(uTime*.83+ph*1.7))*.045*gust*up; vec3 fl=sin(uTime*vec3(3.1,3.7,2.6)+position.zxy*9.+ph*5.+uv.x*2.)*.022*gust;
       transformed.xz+=sw/sc; transformed+=fl/vec3(sc,length(instanceMatrix[1].xyz),sc); }
     #endif`);
   { const base = leafMat.onBeforeCompile; leafMat.onBeforeCompile = q => { base(q); q.fragmentShader = q.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'); }; }
-  function crown(n, size, blobs) { // облако карточек с листвой, единичный радиус
+  function crown(n, size, blobs, rep = 1) { // облако карточек с листвой, единичный радиус
     const p = [], nn = [], uv = [], c = [], ix = [], q = new THREE.Quaternion(), e = new THREE.Euler();
     for (let i = 0; i < n; i++) { const [bx, by, bz, br] = blobs[i % blobs.length], a = R() * 6.2832, t = R() * 2 - 1, r = br * (.55 + .45 * Math.cbrt(R())), s = Math.sqrt(1 - t * t), o = V(bx + Math.cos(a) * s * r, by + t * r, bz + Math.sin(a) * s * r), N = o.clone().normalize().add(V(0, .35, 0)).normalize();
       q.setFromEuler(e.set(rr(-.9, .9), R() * 6.28, rr(-.6, .6))); const k = p.length / 3, l = Math.min(1, .5 + .32 * o.length() + .22 * o.y), z = size * rr(.8, 1.25);
-      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const w = V(u * z / 2, v * z / 2, 0).applyQuaternion(q).add(o); p.push(w.x, w.y, w.z); nn.push(N.x, N.y, N.z); uv.push((u + 1) / 2, (v + 1) / 2); c.push(l, l, l); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const w = V(u * z / 2, v * z / 2, 0).applyQuaternion(q).add(o); p.push(w.x, w.y, w.z); nn.push(N.x, N.y, N.z); uv.push((u + 1) / 2 * rep, (v + 1) / 2 * rep); c.push(l, l, l); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); }
     const gm = new THREE.BufferGeometry(), f = (a, b, s) => gm.setAttribute(a, new THREE.Float32BufferAttribute(b, s)); f('position', p, 3); f('normal', nn, 3); f('uv', uv, 2); f('color', c, 3); gm.setIndex(ix); return gm; }
   const near = [], under = [], pops = [], bush = [], far = [], trunks = [];
   const hue = (h, l) => new THREE.Color().setHSL(h + rr(-.018, .018), rr(.42, .58), l * rr(.85, 1.15));
@@ -778,7 +779,7 @@ export default async function (ctx) {
   for (const [x, z, h] of near.map(e => e[0].elements).filter(e => e[12] < 14 && e[14] < -12 && e[14] > -34).map(e => [e[12], e[14], e[0]])) { const a = R() * 6.28; for (const [k, r] of [[0, 2.6], [2.1, 2.1], [4.2, 1.9]]) low(x + Math.cos(a + k) * (k ? 2.6 : 0), z + Math.sin(a + k) * (k ? 2.6 : 0), r, rr(1.7, 2.5), rr(.25, .32)); }
   for (const [x, z, r, h] of [[15.6, -26.4, 3, 3.4], [20.4, -26, 2.8, 3.2], [25, -26.2, 3, 3.6], [29.8, -24.4, 2.6, 3], [36, -21.6, 2.4, 3], [43.6, -18.4, 3, 3.6], [47.4, -14.6, 2.6, 3.4]]) under.push([M(x, gy(x, z) + h * .72, z, R() * 6.28, r, h, r), hue(.25, .25)]);
   // ветки белой акации над Mini (IMG_4622)
-  for (const [x0, y, z, q] of [[3.1, 3.5, -8.6, .75], [3.5, 3.1, -7.6, .6], [2.9, 3.9, -7.5, .7], [3.9, 3.6, -8.9, .5], [3.6, 2.9, -6.6, .42], [2.6, 3.4, -6.7, .55]]) { const x = x0 + .3; bush.push([M(x, y, z, R() * 6.28, q, q * .42, q, rr(-.2, .2), rr(-.3, .1)), hue(.225, .44)]); root([2.4, 3.4, -11.4], [x, y, z], .025, '#6f6252'); }
+  for (const [x0, y, z, q] of [[3.1, 3.5, -8.6, .75], [3.5, 3.1, -7.6, .6], [2.9, 3.9, -7.5, .7], [3.9, 3.6, -8.9, .5], [3.6, 2.9, -6.6, .42], [2.6, 3.4, -6.7, .55]]) { const x = x0 + .3; bush.push([M(x, y, z, R() * 6.28, q, q * .42, q, rr(-.2, .2), rr(-.3, .1)), hue(.225, .44)]); root([2.4, 3.4, -11.4], [x, y, z], .022, '#2f2a24'); }
   tree(-6.6, -23.8, 7.2, 1.5); near[near.length - 1][1].setHSL(.162, .68, .43).multiplyScalar(1.35); // ярко-жёлтая акация между тополями
   for (const [x, z, h, r] of [[-39.6, 5, 7.6, 2.7], [-27.2, -13.4, 7.4, 2.7]]) tree(x, z, h, r, true, .33); ROOTY.forEach(([x, z], i) => { tree(x, z, 16.5 + i % 3 * 1.1, 4.1 + i % 2 * .5, true, [.34, .36, .32][i % 3]); const m = trunks[trunks.length - 1]; m.multiply(M(0, 0, 0, 0, .84, 1, .84)); });
   // нижние ветви до самой земли: с балкона справа плотная стена зелени (SDZH4921); у первого дерева уже, чтобы с точки IMG_7967 был виден балкон
@@ -800,7 +801,7 @@ export default async function (ctx) {
   const inst = (gm, mat, list, cast) => { const m = new THREE.InstancedMesh(gm, mat, list.length); list.forEach((e, i) => { m.setMatrixAt(i, e[0] || e); if (e[1]) m.setColorAt(i, e[1]); }); m.castShadow = cast; m.receiveShadow = cast; m.matrixAutoUpdate = false; m.computeBoundingSphere(); scene.add(m); return m; };
   const sides = (gm, mat, list, name) => { const S = [[], []]; for (const e of list) S[+((e[0] || e).elements[14] > Z1)].push(e); S.forEach((l, i) => { if (l.length) inst(gm, mat, l, true).name = name + (i ? '-street' : ''); }); };
   await tick();
-  sides(crown(160, .63, [[0, .1, 0, .6], [.74, -.18, .26, .38], [-.58, -.06, .56, .42], [.08, -.32, -.76, .38], [-.34, .72, -.12, .36], [.38, .5, .4, .36], [-.76, .14, -.44, .34], [.44, .34, -.5, .38]]), leafMat, near, 'house:near');
+  sides(crown(160, .63, [[0, .1, 0, .6], [.74, -.18, .26, .38], [-.58, -.06, .56, .42], [.08, -.32, -.76, .38], [-.34, .72, -.12, .36], [.38, .5, .4, .36], [-.76, .14, -.44, .34], [.44, .34, -.5, .38]], 2), leafMat, near, 'house:near');
   await tick();
   sides(crown(150, .5, [[0, .75, 0, .22], [0, .5, 0, .4], [.1, .2, .1, .58], [-.1, -.1, 0, .68], [0, -.4, 0, .7], [0, -.7, 0, .5]]), leafMat, pops, 'house:pops'); sides(crown(76, .84, [[0, .1, 0, .6], [.7, -.18, .26, .4], [-.58, -.06, .56, .42], [.08, -.32, -.72, .4], [-.3, .66, -.1, .38], [-.72, .14, -.44, .36], [.44, .34, -.5, .38]]), leafMat, under, 'house:under');
   await tick();
@@ -813,9 +814,7 @@ export default async function (ctx) {
   { const t = canvas(384, 432, (c, w, h) => { c.fillStyle = '#f3f3ef'; c.fillRect(0, 0, w, h); c.strokeStyle = '#cfcfc8'; c.lineWidth = 5; c.strokeRect(3, 3, w - 6, h - 6); c.fillStyle = '#26282b'; c.textAlign = 'center'; c.font = 'bold 34px Arial'; c.letterSpacing = '4px'; c.fillText('ВУЛИЦЯ', w / 2, 92); c.font = 'bold 54px Arial'; c.fillText('БАСТІОННА', w / 2, 158, w - 36); c.letterSpacing = '0px'; c.font = 'bold 190px Arial'; c.fillText('13', w / 2, 350); });
     inst(new THREE.PlaneGeometry(.62, .7), new THREE.MeshStandardMaterial({ map: t, roughness: .5 }), [[M(X0 + 1.15, -.55, Z1 + .03)], [M(X1 + .03, 3.35, Z1 - 1.3, Math.PI / 2)]], false); B.ext.geo(tube, M(X0 + .62, -.9, Z1 + .09, 0, .045, 3.2, .045), '#8c4430'); }
 
-  // «bastionna 13» краской по кирпичу на торце: видно от угла, где начинается игра (просьба Дениса, ARCHITECTURE.md)
-  { const t = canvas(2048, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4efe2'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 236px "Arial Narrow", Arial, sans-serif'; c.fillText('bastionna 13', w / 2, h / 2 - 8, w - 60); c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 2600; i++) { c.globalAlpha = rr(.1, .6); c.fillRect(R() * w, R() * h, rr(2, 16), rr(1, 5)); } c.globalAlpha = .55; for (let y = 0, j = 0; y < h; y += 13.87, j++) { c.fillRect(0, y, w, 2); for (let x = j % 2 * 26.7; x < w; x += 53.3) c.fillRect(x, y, 2, 13.9); } });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.2).rotateY(-Math.PI / 2), patch(new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2 }), 'papers', [LIT])); m.position.set(X0 - .012, 3.72, 6.2); m.receiveShadow = true; m.name = 'house:title'; scene.add(m); }
+  for (let i = 0; i < 13000; i++) R(); // здесь была надпись на торце; те же случайные числа, чтобы двор ниже не перетасовался
 
   await tick();
   // ================= ГОЛУБИ У МУСОРКИ (yard/IMG_5983) =================
