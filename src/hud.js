@@ -134,7 +134,7 @@ export default function (ctx) {
     { ...shopAt(), icon: 'cup', color: '#ffd9a0', name: 'Supermarket' },
     { ...xz(ctx.botsad?.iona ?? IONA), icon: 'cup', color: '#b9e07a', name: 'Iona', label: 1 },
     ctx.botsad?.HOLE && { ...ctx.botsad.HOLE, icon: 'hole', color: '#e6e0d2', name: 'Hole in the fence' },
-    ...(ctx.room?.on ? ctx.room.marks() : []),
+    ...(ctx.room?.on ? ctx.room.marks() : []), ...(ctx.mates?.marks() ?? []),
     ctx.friend?.pos && !ctx.friend.gone && { x: ctx.friend.pos.x, z: ctx.friend.pos.z, icon: 'dot', color: '#7db7ff', text: state.hero === 'denis' ? 'V' : 'D', far: true, name: state.hero === 'denis' ? 'Vlados' : 'Denis' },
     ctx.patrol?.near && { ...xz(ctx.patrol.pos), icon: 'van', color: '#fff', far: true, name: 'White van' },
     pin && { ...pin, icon: 'pin', color: '#ff8fa3', far: true, name: 'Your marker' },

@@ -20,6 +20,14 @@ python3 -m http.server 8140
 - `memories/index.js`: предметы и подписи альбома
 - `memories/*.webp`: уменьшенные снимки альбома, без метаданных
 
+## Публикация
+
+Перед каждым коммитом для сайта обновить список файлов, по нему игра сама докачивает изменившееся:
+
+```bash
+python3 tools/version.py
+```
+
 ## Источники
 
 Карта ботанического сада, улицы и дома района: © OpenStreetMap contributors, лицензия ODbL. Высоты земли: Copernicus DEM GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, предоставлены по программе COPERNICUS Европейским союзом и ESA) и GEDTM30 (CC BY 4.0).

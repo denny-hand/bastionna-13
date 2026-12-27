@@ -1,0 +1,58 @@
+// ЧЁРНЫЙ СЕДАН ЯРИКА: приезжает по улице, паркуется у бордюра, ждёт и уезжает. Марка только в разговорах, эмблем и номера нет.
+// Соседям: ctx.ford { on, x, y, z, yaw, speed, state, can(p), arrive(p, cb), leave(), hide(), door(), wire(), remote(d) }. Ведёт mates.js, в комнате положение рассылает room.js.
+import * as THREE from 'three';
+const { sin, cos, PI, abs, min, max, hypot, atan2 } = Math, cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const SPOTS = [15, -52.4], CURB = 21.8, LANE = 25.1, FAR = 150, AX = 1.42, WR = .33; // свободные места у бордюра; полоса; откуда выезжает
+export default function ford(ctx) {
+  if (ctx.query.has('cam')) return; const { scene, state } = ctx, gy = (x, z) => ctx.groundAt?.(x, z) ?? 0, L = 2.42, W = .92;
+  const F = ctx.ford = { on: false, x: 0, y: 0, z: 0, yaw: -PI / 2, speed: 0, state: 'away', can, arrive, leave, hide, door: () => ({ x: F.x + .35 * sin(F.yaw) + 1.35 * cos(F.yaw), z: F.z + .35 * cos(F.yaw) - 1.35 * sin(F.yaw) }), wire: () => F.on && !far ? [F.x, F.z, F.yaw, F.speed].map(v => Math.round(v * 1000) / 1000) : null, remote };
+  let root = null, wheels = [], glow = null, shadow = null, spin = 0, goal = 0, cb = null, box = null, t = 0, far = null, farAt = 0, hum = null, brake = 0;
+  // ---------- модель: нос к +z ----------
+  function build() { const B = new ctx.Batch(), T = new ctx.Batch(), I = new THREE.Matrix4(), BLK = '#0d0e11', GL = '#1a2026', DK = '#141517';
+    const side = (pts, w, f) => { const s = new THREE.Shape(); pts.forEach(([z, y], i) => i ? s.lineTo(z, y) : s.moveTo(z, y)); const g = new THREE.ExtrudeGeometry(s, { depth: w * 2 - .16, bevelEnabled: true, bevelSize: .06, bevelThickness: .08, bevelSegments: 3, steps: 1, curveSegments: 10 }); g.translate(0, 0, -(w - .08)); g.rotateY(-PI / 2); const P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setX(i, P.getX(i) * f(P.getZ(i), P.getY(i))); g.computeVertexNormals(); return g; };
+    const prof = [[-L + .1, .30]]; for (const c of [-AX, AX]) for (let i = 0; i <= 10; i++) { const a = PI * (1 - i / 10); prof.push([c + cos(a) * .385, max(.24, WR + sin(a) * .385)]); }
+    prof.push([L - .16, .26], [L - .06, .40], [L - .03, .62], [L - .16, .76], [L - .45, .83], [1.08, .93], [0, .95], [-1.35, .965], [-L + .30, 1.0], [-L + .08, .95], [-L + .04, .62]);
+    const plan = z => 1 - .17 * abs(z / L) ** 4; B.geo(side(prof, W, (z, y) => plan(z) * (1 - .05 * ss(.7, 1, y) - .04 * ss(.5, .25, y))), I, BLK);
+    const cab = [[-1.92, .93], [1.16, .90], [.98, .98], [.22, 1.36], [-.10, 1.415], [-.72, 1.40], [-1.22, 1.27], [-1.80, 1.02]], tum = (z, y) => 1 - .25 * ss(.92, 1.42, y); B.geo(side(cab, .87, (z, y) => tum(z, y) * plan(z)), I, GL);
+    B.geo(side([[.18, 1.375], [-.10, 1.43], [-.72, 1.415], [-1.16, 1.30], [-1.16, 1.27], [-.72, 1.385], [-.10, 1.40], [.18, 1.35]], .87, (z, y) => .755), I, BLK); // крыша
+    const V = (x, y, z) => new THREE.Vector3(x, y, z), bar = (a, b, w, d, c, to = B) => { const D = b.clone().sub(a), l = D.length(); to.geo(new THREE.BoxGeometry(w, l, d), new THREE.Matrix4().compose(a.clone().addScaledVector(D, .5), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), D.normalize()), V(1, 1, 1)), c); };
+    for (const s of [-1, 1]) { const X = y => s * .872 * tum(0, y); bar(V(s * .82, .93, 1.10), V(X(1.38) * .985, 1.385, .20), .05, .08, BLK); bar(V(X(.95), .94, -.18), V(X(1.40), 1.395, -.22), .03, .09, '#08090a'); bar(V(s * .80, .96, -1.72), V(X(1.36) * .985, 1.35, -.98), .05, .20, BLK);
+      T.box(s * .868 - .012, .935, -1.62, s * .868 + .012, .955, 1.0, '#a9adb2'); // хром под стёклами
+      for (const z of [.98, -.18, -1.12]) T.box(s * .905 - .012, .36, z - .005, s * .905 + .010, .92, z + .005, '#050506'); for (const z of [-.02, -.98]) T.box(s * .915 - .014, .80, z - .09, s * .915 + .012, .825, z + .09, '#2a2c30');
+      B.box(min(s * .88, s * 1.06), .97, .78, max(s * .88, s * 1.06), 1.09, .92, BLK); T.box(min(s * .90, s * 1.05), .985, .772, max(s * .90, s * 1.05), 1.075, .782, '#8d979e');
+      T.geo(new THREE.BoxGeometry(.40, .10, .30), new THREE.Matrix4().makeRotationY(s * .52).setPosition(s * .60, .70, L - .20), '#dfe7ea'); T.geo(new THREE.BoxGeometry(.42, .03, .30), new THREE.Matrix4().makeRotationY(s * .52).setPosition(s * .60, .762, L - .205), '#1b1d20'); // фары
+      T.geo(new THREE.BoxGeometry(.40, .13, .16), new THREE.Matrix4().makeRotationY(-s * .30).setPosition(s * .57, .82, -L + .10), '#8e1512'); T.box(s * .58 - .09, .33, -L + .0, s * .58 + .09, .38, -L + .12, '#7f8488'); }
+    // решётка трапецией с горизонтальными рёбрами, нижний воздухозаборник, пустая светлая табличка
+    for (let i = 0; i < 6; i++) { const k = i / 5, w = lerp(.30, .43, sin(k * PI * .8)); T.box(-w, .47 + i * .043, L - .10, w, .492 + i * .043, L + .005, i % 2 ? '#8b9095' : '#1a1b1d'); } T.box(-.42, .46, L - .14, .42, .74, L - .03, '#0a0a0b'); T.box(-.62, .30, L - .20, .62, .40, L - .06, DK); T.box(-.26, .40, L - .03, .26, .505, L + .012, '#e6e6e1'); T.box(-.26, .60, -L - .015, .26, .71, -L + .06, '#e6e6e1'); T.box(-.66, .28, -L + .02, .66, .40, -L + .14, DK);
+    T.box(-.80, .20, -L + .5, .80, .28, L - .5, '#0a0a0b'); for (const z of [-AX, AX]) T.box(-.70, .22, z - .37, .70, .66, z + .37, '#060607');
+    const paint = (scene.getObjectByName('house:car')?.material ?? ctx.mats.ext), fix = b => { for (let i = 0; i < b.t.length; i += 2) { b.t[i] = 0; b.t[i + 1] = b.p[i / 2 * 3 + 1]; } return b; };
+    root = new THREE.Group(); root.name = 'ford'; root.rotation.order = 'YXZ'; for (const [b, m, n] of [[fix(B), paint, 'body'], [T, ctx.mats.ext, 'trim']]) { const o = b.mesh(m, false, false); o.name = 'ford:' + n; o.matrixAutoUpdate = true; root.add(o); }
+    const K = new ctx.Batch(), cyl = (r, w, n) => new THREE.CylinderGeometry(r, r, w, n).rotateZ(PI / 2); K.geo(cyl(WR, .22, 24), I, '#151617'); K.geo(cyl(.225, .226, 20), I, '#0c0d0e'); for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; for (const s of [-1, 1]) K.geo(new THREE.BoxGeometry(.012, .20, .035), new THREE.Matrix4().makeRotationX(a).setPosition(s * .112, cos(a) * .115, sin(a) * .115), '#b4b8bc'); } K.geo(cyl(.045, .25, 10), I, '#7d8185');
+    for (const x of [-1, 1]) for (const z of [-AX, AX]) { const w = K.mesh(ctx.mats.ext, false, false); w.matrixAutoUpdate = true; w.position.set(x * .80, WR, z); w.name = 'ford:wheel'; root.add(w); wheels.push(w); }
+    glow = new THREE.Group(); const gl = (c, x, y, z, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, opacity: 0 })); m.position.set(x, y, z); if (z < 0) m.rotation.y = PI; else m.rotation.y = Math.sign(x) * .52; glow.add(m); }; for (const s of [-1, 1]) { gl('#fff3d6', s * .66, .70, L - .035, .30, .07); gl('#ff2a1c', s * .57, .82, -L + .005, .36, .10); } root.add(glow);
+    shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.7).rotateX(-PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 q; void main(){ q=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 q; void main(){ vec2 d=max(abs(q)-vec2(.60,.78),0.)/vec2(.40,.22); gl_FragColor=vec4(.02,.02,.03,.72*smoothstep(1.,0.,length(d))); }' })); shadow.position.y = .02; root.add(shadow);
+    root.visible = false; scene.add(root); box = { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0, off: true }; ctx.colliders.push(box); }
+  // ---------- путь: полоса к дому, у свободного места плавно к бордюру ----------
+  const zAt = x => { const d = x - goal; return F.state === 'leave' ? lerp(CURB, LANE, ss(0, -7, d)) + 2.2 * (1 - ss(5, 17, abs(x + 41))) * ss(0, -9, d) : lerp(CURB, LANE, ss(.4, 8, d)); };
+  const roadClear = () => { const m = ctx.mini; return !(m && (ctx.drive?.on || m.z > 19.5 && m.z < 27)) && (ctx.patrol?.state ?? 'away') === 'away'; };
+  function spotFor(p) { return [...SPOTS].sort((a, b) => abs(a - p.x) - abs(b - p.x))[0]; }
+  function can(p) { return !F.on && p.z > -14 && p.z < 45 && abs(p.x) < 75 && !ctx.alarm?.on && roadClear(); }
+  function show(x) { if (!root) build(); F.on = root.visible = true; F.x = x; F.yaw = -PI / 2; }
+  function arrive(p, f) { if (!can(p)) return false; goal = spotFor(p); F.state = 'arrive'; show(goal + FAR); F.z = LANE; F.speed = 12; cb = f; t = 0; set(); return true; }
+  function leave() { if (!F.on || far) return; if (F.state === 'arrive') return hide(); if (F.state !== 'park') return; F.state = 'leave'; t = 0; ctx.sound?.play?.('shut', { pos: [F.x, F.y + 1, F.z], gain: .3 }); }
+  function hide() { F.on = false; F.state = 'away'; F.speed = 0; far = cb = null; if (root) { root.visible = false; box.off = true; } hum?.(); hum = null; }
+  function remote(d) { if (F.on && !far) return; if (!d) return far && hide(); if (!far) { show(d[0]); F.z = d[1]; F.yaw = d[2]; F.state = 'far'; } far = d; farAt = performance.now(); }
+  function set() { const s = sin(F.yaw), c = cos(F.yaw), a = gy(F.x + s * AX, F.z + c * AX), b = gy(F.x - s * AX, F.z - c * AX); F.y = (a + b) / 2; root.position.set(F.x, F.y, F.z); root.rotation.set(-atan2(a - b, 2 * AX), F.yaw, 0); for (const w of wheels) w.rotation.x = spin;
+    const q = abs(s) > .7, hx = q ? L : W, hz = q ? W : L; Object.assign(box, { x0: F.x - hx, x1: F.x + hx, z0: F.z - hz, z1: F.z + hz, y0: F.y - .3, y1: F.y + 1.45, off: F.speed > 1 });
+    const h = state.hour, n = max(ss(19.5, 21, h), 1 - ss(5.3, 6.5, h)), run = F.state !== 'park' && !(far && F.speed < .05); glow.children.forEach((m, i) => { m.material.opacity = run ? i % 2 ? .25 + n * .4 + brake * .6 : .35 + n * .65 : 0; }); }
+  const ahead = o => o && abs(o.z - F.z) < 1.9 && o.x < F.x && F.x - o.x < 5 + F.speed * .9;
+  ctx.updaters.push(dt => { if (!F.on || dt <= 0) return; if (ctx.player.pauses?.has('menu')) return; dt = min(dt, .05); const x0 = F.x, z0 = F.z;
+    if (far) { if (performance.now() - farAt > 5000) return hide(); const k = min(1, dt * 9); if (hypot(far[0] - F.x, far[1] - F.z) > 25) { F.x = far[0]; F.z = far[1]; } F.x += (far[0] - F.x) * k; F.z += (far[1] - F.z) * k; F.yaw += atan2(sin(far[2] - F.yaw), cos(far[2] - F.yaw)) * k; F.speed = far[3]; }
+    else if (F.state !== 'park') { t += dt; const d = F.x - goal, block = ahead(ctx.player) || [...ctx.mates?.list.values() ?? []].some(m => m.on && m.vis && ahead(m)); let want = F.state === 'arrive' ? min(12, Math.sqrt(max(0, 2 * 1.7 * (d - .02))) + .12) : t < 1.6 ? 0 : 11; if (block) want = 0;
+      brake = want < F.speed - .3 ? 1 : max(0, brake - dt * 3); F.speed += cl(want - F.speed, -7 * dt, 2.6 * dt); const step = F.speed * dt, n = F.x - step, z = zAt(n); F.yaw = atan2(-1, (z - F.z) / max(.02, step) * (step > .001 ? 1 : 0)); if (step < .001) F.yaw = -PI / 2; F.x = n; F.z = z;
+      if (F.state === 'arrive' && d < .06) { F.state = 'park'; F.speed = brake = 0; F.yaw = -PI / 2; t = 0; set(); ctx.sound?.play?.('shut', { pos: [F.x, F.y + 1, F.z], gain: .3, delay: .7 }); } else if (F.state === 'leave' && goal - F.x > FAR) return hide(); }
+    else if (cb && (t += dt) > 1) { const f = cb; cb = null; f(); if (!F.on) return; }
+    spin += hypot(F.x - x0, F.z - z0) / WR; set();
+    const run = F.state !== 'park' && !(far && F.speed < .05), near = hypot(ctx.camera.position.x - F.x, ctx.camera.position.z - F.z) < 60; if (run && near && !hum) hum = ctx.sound?.loop?.('engLow', { pos: F, gain: .3 }) ?? null; else if ((!run || !near) && hum) { hum(); hum = null; } });
+  ctx.on('restart', hide); ctx.on('room', hide);
+}

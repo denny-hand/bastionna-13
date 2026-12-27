@@ -22,7 +22,7 @@
     <p class="when">Kyiv</p>
     <div id="load" role="status"><p id="loadText">Loading the rooms</p><div class="line"><b id="loadBar"></b></div></div>
     <fieldset id="who"><legend>Who are you today?</legend>
-      <label><input type="radio" name="hero" value="denis"><span>Denis</span></label><label><input type="radio" name="hero" value="vlados"><span>Vlados</span></label><label hidden><input type="radio" name="hero" value="romanych"><span>Romanych</span></label><label hidden><input type="radio" name="hero" value="danych"><span>Danych</span></label></fieldset>
+      <label><input type="radio" name="hero" value="denis"><span>Denis</span></label><label><input type="radio" name="hero" value="vlados"><span>Vlados</span></label><label hidden><input type="radio" name="hero" value="romanych"><span>Romanych</span></label><label hidden><input type="radio" name="hero" value="danych"><span>Danych</span></label><label hidden><input type="radio" name="hero" value="natusha"><span>Natusha</span></label><label hidden><input type="radio" name="hero" value="yarik"><span>Yarik</span></label></fieldset>
     <button id="enter" type="button" disabled>Start</button>
     <p class="hint">Controls: Esc, then Controls</p>
     <dl class="keys for-mouse">
@@ -92,6 +92,33 @@
   }, 250);
 })();
 </script>
-<script type="module" src="./src/main.js" onerror="bootError()"></script>
+<script>
+// Обновления без чистки кеша. version.json (tools/version.py) хранит отпечатки файлов: при входе докачиваем изменившееся в обход кеша,
+// во время игры только предлагаем кнопку. Не ответил сервер: открываем то, что есть.
+(function () {
+  var KEY = 'bastionna.files', now = null, gone = '', box = null, code = /\.(js|css|html)$/;
+  function old() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } }
+  function save(m) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { /* закрыто */ } }
+  function ask() { var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 4000);
+    return fetch('./version.json?' + Date.now(), { cache: 'no-store', signal: c.signal }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (!j || !j.v || !j.files) throw 0; return j; }).finally(function () { clearTimeout(t); }); }
+  // скачать свежий файл поверх старого; отпечаток не сошёлся (сервер ещё раздаёт прежний): в следующий раз попробуем снова
+  function pull(name, want) { return fetch('./' + name, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return crypto.subtle.digest('SHA-256', b); })
+    .then(function (d) { return Array.prototype.map.call(new Uint8Array(d), function (x) { return x.toString(16).padStart(2, '0'); }).join('').slice(0, 12) === want; }).catch(function () { return false; }); }
+  function run() { var s = document.createElement('script'); s.type = 'module'; s.src = './src/main.js'; s.onerror = window.bootError; document.body.appendChild(s); }
+  function fresh(j) { var was = old(), have = {}, page = false, list = Object.keys(j.files).filter(function (n) { if (was && was[n] === j.files[n]) { have[n] = was[n]; return false; } return was || code.test(n) || (have[n] = j.files[n], false); });
+    if (!list.length) { save(have); return false; } if (was) window.bootStep(.03, 'Getting the new version');
+    return Promise.all(list.map(function (n) { return pull(n, j.files[n]).then(function (ok) { if (!ok) return; have[n] = j.files[n]; if (was && /\.(css|html)$/.test(n)) page = true; }); })).then(function () { save(have); return page; }); }
+  var limit = new Promise(function (r) { setTimeout(r, 25000); });
+  Promise.race([ask().then(function (j) { now = j.v; return fresh(j); }), limit]).then(function (page) {
+    // сама страница или стили сменились: один раз открываем заново, ещё до загрузки игры
+    if (page) { var again = null; try { again = sessionStorage.getItem('bastionna.again'); sessionStorage.setItem('bastionna.again', now); } catch (e) { again = now; } if (again !== now) return location.reload(); }
+    run(); }, run);
+  function offer(v) { gone = v; if (box) return; box = document.createElement('div'); box.id = 'fresh'; box.setAttribute('role', 'status'); box.innerHTML = '<span>New version is ready</span><button type="button">Update</button><button type="button" aria-label="Later">Later</button>';
+    var b = box.querySelectorAll('button'); b[0].onclick = function () { location.reload(); }; b[1].onclick = function () { box.remove(); box = null; }; document.body.appendChild(box); }
+  window.checkVersion = function () { return ask().then(function (j) { if (now === null) now = j.v; else if (j.v !== now && j.v !== gone) offer(j.v); }, function () { /* нет сети */ }); };
+  setInterval(function () { if (!document.hidden) checkVersion(); }, 600000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkVersion(); });
+})();
+</script>
 </body>
 </html>
