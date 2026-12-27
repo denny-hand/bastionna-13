@@ -79,7 +79,7 @@ export default function (ctx) {
     <button type="button" data-go="flat" hidden>Straight to the flat</button>
     <button type="button" data-go="hero"></button>
     <button type="button" data-go="cover">Title screen</button></nav>
-    <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data © OpenStreetMap contributors</a></section>
+    <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data © OpenStreetMap contributors. Terrain: Copernicus DEM © DLR, Airbus; GEDTM30</a></section>
   <section id="help" class="sheet" role="dialog" aria-label="Controls" hidden><header><h2>Controls</h2><button type="button" class="close" aria-label="Close controls">${ICON.close}</button></header><div class="body"></div></section>
   <section id="plan" class="sheet" role="dialog" aria-label="Floor plan" hidden><canvas></canvas><button type="button" class="close" aria-label="Close plan">${ICON.close}</button></section>
   <section id="bigmap" role="dialog" aria-label="Map" hidden><canvas></canvas><header><h2>Map</h2><button type="button" class="close" aria-label="Close map">${ICON.close}</button></header>

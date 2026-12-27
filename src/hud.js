@@ -78,13 +78,14 @@ export default function (ctx) {
     fill('w', C.wood); if (park()) { c.fillStyle = C.wood; trace(c, park(), true); c.fill(); } fill('g', C.grass);
     for (const a of M?.areas || []) if (seen(a.p)) { c.fillStyle = /water|pond|lake/.test(a.kind) ? '#8fb9c9' : /wood|scrub|forest/.test(a.kind) ? '#64784a' : C.grass; trace(c, a.p, true); c.fill(); }
     fill('a', '#8fb9c9');
+    const DS = ctx.district; for (const [e, s] of [[1, C.edge], [0, C.road]]) for (const q of DS?.ways || []) if (seen(q.p)) { c.strokeStyle = s; c.lineWidth = Math.max(q.w, 1.6 * m) + e * 2.4 * m; trace(c, q.p); c.stroke(); }
     all('l', l => { c.strokeStyle = '#55693b'; c.lineWidth = 4; c.setLineDash([.1, 7]); trace(c, l); c.stroke(); c.setLineDash([]); });
     for (const [k, w] of ROAD) if (k !== 'h') all(k, (l, own) => { c.strokeStyle = C.edge; c.lineWidth = (own || w) + 2.4 * m; trace(c, l); c.stroke(); });
     for (const [k, w] of ROAD) all(k, (l, own) => { c.strokeStyle = k === 'h' ? C.trail : k === 'f' ? C.walk : C.road; c.lineWidth = Math.max(own || w, 1.6 * m); if (k === 'h') c.setLineDash([2.2, 2.6]); trace(c, l); c.stroke(); c.setLineDash([]); });
     for (const l of M?.hedges || []) if (seen(l)) { c.strokeStyle = '#46592f'; c.lineWidth = Math.max(1, 1.2 * m); trace(c, l); c.stroke(); }
     all('x', l => { c.strokeStyle = C.fence; c.lineWidth = 1.6 * m; trace(c, l); c.stroke(); });
     const house = (l, col) => { c.fillStyle = col; c.strokeStyle = C.wall; c.lineWidth = 1.5 * m; trace(c, l, true); c.fill(); c.stroke(); };
-    all('b', l => house(l, C.house)); house([[D.x0, D.z0], [D.x1, D.z0], [D.x1, D.z1], [D.x0, D.z1]], C.home);
+    for (const l of DS?.homes || []) if (seen(l)) house(l, C.house); all('b', l => house(l, C.house)); house([[D.x0, D.z0], [D.x1, D.z0], [D.x1, D.z1], [D.x0, D.z1]], C.home);
   }
   const layer = (x0, z0, x1, z1, k, draw) => { const cv = document.createElement('canvas'); cv.width = (x1 - x0) * k; cv.height = (z1 - z0) * k; const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, -x0 * k, -z0 * k); draw(c, 1 / k, [x0, z0, x1, z1]); return { cv, x0, z0, k }; };
   function paintFlat(c, whole) {
@@ -223,7 +224,7 @@ export default function (ctx) {
     const f = box.querySelector('footer'); f.replaceChildren(...marks().map(m => { const s = document.createElement('span'), q = document.createElement('canvas'); q.width = q.height = 40; const c = q.getContext('2d'); icon(c, m, 20, 20, 2); s.append(q, m.name); return s; }));
     const s = document.createElement('small'); s.textContent = `${p.touch ? 'Tap' : 'Click'} to set or remove your marker. © OpenStreetMap contributors`; f.append(s);
   }
-  const edge = { x0: -230, x1: 470, z0: -430, z1: 230 }; // дальше ничего не нарисовано
+  const edge = { x0: -480, x1: 480, z0: -480, z1: 480 }; // дальше ничего не нарисовано
   const spread = () => { const M = ctx.botsad?.map; for (const l of [park(), ...(M?.roads || []), ...(M?.steps || []), ...(M?.buildings || [])]) if (l) { const b = bounds(l); edge.x0 = Math.min(edge.x0, b[0]); edge.z0 = Math.min(edge.z0, b[1]); edge.x1 = Math.max(edge.x1, b[2]); edge.z1 = Math.max(edge.z1, b[3]); } };
   const keep = () => { view.x = Math.max(edge.x0, Math.min(edge.x1, view.x)); view.z = Math.max(edge.z0, Math.min(edge.z1, view.z)); draw(); };
   function zoomAt(f, X = W / 2, Y = H / 2) { const k = Math.max(.45, Math.min(70, view.k * f)), x = view.x + (X - W / 2) / view.k, z = view.z + (Y - H / 2) / view.k; view.k = k; view.x = x - (X - W / 2) / k; view.z = z - (Y - H / 2) / k; keep(); }

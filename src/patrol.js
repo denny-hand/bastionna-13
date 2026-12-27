@@ -20,8 +20,7 @@ const LOOK = [ // один в полной форме, второй в олив�
 
 export default async function (ctx) {
   const { scene, camera, PLAN, state, query } = ctx, { BLD, SHOP } = PLAN, tick = () => new Promise(r => setTimeout(r));
-  const far0 = curve([[-500, -14], [-75, -5], [110, 3.2], [500, 8]]); // уклон улицы вдали, как SLOPE в house.js: groundAt там отдаёт рельеф ботсада
-  const ground = (x, z) => x < -110 || x > 110 ? far0(x) : ctx.groundAt?.(x, z) ?? ctx.groundY?.(x, z) ?? 0;
+  const ground = (x, z) => ctx.groundAt?.(x, z) ?? ctx.groundY?.(x, z) ?? 0;
   state.patrol ??= true;
 
   // ================= ГРАНИЦА =================
@@ -116,7 +115,8 @@ export default async function (ctx) {
   // полоса: к дому едем носом в -x, от дома дальней стороной; стоящее на проезжей части объезжаем
   const road = (x, d) => d < 0 ? 25.1 + 2.2 * (1 - ss(5, 17, abs(x + 41))) : 28.9 - 2.8 * (1 - ss(5, 17, abs(x - 72)));
   // Mini, оставленную на дороге, объезжаем с той стороны, где ближе и есть место
-  const lane = (x, d) => { const z = road(x, d), m = ctx.mini; if (!m || ctx.drive?.on || !(m.z > 22 && m.z < 33)) return z; const k = 1 - ss(6, 18, abs(x - m.x)); const w = (m.box.z1 - m.box.z0) / 2 + 1.55; if (!k || abs(m.z - z) > w) return z; const c = [m.z - w, m.z + w].filter(q => q > 24.5 && q < 31).sort((a, b) => abs(a - z) - abs(b - z))[0]; return c === undefined ? z : lerp(z, c, k); };
+  const bend = x => abs(x) > 120 ? (ctx.streetZ?.(x) ?? 27.3) - 27.3 : 0; // за домом улица поворачивает
+  const lane = (x, d) => { const z = road(x, d) + bend(x), m = ctx.mini; if (!m || ctx.drive?.on || !(m.z > 22 && m.z < 33)) return z; const k = 1 - ss(6, 18, abs(x - m.x)); const w = (m.box.z1 - m.box.z0) / 2 + 1.55; if (!k || abs(m.z - z) > w) return z; const c = [m.z - w, m.z + w].filter(q => q > 24.5 && q < 31).sort((a, b) => abs(a - z) - abs(b - z))[0]; return c === undefined ? z : lerp(z, c, k); };
   function launch(from, dir) { if (mode !== 'away') return false; survey(); const hx = cl(hero()?.x ?? 0, -120, 120); V.dir = dir; V.x = hx - dir * from; V.z = lane(V.x, dir); V.v = CRUISE; V.yaw = dir * PI / 2; seen = unseen = slide = doorTo = 0; blind = false; for (const m of team) stow(m); set('drive'); return true; }
   const hero = () => ctx.player && Object.keys(ctx.player).length ? ctx.player : null;
 
@@ -170,7 +170,7 @@ export default async function (ctx) {
 
   // ================= ЕЗДА =================
   function drive(dt, want) { const a = want < V.v ? (mode === 'stop' ? 5 : 3.2) : 1.9, was = V.v; V.v = want < V.v ? max(want, V.v - a * dt) : min(want, V.v + a * dt); V.brake = V.v < was - .01 || V.v < .05 ? 1 : 0; V.pitch += ((V.v - was) / max(dt, .001) * -.006 - V.pitch) * min(1, dt * 6);
-    V.x += V.dir * V.v * dt; const z = V.z, go = V.v * dt; V.z += cl(lane(V.x + V.dir, V.dir) - z, -go * .45, go * .45); if (go > 1e-4) V.yaw += wrap(atan2(V.dir * go, V.z - z) - V.yaw) * min(1, dt * 5); V.spin += V.v * dt / .35; }
+    const far = abs(V.x) > 118, sl = far ? bend(V.x + V.dir) - bend(V.x) : 0, z = V.z, go = V.v * dt / hypot(1, sl), lim = go * (far ? 2.5 : .45); V.x += V.dir * go; V.z += cl(lane(V.x + (far ? 0 : V.dir), V.dir) - z, -lim, lim); if (go > 1e-4) V.yaw += wrap(atan2(V.dir * go, V.z - z) - V.yaw) * min(1, dt * 5); V.spin += V.v * dt / .35; }
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P3 = new THREE.Vector3(), S3 = new THREE.Vector3();
   function place() { const c = 1.65, f = ground(...local(0, c)), b = ground(...local(0, -c)); pos.x = V.x; pos.z = V.z; pos.y = (f + b) / 2 + .02; pos.yaw = V.yaw; me.speed = V.v; root.position.set(V.x, pos.y, V.z); root.rotation.set(-atan2(f - b, 2 * c) + V.pitch, V.yaw, 0);
     const o = slide, side = min(1, o * 5); doorM.position.set(-.075 * side, 0, -1.12 * ss(.12, 1, o)); [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([s, e], i) => wheels.setMatrixAt(i, M4.compose(P3.set(s * .87, WY, e > 0 ? ZF : ZR), Q.setFromEuler(E.set(V.spin, s > 0 ? 0 : PI, 0)), S3.set(1, 1, 1)).multiply(M4b.makeRotationX(s > 0 ? 0 : -2 * V.spin)))); wheels.instanceMatrix.needsUpdate = true;

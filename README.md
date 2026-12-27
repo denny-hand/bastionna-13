@@ -22,4 +22,4 @@ python3 -m http.server 8140
 
 ## Источники
 
-Карта ботанического сада: © OpenStreetMap contributors, лицензия ODbL.
+Карта ботанического сада, улицы и дома района: © OpenStreetMap contributors, лицензия ODbL. Высоты земли: Copernicus DEM GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, предоставлены по программе COPERNICUS Европейским союзом и ESA) и GEDTM30 (CC BY 4.0).

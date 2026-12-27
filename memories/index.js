@@ -22,23 +22,29 @@ const box = (x0, x1, y0, y1, z0, z1) => ({ x0, x1, y0, y1, z0, z1 });
 export default [
   // ---------- общая комната ----------
   { id: 'picture', title: 'Painting', date: '2023-04', box: box(7.04, 7.13, 1.15, 2.26, 2.86, 3.94), photos: [
+    { src: 'people-table.webp', caption: 'Friends at the table under the painting', date: '2023-01' },
     { src: 'picture-room.webp', caption: 'Evening, the painting above the chess table' },
     { src: 'picture-desk.webp', caption: 'Late night at the laptop', date: '2022-10' },
     { src: 'lamp-beam.webp', caption: 'A lamp in a paper bag, one beam up to the painting', date: '2022-08' }] },
   { id: 'chess', title: 'Chess', date: '2023-01', box: box(6.53, 6.98, 0.756, 0.88, 2.98, 3.44), not: 'leaf', cut: [box(6.93, 7.2, 0.7, 1, 2.8, 3.11), box(6.6, 6.9, 0.7, 1, 3.385, 3.5), box(6.935, 7.2, 0.7, 1, 3.24, 3.5)], photos: [
     { src: 'chess.webp', caption: 'Chess and a clay candle holder' }] },
   { id: 'shelves', title: 'Bookshelves', date: '2024-06', box: box(4.24, 7.14, 0, 2.36, 5.70, 6.62), photos: [
+    { src: 'people-doorway.webp', caption: 'Laughing in the doorway', date: '2023-12' },
     { src: 'shelves-banana.webp', caption: 'Books, a fish tank and a wooden banana' },
     { src: 'shelves-books.webp', caption: 'Same shelves, with the spider plant', date: '2022-11' }] },
   { id: 'frame-shelf', title: 'Framed photo', date: '', box: box(5.81, 6.05, 1.34, 1.53, 6.24, 6.312), photos: [
     { src: 'frame-shelf.webp', caption: 'The photo that stood on the shelf' }] },
   { id: 'sofa', title: 'Sofa', date: '2023-01', box: box(4.22, 5.26, 0, 1.12, 2.60, 4.80), photos: [
+    { src: 'people-blanket.webp', caption: 'Three under one blanket', date: '2022-12' },
+    { src: 'people-peace.webp', caption: 'Peace, and a box of food', date: '2023-04' },
     { src: 'sofa.webp', caption: 'Green bedspread and the letter “A” on the wall' }] },
   { id: 'armchair-plaid', title: 'Armchair by the door', date: '2023-02', box: box(5.70, 6.64, 0, 1.06, 1.64, 2.60), photos: [
     { src: 'armchair-plaid.webp', caption: 'The armchair under a checked blanket' }] },
   { id: 'armchair-throw', title: 'Armchair with a throw', date: '2023-02', box: box(5.74, 6.90, 0, 1.06, 4.12, 5.28), not: 'wood', cut: [box(6.57, 7.1, 0.38, 0.49, 3.9, 4.36), box(5, 6.32, -0.1, 0.02, 4, 4.3)], photos: [
+    { src: 'people-tinsel.webp', caption: 'December 31, tinsel for a scarf', date: '2022-12' },
     { src: 'armchair-talk.webp', caption: 'Talking in the armchair' }] },
   { id: 'coffee-table', title: 'Coffee table', date: '2023-04', box: box(5.70, 6.26, 0.02, 0.76, 2.69, 3.76), photos: [
+    { src: 'people-dinner.webp', caption: 'Dinner with friends', date: '2022-08' },
     { src: 'coffee-table.webp', caption: 'The table, all set' },
     { src: 'plates.webp', caption: 'Lunch for two in a patch of sun', date: '2022-08' }] },
   { id: 'rug', title: 'Rug', date: '2022-09', box: box(5.27, 6.29, 0, 0.02, 2.72, 4.28), photos: [
@@ -47,6 +53,7 @@ export default [
     { src: 'tv-game.webp', caption: 'Playing a game on the old TV' },
     { src: 'tv-plant.webp', caption: 'The TV and the shadow of the spider plant', date: '2022-09' }] },
   { id: 'window', title: 'Window with plants', date: '2022-09', box: box(4.70, 5.92, 0.85, 1.90, 0.30, 0.62), photos: [
+    { src: 'people-window.webp', caption: 'Talking on the balcony, seen from the room', date: '2022-11' },
     { src: 'window-cat.webp', caption: 'Cat on the windowsill' },
     { src: 'window-elephant.webp', caption: 'Little elephant by the window frame', date: '2023-04' }] },
   { id: 'pink-lamp', title: 'Pink lamp', date: '2022-08', box: box(5.57, 5.73, 0.45, 0.68, 0.77, 0.95), photos: [
@@ -55,7 +62,8 @@ export default [
 
   // ---------- балкон, коридорчик, подъезд ----------
   { id: 'balcony', title: 'Balcony chair', date: '2023-05', box: box(4.20, 4.88, 0.02, 1.04, -0.86, -0.20), photos: [
-    { src: 'balcony-two.webp', caption: 'Coffee on the balcony' },
+    { src: 'people-balcony.webp', caption: 'Coffee and a laugh on the balcony', date: '2023-05' },
+    { src: 'people-wave.webp', caption: 'Hello from the yard', date: '2023-05' },
     { src: 'balcony-coffee.webp', caption: 'With a cup by the open window', date: '2023-04' },
     { src: 'balcony-snow.webp', caption: 'The balcony, snow outside', date: '2022-11' }] },
   { id: 'cone', title: 'Traffic cone lamp', date: '2023-06', box: box(3.30, 3.70, 0, 0.56, 6.20, 6.60), cut: [box(3.56, 4.2, -0.1, 0.02, 6.53, 6.7)], photos: [
@@ -68,6 +76,7 @@ export default [
     { src: 'mug-kitchen.webp', caption: 'The mug in the kitchen' },
     { src: 'mug-sofa.webp', caption: 'Same mug, on the sofa' }] },
   { id: 'stove', title: 'Stove', date: '2022-10', box: box(1.46, 2.14, 0.09, 1.10, 1.16, 1.80), photos: [
+    { src: 'people-salad.webp', caption: 'Making a salad by the stove', date: '2023-05' },
     { src: 'stove.webp', caption: 'A candle and the gas, lights out' }] },
   { id: 'sink', title: 'Kitchen sink', date: '2023-10', box: box(1.60, 2.62, 0.875, 1.36, 2.40, 3.00), photos: [
     { src: 'sink.webp', caption: 'Plants by the sink' }] },
@@ -79,6 +88,9 @@ export default [
     { src: 'mirror-winter.webp', caption: 'Yellow jacket and little lights' },
     { src: 'mirror-hat.webp', caption: 'Red hat', date: '2022-10' }] },
   { id: 'coats', title: 'Coat rack', date: '2022-10', box: box(1.65, 3.16, 0.62, 2.34, 6.10, 6.62), photos: [
+    { src: 'people-jacket.webp', caption: 'Almost out the door', date: '2023-03' },
+    { src: 'people-scarf.webp', caption: 'And five more minutes in the hallway', date: '2023-03' },
+    { src: 'people-night.webp', caption: 'Out at night', date: '2022-10' },
     { src: 'coats.webp', caption: 'In the hallway, jacket on' }] },
 
   // ---------- комната Дениса ----------

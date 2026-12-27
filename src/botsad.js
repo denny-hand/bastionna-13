@@ -25,7 +25,7 @@ const X0 = snap(LX, -59), XC = snap(LX, 58), X1 = snap(LX, 160), Z0 = snap(LZ, -
 const mine = (x, z) => x > X0 && x < X1 && z > Z0 && z < Z1 && (x > XC || z < ZC);
 if (land) { const P = land.geometry.attributes.position.array, ix = land.geometry.index.array, o = []; for (let i = 0; i < ix.length; i += 3) { const [a, b, c] = [ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3]; if (!mine((P[a] + P[b] + P[c]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3)) o.push(ix[i], ix[i + 1], ix[i + 2]); } land.geometry.setIndex(o);
 // пока сад виден, землю за двором рисует он: у двора остаётся только середина
-const c = []; for (let i = 0; i < o.length; i += 3) { const [a, b, d] = [o[i] * 3, o[i + 1] * 3, o[i + 2] * 3], x = (P[a] + P[b] + P[d]) / 3, z = (P[a + 2] + P[b + 2] + P[d + 2]) / 3; if (x > -150 && x < 160 && z > -62 && z < 140) c.push(o[i], o[i + 1], o[i + 2]); } land.userData.cut = [land.geometry.index, new THREE.BufferAttribute(new (o.length ? land.geometry.index.array.constructor : Uint32Array)(c), 1)]; }
+const c = []; for (let i = 0; i < o.length; i += 3) { const [a, b, d] = [o[i] * 3, o[i + 1] * 3, o[i + 2] * 3], x = (P[a] + P[b] + P[d]) / 3, z = (P[a + 2] + P[b + 2] + P[d + 2]) / 3; if (x > -150 && x < 160 && z > -62 && z < 140 || x < -350) c.push(o[i], o[i + 1], o[i + 2]); } land.userData.cut = [land.geometry.index, new THREE.BufferAttribute(new (o.length ? land.geometry.index.array.constructor : Uint32Array)(c), 1)]; }
 // край мира открываем только там, где дальше идёт наш маршрут
 for (const c of ctx.colliders) if (c.world) { if (c.x0 > 50 && c.z1 > 0) c.z0 = Math.max(c.z0, -7); else if (c.z1 <= -60 && c.x1 > 40) c.x1 = 16; }
 
