@@ -25,7 +25,7 @@ export const ctx = {
 };
 window.ctx = ctx;
 // Порядок важен: геометрия -> свет -> персонаж
-const MODULES = ['shell', 'props-common', 'props-rooms', 'house', 'mini', 'light', 'player', 'ui', 'hud', 'memories', 'peephole', 'friend', 'sound', 'botsad', 'shop', 'drive', 'patrol'];
+const MODULES = ['shell', 'props-common', 'props-rooms', 'house', 'mini', 'light', 'player', 'ui', 'hud', 'memories', 'peephole', 'friend', 'sound', 'botsad', 'shop', 'drive', 'patrol', 'life', 'speaker', 'alarm', 'phone'];
 for (const m of q.get('add')?.split(',') ?? []) if (!MODULES.includes(m)) MODULES.push(m); // ?add=botsad,shop: проверить модуль до подключения
 const only = q.get('only')?.split(',');
 // Полоска на обложке идёт по настоящим шагам: сборка сцены до 45 %, шейдеры до 95 %, потом первые кадры.

@@ -103,22 +103,30 @@ h1 { margin: 0; font: italic 400 clamp(32px, 4.2vw, 60px)/1.08 var(--serif); tex
 .touch #ask { left: auto; right: calc(18px + var(--r)); bottom: calc(26px + var(--b)); transform: none; min-height: 60px; max-width: 46vw; padding: 10px 20px; line-height: 1.25; }
 html:not(.touch) #ask { pointer-events: none !important; } /* с мышью это подсказка, действие на E */
 .bare, .bare canvas, .bare .sheet { cursor: none; }
-#talk { position: absolute; left: 50%; bottom: calc(11vh + 62px + var(--b)); transform: translateX(-50%); box-sizing: border-box; width: max-content; min-width: min(300px, 100vw - 32px); max-width: min(560px, 100vw - 32px); padding: 12px 20px 14px; border-radius: 3px; background: rgb(251 250 245 / .95); box-shadow: 0 2px 6px rgb(30 25 10 / .3); font-size: 19px; line-height: 1.35; }
-#talk p { margin: 0; } #talk b { display: block; font: italic 400 17px/1.3 var(--serif); color: var(--ink-soft); }
-#talk[data-kind=ask] { bottom: calc(7vh + var(--b)); pointer-events: auto; }
+/* разговор облачками: собеседник слева, герой игрока справа */
+#talk { position: absolute; left: 50%; bottom: calc(11vh + 58px + var(--b)); transform: translateX(-50%); width: min(720px, 100vw - 32px); font-size: 23px; --map: 250px; line-height: 1.32; }
+#talk ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+#talk li { align-self: flex-start; max-width: 78%; box-sizing: border-box; padding: 9px 18px 11px; border-radius: 20px 20px 20px 5px; background: #fffefa; color: var(--ink, #2c2a3a); box-shadow: 0 2px 7px rgb(30 25 10 / .28); text-wrap: pretty; animation: say .22s ease-out; }
+#talk li.me { align-self: flex-end; border-radius: 20px 20px 5px 20px; background: #dff2c4; }
+#talk li:not(:last-child) { opacity: .82; }
+#talk b { display: block; font: 700 17px/1.3 var(--cond); color: #a5487f; } #talk .me b { color: #3f7a36; }
+@keyframes say { from { opacity: 0; transform: translateY(10px); } }
+#talk[data-kind=ask] { bottom: calc(6vh + var(--b)); pointer-events: auto; }
 #talk[data-kind=line] { pointer-events: auto; cursor: pointer; }
-html:not(.touch) #talk[data-kind=line] p::after { content: "E"; display: inline-block; margin-left: 10px; padding: 0 .45em; border: 1px solid; border-radius: 3px; font-size: 14px; color: var(--ink-soft); }
+html:not(.touch) #talk[data-kind=line] li:last-child::after { content: "E"; display: inline-block; margin-left: 10px; padding: 0 .45em; border: 1px solid; border-radius: 3px; font-size: 15px; color: var(--ink-soft); }
 #talk div:empty { display: none; }
-#talk div { display: grid; margin: 10px -12px -6px; }
-#talk button { min-height: 42px; padding: 6px 12px; border: 0; border-top: 1px solid var(--rule); background: none; text-align: left; font-size: 18px; line-height: 1.25; }
-#talk button:hover { color: var(--pencil); }
-#talk kbd { margin-right: 10px; }
-.touch #talk { bottom: calc(196px + var(--b)); font-size: 18px; } .touch #talk[data-kind=ask] { bottom: calc(18px + var(--b)); width: min(560px, 100vw - 32px); }
-.touch #talk button { min-height: 50px; }
+#talk div { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin-top: 12px; }
+#talk button { min-height: 46px; max-width: 78%; padding: 7px 18px; border: 2px solid #86b765; border-radius: 20px 20px 5px 20px; background: rgb(247 252 238 / .96); text-align: left; font-size: 21px; line-height: 1.25; }
+#talk button:hover { background: #dff2c4; }
+#talk kbd { margin-right: 10px; font-size: 15px; }
+html:not(.touch) #talk { left: max(50%, calc(var(--map) + min(360px, (100vw - var(--map) - 20px) / 2))); width: min(720px, 100vw - var(--map) - 20px); } /* не заходит на мини-карту */
+.touch #talk { bottom: calc(196px + var(--b)); font-size: 20px; } .touch #talk[data-kind=ask] { bottom: calc(18px + var(--b)); }
+.touch #talk button { min-height: 50px; font-size: 19px; }
 .asking #jump, .asking #stick { display: none; }
 @media (max-height: 480px) {
-  .touch #talk:not([data-kind=ask]) { bottom: auto; top: calc(14px + var(--t)); max-width: calc(100vw - 400px); }
-  .touch #talk[data-kind=ask] { width: min(680px, 100vw - 32px); max-width: none; } .touch #talk div { grid-template-columns: 1fr 1fr; column-gap: 12px; }
+  #talk { font-size: 18px; } #talk li:not(:nth-last-child(-n+2)) { display: none; }
+  .touch #talk:not([data-kind=ask]) { bottom: auto; top: calc(14px + var(--t)); width: calc(100vw - 400px); }
+  .touch #talk div { display: grid; grid-template-columns: 1fr 1fr; } .touch #talk button { max-width: none; }
 }
 #tip { position: absolute; left: 50%; bottom: calc(20px + var(--b)); transform: translateX(-50%); color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / .75); white-space: nowrap; font-size: 15px; opacity: 0; transition: opacity .5s; }
 #tip.on { opacity: 1; }
@@ -216,7 +224,7 @@ html:not(.hudded) #menu figure { display: none; }
 #ask.off { opacity: .45; }
 
 /* ---------- обложка: комната в розовом вечере. Во весь экран, меню слева ---------- */
-.photo { position: absolute; inset: 0; background: #6b4a62 url(../cover/room.webp) 50% 60% / cover; transition: opacity .7s .15s; }
+#cover .photo { position: absolute; inset: 0; background: #6b4a62 url(../cover/room.webp) 50% 60% / cover; transition: opacity .7s .15s; }
 #cover.gone .photo { opacity: 0; } #cover.still .photo { transition: none; }
 .hint { display: none; margin: 18px 0 0; font: 600 16px/1.3 var(--cond); color: rgb(255 255 255 / .8); } .touch .hint { display: none !important; }
 #cover { --card: #5a3f54; --card-dark: #402b3d; }
@@ -228,7 +236,31 @@ html:not(.hudded) #menu figure { display: none; }
 [data-look="2"] .leaf { left: calc(6vw + var(--l)); right: auto; width: min(440px, 80vw); }
 [data-look="2"] h1 { font-size: clamp(44px, 6.4vw, 96px); white-space: nowrap; }
 @media (orientation: portrait) {
-  .photo { background-image: url(../cover/tall.webp); }
+  #cover .photo { background-image: url(../cover/tall.webp); }
   [data-look="2"] .leaf { left: 28px; right: 28px; width: auto; top: auto; bottom: calc(6vh + var(--b)); }
   [data-look="2"] .photo::after { background: linear-gradient(transparent 30%, rgb(38 18 40 / .9) 78%); }
 }
+
+/* ---------- телефон (phone.js) ---------- */
+#phone { position: fixed; z-index: 8; right: calc(5vw + var(--r)); bottom: calc(4vh + var(--b)); width: min(330px, 88vw); height: min(660px, 90vh); box-sizing: border-box; padding: 11px; border-radius: 46px; background: #15151a; box-shadow: 0 14px 44px rgb(0 0 0 / .5), inset 0 0 0 2px #3a3a42; color: #fff; font-family: var(--cond); animation: say .25s ease-out; }
+#phone[hidden], #gameover[hidden], #push[hidden] { display: none; }
+#phone > div { height: 100%; box-sizing: border-box; padding: 16px 18px 12px; border-radius: 36px; overflow: hidden; display: flex; flex-direction: column; background: linear-gradient(#5b3a63, #c06a86 60%, #f0a97c); }
+#phone header { display: flex; justify-content: space-between; font: 700 17px/1 var(--cond); }
+#phone main { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+#phone .clock { margin: 40px 0 4px; font: 300 76px/1 var(--cond); } #phone .date { margin: 0; font-size: 19px; }
+#phone .apps { margin-top: auto; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-bottom: 14px; }
+#phone button { min-height: 48px; border: 0; border-radius: 18px; color: inherit; font: 700 19px/1.2 var(--cond); background: rgb(255 255 255 / .2); padding: 12px; } #phone button:hover { background: rgb(255 255 255 / .32); }
+#phone button svg { display: block; width: 38px; height: 38px; margin: 0 auto 6px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#phone .homebar { min-height: 30px; padding: 0; background: none; } #phone .homebar::after { content: ""; display: block; width: 120px; height: 5px; margin: 0 auto; border-radius: 3px; background: rgb(255 255 255 / .85); }
+#phone .app-alarm { background: #1f6b45; } #phone .app-alarm.on { background: #b3231f; }
+#phone .ring { width: 150px; height: 150px; margin: 46px 0 22px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .16); box-shadow: 0 0 0 18px rgb(255 255 255 / .07); } #phone .ring svg { width: 82px; height: 82px; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#phone .on .ring { animation: pulse 1.2s infinite alternate; } @keyframes pulse { to { box-shadow: 0 0 0 34px rgb(255 255 255 / .05); } }
+#phone h3 { margin: 0 0 8px; font: 800 29px/1.15 var(--cond); } #phone p { margin: 0 0 8px; font-size: 19px; line-height: 1.35; }
+#phone .wide { width: 100%; margin-top: auto; } #phone .wide + .wide { margin-top: 10px; }
+#phone .app-call { background: linear-gradient(#2b3352, #4a3a63); } #phone .face { width: 130px; height: 130px; margin: 56px 0 18px; border-radius: 50%; display: grid; place-items: center; font: 700 62px/1 var(--cond); background: #d98a5b; }
+#phone .said { margin-top: 18px; padding: 10px 18px 12px; border-radius: 20px 20px 20px 5px; background: #fffefa; color: #2c2a3a; font-size: 22px; } #phone .end { background: #c6352f; }
+#push { position: fixed; z-index: 7; left: 50%; top: calc(16px + var(--t)); transform: translateX(-50%); width: min(430px, 100vw - 32px); box-sizing: border-box; padding: 13px 20px 15px; border: 0; border-radius: 20px; text-align: left; color: #fff; background: #b3231f; box-shadow: 0 6px 22px rgb(0 0 0 / .4); font: 600 19px/1.3 var(--cond); }
+#push b { display: block; font-size: 23px; } #push.ok { background: #1f6b45; }
+#gameover { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; font: italic 400 clamp(56px, 11vw, 150px)/1 var(--serif); color: #f3e9d8; pointer-events: none; }
+.shooting #push, .bare #push { cursor: none; } .shooting #push { display: none; }
+@media (max-height: 480px) { #phone { width: 300px; height: 94vh; bottom: 3vh; border-radius: 30px; } #phone > div { border-radius: 22px; } #phone .clock { margin-top: 8px; font-size: 52px; } #phone .ring, #phone .face { width: 70px; height: 70px; margin: 12px 0; font-size: 34px; } #phone .ring svg { width: 40px; height: 40px; } }

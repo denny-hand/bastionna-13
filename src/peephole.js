@@ -129,7 +129,7 @@ export default function (ctx) {
     if (ctx.lightBaked === false) inner();   // свет ещё досчитывается порциями внутри обычного кадра
     renderer.getDrawingBufferSize(size); const u = lens.uniforms, ph = mode === 'phone';
     // первую секунду переснимаем часто: солнце, лампа и яркость ещё подстраиваются под подъезд
-    if (age >= next || renderer.shadowMap.needsUpdate) { next = age < 1.5 ? age + .15 : Infinity; shot(T.wide, cams[0]); shot(T.near, cams[1]); }
+    if (age >= next || ctx.patrol?.state === 'door' && next === Infinity || renderer.shadowMap.needsUpdate) { next = age < 1.5 ? age + .15 : ctx.patrol?.state === 'door' ? age + .12 : Infinity; shot(T.wide, cams[0]); shot(T.near, cams[1]); }
     if (!ph) {
       u.uNear.value = 1; u.uTurn.value.set(aim.x * .15, -aim.y * .1);
       const px = size.y / innerHeight, r = Math.min(innerWidth * .46, innerHeight * .5 - 58); // снизу место кнопкам

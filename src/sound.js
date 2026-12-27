@@ -318,7 +318,7 @@ export default function (ctx) {
  }
 
  // белый бус с патрулём (src/patrol.js): мотор, тормоза, дверь, шаги двоих
- let van = null, cabin = null, rev = .7, was = 0, locked = 1; const feet = [], nowCaught = () => ctx.patrol?.state === 'caught', muffle = () => nowCaught() ? .25 : ctx.drive?.on && ctx.drive.inside ? .45 : 1;
+ let van = null, cabin = null, rev = .7, was = 0, locked = 1; const feet = [], nowCaught = () => ctx.patrol?.state === 'caught', muffle = () => nowCaught() ? .25 : ctx.alarm?.inside ? .1 : ctx.drive?.on && ctx.drive.inside ? .45 : 1;
  function patrol(dt) { const q = ctx.patrol, inn = nowCaught(); 
  if (cabin && !cabin.on) cabin = null; if (inn && !cabin) { cabin = voice('cabin', { gain: 0, loop: true }); if (cabin) to(cabin.g.gain, .34, .3); } if (!inn && cabin) { quit(cabin, .25); cabin = null; }
  if (van && !van.on) van = null; if (!q?.near || inn) { if (van) quit(van, .25); van = null; return; }

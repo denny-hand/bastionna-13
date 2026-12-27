@@ -31,7 +31,7 @@ export default function (ctx) {
     // За рулём (drive.js): { step(dt, { x, y, brake }), act(), view(), leave(), target, figure }; null: идём пешком.
     // step ставит p.x, y, z и камеру; act: E; view: V; leave: выйти немедленно; figure: фигуру героя показывает сам.
     ride: null, brake: false,             // brake: держат кнопку на экране
-    respawn, act, leave, lock, pause, resume, jump, move: script, tall, get height() { return BODY; }, tap: null, locked: () => document.pointerLockElement === el,
+    respawn, warp: put, act, leave, lock, pause, resume, jump, move: script, tall, get height() { return BODY; }, tap: null, locked: () => document.pointerLockElement === el,
   };
 
   // ---------- столкновения ----------

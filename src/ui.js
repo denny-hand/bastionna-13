@@ -21,7 +21,7 @@ export default function (ctx) {
   const cover = $('cover'), enter = $('enter');
 
   // ---------- сохранённые настройки ----------
-  const opts = { quality: 'mid', sens: 1, bob: true, been: false, patrol: true, hero: state.hero }; // been: уже был в квартире
+  const opts = { quality: 'mid', sens: 1, bob: true, been: false, patrol: true, raids: true, hero: state.hero }; // been: уже был в квартире
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* хранилище закрыто */ }
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : undefined;
@@ -30,6 +30,8 @@ export default function (ctx) {
   if (typeof saved.bob === 'boolean') opts.bob = saved.bob;
   opts.been = saved.been === true;
   if (typeof saved.patrol === 'boolean') opts.patrol = saved.patrol;
+  if (typeof saved.raids === 'boolean') opts.raids = saved.raids;
+  state.raids = opts.raids;                // воздушная тревога, читает alarm.js
   state.patrol = opts.patrol;              // белый бус на улице, читает patrol.js
   // громкость: sound.js при загрузке заводит свой объект, поэтому ссылку не храним, каждый раз берём state.sound и меняем поля
   const snd = () => state.sound, LOUD = { ambience: .7, music: .5, effects: .7 }, heard = saved.sound || {};
@@ -56,6 +58,7 @@ export default function (ctx) {
     <button id="menubtn" type="button" aria-label="Menu"><kbd class="for-mouse">Esc</kbd><span class="for-touch">${ICON.menu}</span>Menu</button>
     <div id="dot"></div><div id="place" role="status"></div>
     <div id="tools">
+      <button type="button" data-do="phone" title="Phone (T)" aria-label="Phone"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.4"/><path d="M10.5 18.6h3"/></svg></button>
       <button type="button" data-do="plan" title="Floor plan (M)" aria-label="Floor plan">${ICON.plan}</button>
       <button type="button" data-do="view" class="view" title="View from behind (V)" aria-label="View from behind">${ICON.view}</button>
       <button type="button" data-do="photo" title="Take a photo (P)" aria-label="Take a photo">${ICON.photo}</button>
@@ -66,7 +69,7 @@ export default function (ctx) {
     <div id="stick" class="for-touch"><b></b></div>
     <div id="tip" class="for-mouse">Move the mouse to look around. Near the screen edge you keep turning</div>
     <button id="ask" type="button" hidden></button>
-    <section id="talk" lang="ru" role="group" aria-live="polite" hidden><p><b></b><span></span></p><div></div></section>
+    <section id="talk" lang="ru" role="group" aria-live="polite" hidden><ol></ol><div></div></section>
   </div>
   <div id="shade" hidden></div>
   <section id="menu" role="dialog" aria-label="Menu" hidden><h2>bastionna 13</h2><figure><canvas id="menumap"></canvas></figure><nav>
@@ -95,6 +98,7 @@ export default function (ctx) {
       <div class="row"><label for="sens">Look sensitivity</label><input id="sens" type="range" min="0.3" max="2.5" step="0.05"></div>
       <label class="check"><input id="bob" type="checkbox">Head bob when walking</label>
       <label class="check"><input id="patrol" type="checkbox">Patrol</label>
+      <label class="check"><input id="raids" type="checkbox">Air raid alerts</label>
       <label class="check"><input id="snd" type="checkbox">Sound</label>
       <div class="row vol"><label for="ambience">Ambience</label><input id="ambience" type="range" min="0" max="1" step="0.05"></div>
       <div class="row vol"><label for="music">Music</label><input id="music" type="range" min="0" max="1" step="0.05"></div>
@@ -152,7 +156,7 @@ export default function (ctx) {
   function sync() {
     for (const k of ['hour', 'warmth', 'brightness', 'haze']) if (document.activeElement !== $(k) || +$(k).value !== state[k]) $(k).value = state[k];
     $('hourOut').textContent = time(state.hour); $('hour').setAttribute('aria-valuetext', time(state.hour));
-    $('sens').value = opts.sens; $('bob').checked = opts.bob; $('patrol').checked = state.patrol !== false; $('snd').checked = snd().on; for (const k in LOUD) { $(k).value = snd()[k]; $(k).disabled = !snd().on; }
+    $('sens').value = opts.sens; $('bob').checked = opts.bob; $('patrol').checked = state.patrol !== false; $('raids').checked = state.raids !== false; $('snd').checked = snd().on; for (const k in LOUD) { $(k).value = snd()[k]; $(k).disabled = !snd().on; }
     for (const b of $('presets').children) b.setAttribute('aria-pressed', b.dataset.id === String(state.preset));
     for (const b of $('quality').children) b.setAttribute('aria-pressed', b.dataset.q === opts.quality);
   }
@@ -161,6 +165,7 @@ export default function (ctx) {
   for (const k of ['hour', 'warmth', 'brightness', 'haze']) $(k).addEventListener('input', e => { state[k] = +e.target.value; $('hourOut').textContent = time(state.hour); changed(); });
   $('sens').addEventListener('input', e => { p.sens = opts.sens = +e.target.value; save(); });
   $('bob').addEventListener('change', e => { p.bob = opts.bob = e.target.checked; save(); });
+  $('raids').addEventListener('change', e => { state.raids = opts.raids = e.target.checked; save(); });
   $('patrol').addEventListener('change', e => { state.patrol = opts.patrol = e.target.checked; save(); });
   $('snd').addEventListener('change', e => { snd().on = e.target.checked; ctx.emit('sound'); });
   for (const k in LOUD) $(k).addEventListener('input', e => { snd()[k] = +e.target.value; ctx.emit('sound'); });
@@ -257,11 +262,14 @@ export default function (ctx) {
   // ---------- реплики ----------
   // ctx.talk.say({ who, text, options, time }) -> Promise<номер варианта | 0, реплика закрыта | -1, прервана>.
   // options (до 4): вопрос, игрок стоит. time: слова на ходу, уходят сами. Без обоих: закрывается по E, щелчку, касанию.
-  const talkBox = $('talk'), answers = talkBox.querySelector('div');
+  const talkBox = $('talk'), answers = talkBox.querySelector('div'), log = talkBox.querySelector('ol'), RU = { denis: 'Денис', vlados: 'Владос' };
+  // переписка облачками: герой игрока справа, остальные слева; остаются последние реплики
+  let fadeT; const wipe = () => { clearTimeout(fadeT); talkBox.hidden = true; log.replaceChildren(); };
+  function bubble(who, text) { const li = document.createElement('li'), was = log.lastElementChild; li.dataset.who = who; if (who === RU[state.hero]) li.className = 'me'; if (who && was?.dataset.who !== who) { const b = document.createElement('b'); b.textContent = who; li.append(b); } li.append(text); log.append(li); while (log.children.length > 4) log.firstElementChild.remove(); }
   let line = null, freeT;                  // { done, n, left, at }: n вариантов, left секунд осталось
   function endLine(v) {
     if (!line) return;
-    const { done } = line; line = null; talkBox.hidden = true; hud.classList.remove('asking');
+    const { done } = line; line = null; answers.replaceChildren(); talkBox.dataset.kind = 'done'; clearTimeout(fadeT); fadeT = setTimeout(wipe, v < 0 ? 900 : 4500); hud.classList.remove('asking');
     if (talkBox.contains(document.activeElement)) document.activeElement.blur();
     clearTimeout(freeT);                   // ждём чуть-чуть: следующий вопрос может прийти сразу, курсор не должен мигать
     if (v < 0) p.resume('talk'); else freeT = setTimeout(() => p.resume('talk'), 120);
@@ -272,9 +280,9 @@ export default function (ctx) {
     close: () => endLine(-1),
     say({ who = '', text = '', options = [], time = 0 }) {
       const asked = p.pauses.has('talk'); if (line) { const { done } = line; line = null; done(-1); }
-      if (!p.active) { talkBox.hidden = true; hud.classList.remove('asking'); clearTimeout(freeT); if (asked) p.resume('talk'); return Promise.resolve(-1); }
+      if (!p.active) { wipe(); hud.classList.remove('asking'); clearTimeout(freeT); if (asked) p.resume('talk'); return Promise.resolve(-1); }
       const opt = options.slice(0, 4);
-      talkBox.querySelector('b').textContent = who; talkBox.querySelector('span').textContent = text;
+      clearTimeout(fadeT); bubble(who, text);
       answers.replaceChildren(...opt.map((t, i) => {
         const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<kbd class="for-mouse">${i + 1}</kbd>`; b.append(t);
         b.onclick = () => answer(i); return b;
@@ -282,11 +290,11 @@ export default function (ctx) {
       talkBox.dataset.kind = opt.length ? 'ask' : time ? 'pass' : 'line';
       hud.classList.toggle('asking', !!opt.length); talkBox.hidden = false;
       clearTimeout(freeT); if (opt.length) p.pause('talk'); else if (asked) p.resume('talk');
-      return new Promise(done => { line = { done, n: opt.length, left: opt.length ? 0 : time, at: performance.now() }; });
+      return new Promise(done => { line = { done, opt, n: opt.length, left: opt.length ? 0 : time, at: performance.now() }; });
     },
   };
   const fresh = () => performance.now() - line.at < 200; // нажатие, которым начали разговор, реплику не закрывает
-  const answer = i => { if (line && i < line.n && !fresh()) endLine(i); };
+  const answer = i => { if (line && i < line.n && !fresh()) { bubble(RU[state.hero], line.opt[i]); endLine(i); } };
   const halted = () => [...p.pauses].some(w => w !== 'patrol'); // в сцене patrol.js игрок стоит, но реплики идут и закрываются
   const waits = () => !!line && !line.n && !line.left;   // реплика ждёт E или щелчка
   p.tap = () => { if (!waits() || fresh()) return false; endLine(0); return true; };
@@ -310,7 +318,7 @@ export default function (ctx) {
   // M: большая карта из hud.js, без него план квартиры
   const openMap = ctx.openMap = () => planBox.hidden ? show(ctx.hud?.map ? bigBox : planBox, ctx.hud?.map ? bigBox.hidden : true) : show(planBox, false);
   bigBox.querySelector('[data-map=plan]').addEventListener('click', () => { if (page === bigBox) page = planBox; show(planBox, true); shade.hidden = !page; });
-  const DO = { plan: openMap, view: () => p.view(), set: () => show(setBox, setBox.hidden), photo: shoot };
+  const DO = { phone: () => ctx.phone?.toggle(), plan: openMap, view: () => p.view(), set: () => show(setBox, setBox.hidden), photo: shoot };
   $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { b.blur(); DO[b.dataset.do](); } });
   $('jump').addEventListener('pointerdown', e => { e.preventDefault(); p.jump(); });
   $('brake').addEventListener('pointerdown', e => { e.preventDefault(); if (p.paused) return; p.brake = true; try { $('brake').setPointerCapture(e.pointerId); } catch { /* отпущен */ } });
@@ -331,7 +339,7 @@ export default function (ctx) {
     if (root.classList.contains('menu')) return;
     const digit = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
     if (digit && line?.n && boxes.every(b => b.hidden)) { answer(digit[1] - 1); return; }
-    if (e.code === 'KeyM') DO.plan(); else if (e.code === 'KeyO') DO.set(); else if (e.code === 'KeyP') DO.photo();
+    if (e.code === 'KeyT') DO.phone(); else if (e.code === 'KeyM') DO.plan(); else if (e.code === 'KeyO') DO.set(); else if (e.code === 'KeyP') DO.photo();
   });
 
   // ---------- снимок ----------

@@ -161,7 +161,7 @@ export default async function (ctx) {
   function film(dt) { const c = scene3, p = c.p; c.t += dt; V.brake = 0;
     if (c.step === 'dim') { dark(ss(0, .55, c.t)); if (c.t > .7) { c.step = 'ride'; c.t = 0; skip = false; openDoor(false); slide = 0; V.v = 8; c.cam = true; for (const m of team) { m.out = false; m.inside = true; m.fig.S.sit = 1; m.fig.S.seat = .46; m.fig.S.feet = [[.10, .34], [-.10, .34]]; m.fig.S.arms = [0, 1].map(i => { const a = { key: 'lap', p: new THREE.Vector3((i ? -1 : 1) * .15, .64, .30), q: new THREE.Quaternion(), curl: .25, curl2: .2, front: new THREE.Vector3(i ? .3 : -.3, .7, .6), fade: .01 }; m.fig.hand?.(i, new THREE.Vector3(i ? .35 : -.35, -.12, 1).normalize(), new THREE.Vector3(0, -1, 0), a.q); return a; }); } } return; }
     if (c.step === 'ride') { dark(1 - ss(.15, .9, c.t)); drive(dt, 8.5); if (c.n < 0 ? c.t > 1.3 : (c.left -= dt) < 0 || skip) { skip = false; c.n++; if (c.n < c.l.length) { const [who, text] = c.l[c.n]; c.who = who; c.left = 1.5 + text.length * .055; say(who, text, c.left + .2); } else { c.step = 'out'; c.t = 0; ctx.talk?.close?.(); } } }
-    else if (c.step === 'out') { drive(dt, 8.5); dark(ss(0, .6, c.t)); if (c.t > .75) { c.step = 'back'; c.t = 0; c.cam = false; for (const m of team) stow(m); root.visible = spots.visible = false; p.respawn?.('start'); p.resume?.('patrol'); quit(); mode = 'caught'; } return; }
+    else if (c.step === 'out') { drive(dt, 8.5); dark(ss(0, .6, c.t)); if (c.over && c.t > .6 && c.t < 3.6) { over.hidden = false; return; } over.hidden = true; if (c.t > .75) { nextKnock = rr(480, 840); c.step = 'back'; c.t = 0; c.cam = false; for (const m of team) stow(m); root.visible = spots.visible = false; p.respawn?.('start'); p.resume?.('patrol'); quit(); mode = 'caught'; } return; }
     else if (c.step === 'back') { dark(1 - ss(.1, 1, c.t)); if (c.t > 1.05) { dark(0); scene3 = null; set('away'); } } }
   function seatCamera(dt) { const c = scene3; if (!c?.cam) return; const t = clock, sway = sin(t * 1.7) * .006 + sin(t * 4.3) * .003; root.updateMatrixWorld(true);
     eyeV.set(.66, 1.80 + sway, -1.06); lookV.set(-.6, 1.66 + sin(t * .5) * .02, -.92 + (c.who === 'two' ? -.22 : c.who === 'one' ? .24 : .1)); root.localToWorld(eyeV); root.localToWorld(lookV); (c.aim ??= lookV.clone()).sub(c.org ?? eyeV).add(eyeV); (c.org ??= new THREE.Vector3()).copy(eyeV); c.aim.lerp(lookV, min(1, dt * 2.5)); camera.position.copy(eyeV); camera.lookAt(c.aim);
@@ -178,8 +178,25 @@ export default async function (ctx) {
   const M4b = new THREE.Matrix4(); function spot(i, x, y, z, yaw, w, l, tilt) { spots.setMatrixAt(i, M4.compose(P3.set(x, y, z), Q.setFromEuler(E.set(tilt, yaw, 0, 'YXZ')), S3.set(w, 1, l))); }
   function quit() { root.visible = spots.visible = false; box.off = true; me.near = false; me.speed = 0; for (const m of team) stow(m); wait = rr(...PAUSE); }
 
+
+  // ================= СТУК В ДВЕРЬ =================
+  // Двое поднялись на площадку. Не открыли: постоят и уйдут. Открыл игрок: забирают, game over.
+  const LAND = [[.22, 5.72], [-.22, 6.2]], YL = PLAN.YF; let nextKnock = query.has('knock') ? 6 : rr(240, 420), knocks = 0, knockT = 0;
+  const over = document.createElement('div'); over.id = 'gameover'; over.textContent = 'Game over'; over.hidden = true; document.body.append(over);
+  const inFlat = p => p && p.y > YL - .4 && p.y < YL + 2 && p.x > 1.3 && p.x < 9.9 && p.z > .3 && p.z < 12.2, entry = () => ctx.doors?.entry;
+  function rap() { const a = ctx.audioCtx, o = ctx.sound?.at?.([1.2, YL + 1.3, 5.95]) ?? ctx.sound?.out; if (!a || !o) return; for (let i = 0; i < 3; i++) { const t = a.currentTime + i * .24, s = a.createOscillator(), g = a.createGain(); s.type = 'triangle'; s.frequency.setValueAtTime(170, t); s.frequency.exponentialRampToValueAtTime(62, t + .09); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.9, t + .006); g.gain.exponentialRampToValueAtTime(.0004, t + .16); s.connect(g).connect(o); s.start(t); s.stop(t + .2); } }
+  function visit() { const p = hero(); if (mode !== 'away' || team.length < 2 || !inFlat(p) || entry()?.to || ctx.alarm?.on) return false; for (const m of team) { const [x, z] = LAND[m.i]; stow(m); Object.assign(m, { x, z, y: YL, yaw: PI / 2, vx: 0, vz: 0 }); m.fig.place(x, YL, z, m.yaw); } knocks = 0; knockT = .6; set('door'); ctx.friend?.hush?.(() => mode !== 'door'); return true; }
+  me.visit = visit;
+  function atDoor(dt, p) { if (p && !p.active || state.patrol === false) { for (const m of team) stow(m); return set('away'); }
+    if ((knockT -= dt) <= 0 && knocks < 4) { knocks++; knockT = rr(5.5, 8); rap(); if (knocks > 1) setTimeout(() => { if (mode === 'door' && !p.paused) say('one', pick(lines('door')), 2.6); }, 900); }
+    for (const m of team) { m.y = YL; m.fig.S.talk = clock - saidAt < 1.6 && !m.i ? 1 : 0; show(m, dt, eyeV.set(1.2, YL + 1.5, 5.95)); m.fig.mesh.geometry = m.fig.geo[0]; }
+    const E = entry(); if (E?.to && p && hypot(p.x - 1.3, p.z - 5.95) < 3.2) { V.dir = -1; V.x = -20; V.z = lane(V.x, -1); V.v = 8; V.yaw = -PI / 2; survey(); caught(p); scene3.l = pick(lines('opened')) ?? scene3.l; scene3.over = true; return; }
+    if (T > 34 || !inFlat(p)) { if (inFlat(p)) say('two', pick(lines('leave')), 2.4); for (const m of team) stow(m); nextKnock = rr(480, 840); set('away'); } }
+
   // ================= КАЖДЫЙ КАДР =================
   function frame(dt) { if (dt <= 0) return; const p = hero(); clock += dt;
+    if (mode === 'door') { if (p?.pauses?.has('menu')) return; T += dt; return atDoor(dt, p); }
+    if (mode === 'away' && ctx.ready && state.patrol !== false && p?.active && !p.paused && inFlat(p) && (nextKnock -= dt) <= 0) { nextKnock = 30; if (visit()) return; }
     if (mode === 'away') { if (!ctx.ready || state.patrol === false || (p && !p.active)) return; if ((wait -= dt) > 0) return; const hz = p?.z ?? 20, hx = p?.x ?? 0; if (abs(hx) > 130 || hz < -70 || (p?.paused)) { wait = 12; return; } launch(query.has('patrol') ? 170 : FAR, query.has('patrol') ? -1 : random() < .65 ? -1 : 1); }
     T += dt; const frozen = p?.paused && mode !== 'caught' && mode !== 'drive'; if (frozen) return; // меню и разговор погоню останавливают
     if (mode === 'caught') { if (p?.pauses?.has('menu')) return; film(dt); if (mode !== 'caught' || !scene3 || scene3.step === 'back') return; root.visible = true; slide = max(0, slide - dt); place(); seatCamera(dt); return; }
@@ -200,6 +217,6 @@ export default async function (ctx) {
     slide = cl(slide + sign(doorTo - slide) * min(abs(doorTo - slide), dt / .75)); root.visible = true; me.near = hypot(camera.position.x - V.x, camera.position.z - V.z) < 260; place();
     box.off = V.v > .3; if (!box.off) { const c = abs(sin(V.yaw)), s = abs(cos(V.yaw)); Object.assign(box, { x0: V.x - 2.65 * c - s, x1: V.x + 2.65 * c + s, z0: V.z - 2.65 * s - c, z1: V.z + 2.65 * s + c, y0: pos.y, y1: pos.y + 2.3 }); } }
   // путь начат заново из меню: сцену бросаем, место игрок уже выбрал сам
-  ctx.on('restart', () => { const c = scene3; if (!c) return; scene3 = null; dark(0); c.p.resume?.('patrol'); quit(); set('away'); });
+  ctx.on('restart', () => { over.hidden = true; if (mode === 'door') { for (const m of team) stow(m); set('away'); } const c = scene3; if (!c) return; scene3 = null; dark(0); c.p.resume?.('patrol'); quit(); set('away'); });
   survey(); ctx.updaters.push(frame);
 }
