@@ -42,13 +42,14 @@ function hit(F,o,d) {let a=0,b=.06;while (b<3&&F(...add(o,d,b))<0) {a=b;b+=.06;}
 const onNose=(x,y)=>hit(body,[x,y,.9],[0,0,1]),onTail=(x,y)=>hit(body,[x,y,-.9],[0,0,-1]),onSide=(s,y,z)=>hit(body,[0,y,z],[s,0,0]);
 
 // сборщик: одна сетка, материал в вершинах
-// m: [металл, шероховатость, лак, вид]; вид: 0 простой, 1 кузов, 2 кабина, 3 фара, 4 фонарь, 5 поворотник, 6 номер, 7 диск со спицами вдали
+// часть машины pt едет в виде: вид + 10 * часть; 0 кузов, 1 и 2 передние колёса, 3 задние, 4 руль, 5 мотор под капотом
+// m: [металл, шероховатость, лак, вид]; вид: 0 простой, 1 кузов, 2 кабина, 3 фара, 4 фонарь, 5 поворотник, 6 номер, 7 диск со спицами вдали, 8 прибор
 const vec=(...a)=>new THREE.Vector3(...a),tmp=new THREE.Color(),mat4=()=>new THREE.Matrix4();
 const PLASTIC=['#1b1c1d',[0,.72,0,0]],BLACK=['#08090a',[0,.25,1,0]],CHROME=['#c9cccf',[1,.10,.4,0]],RUBBER=['#141414',[0,.92,0,0]],ALU=['#8c8d8d',[.75,.34,.5,0]],DARK=['#0c0c0d',[0,.95,0,0]],SEAT=['#3f4043',[0,.9,0,0]];
 class Kit {
-  constructor() {this.p=[];this.n=[];this.c=[];this.m=[];this.t=[];this.i=[];this.M=null;}
+  constructor() {this.p=[];this.n=[];this.c=[];this.m=[];this.t=[];this.i=[];this.M=null;this.pt=0;}
   v(p,n,[c,m],u=0,w=0) {if (this.M) {p=vec(...p).applyMatrix4(this.M).toArray();n=vec(...n).transformDirection(this.M).toArray();}
-    this.p.push(...p);this.n.push(...n);tmp.set(c);this.c.push(tmp.r,tmp.g,tmp.b);this.m.push(...m);this.t.push(u,w);return this.p.length/3-1;}
+    this.p.push(...p);this.n.push(...n);tmp.set(c);this.c.push(tmp.r,tmp.g,tmp.b);this.m.push(m[0],m[1],m[2],m[3]+this.pt*10);this.t.push(u,w);return this.p.length/3-1;}
   // сетка nu × nv; f(u, v) -> [точка, нормаль]; обход по нормали
   grid(nu,nv,f,mat) {const k=this.p.length/3;for (let j=0;j<=nv;j++) for (let i=0;i<=nu;i++) {const [p,n,u=i/nu,w=j/nv]=f(i/nu,j/nv);this.v(p,n,mat,u,w);}
     for (let j=0;j<nv;j++) for (let i=0;i<nu;i++) {const a=k+j*(nu+1)+i;this.tri(a,a+1,a+nu+2);this.tri(a,a+nu+2,a+nu+1);}}
@@ -104,7 +105,7 @@ function build(q) { // q: 1 вблизи, меньше вдали
       K.tube(ring(N(26,12),a=>P(...sq(a),.005)),.007,CHROME,5,true);}
     for (const z0 of [ZF,ZR]) K.grid(N(26,10),N(4,2),(u,v)=>{const a=z0>0?-.24+u*(PI+.34):-.10+u*(PI+.34),r=.335+.066*v,y=RW+sin(a)*r,z=z0+cos(a)*r,p=onSide(s,max(.18,y),z),h=.012*sqrt(max(0,1-pow(v*2-1,4)))+.001,n=grad(body,p);return [add([p[0],y,p[2]],n,h),unit(add(n,[0,sin(a),cos(a)],(v-.5)*1.1))];},PLASTIC);
     for (const z0 of [ZF,ZR]) {K.M=mat4().makeTranslation(0,RW,z0).multiply(mat4().makeScale(s,1,1));
-      K.grid(N(18,8),1,(u,v)=>{const a=-.3+u*(PI+.6);return [[.45+(.395-.1*sst(0,.25,max(-a,a-PI)))*v,sin(a)*.345,cos(a)*.345],[0,-sin(a),-cos(a)]];},DARK);K.grid(N(18,8),1,(u,v)=>{const a=-.3+u*(PI+.6);return [[.45,sin(a)*.345*v,cos(a)*.345*v],[1,0,0]];},DARK);const m=K.M;wheel(K,near,z0===ZF?.4:1.1,m);K.M=null;}
+      K.grid(N(18,8),1,(u,v)=>{const a=-.3+u*(PI+.6);return [[.45+(.395-.1*sst(0,.25,max(-a,a-PI)))*v,sin(a)*.345,cos(a)*.345],[0,-sin(a),-cos(a)]];},DARK);K.grid(N(18,8),1,(u,v)=>{const a=-.3+u*(PI+.6);return [[.45,sin(a)*.345*v,cos(a)*.345*v],[1,0,0]];},DARK);const m=K.M;K.pt=z0===ZF?(s>0?1:2):3;wheel(K,near,z0===ZF?.4:1.1,m);K.pt=0;K.M=null;}
     {const c=[s*.905,.988,.47];K.ball(c,[.098,.066,.062],BLACK,N(14,8),N(9,5),.86);K.tube([[s*.75,.955,.50],[s*.83,.955,.49],[s*.89,.975,.48]],.018,PLASTIC,5);
       if (near) K.grid(14,1,(u,v)=>[[c[0]+cos(u*TAU)*.078*v,c[1]+sin(u*TAU)*.050*v,c[2]-.0635],[0,0,-1]],['#cfd6da',[1,.03,1,0]]);}
     if (near) { // ручка, повторитель, форсунки, дворники
@@ -137,13 +138,43 @@ function wheel(K,near,turn,base) {const n=near?28:10,T=.825; // T: наружн�
   K.M=base;K.lathe([[T-.045,.062],[T-.022,.060],[T-.018,.052]],16,ALU);K.lathe([[T-.018,.052],[T-.020,.030]],16,['#77797a',[.7,.4,.3,0]]);K.lathe([[T-.020,.030],[T-.012,.027],[T-.010,0]],14,BLACK);
   for (let i=0;i<4;i++) {const a=turn+.39+i*TAU/4;K.ball([T-.018,cos(a)*.042,sin(a)*.042],[.006,.008,.008],['#3a3b3c',[.8,.4,0,0]],6,4);}
 }
+// капот: всё выше линии решётки и перед стойкой, вместе с фарами; та же граница в шейдере (hz)
+const hoodZone=(x,y,z)=>{x=abs(x);if (z>1.2&&hypot((x-.578)/.19,(y-.655)/.20)<1) return .1;
+  return min(z-.945+(y-.68)*.5,y-.512,x>.5?hypot(y-RW,z-ZF)-.401:9,z-.86+.26*x*x/.49);};
+const HY=.925,HZ=.80,WC=[.36,.91,.25],WN=unit([0,.62,-.78]); // петля капота, центр и ось руля
+function engine(E) {E.pt=5;
+  const TUB=['#74787b',[.2,.55,.2,0]],GREY=['#9a9da0',[.4,.5,0,0]],BLK=['#3a3c3f',[0,.55,.1,0]],HOSE=['#232527',[0,.6,.1,0]];
+  E.grid(28,16,(u,v)=>{const z=.83+.93*v,a=u*2-1,y1=max(.52,RW+sqrt(max(0,.126-(z-ZF)**2))),X=max(.3,abs(onSide(1,y1,min(z,1.60))[0])-.012)*(z>1.6?1-(z-1.6)*2.6:1);let x=a*X,y=abs(x)>.46?y1:.40;if (z>1.66) y=max(y,.515);const zz=min(z,noseZ(abs(x),y)-.02);
+    return [[x,y,zz],unit([-Math.sign(x)*(abs(abs(x)-.46)<.05?1:0),1,z>1.6?-.6:0])];},TUB);
+  E.box([-.70,.40,.80],[.70,.885,.835],BLK);
+  E.box([-.27,.42,1.03],[.31,.70,1.36],GREY);E.box([-.25,.70,1.07],[.29,.775,1.31],BLK);for (const x of [-.17,-.04,.09,.22]) E.ball([x,.778,1.19],[.030,.018,.055],HOSE,8,5,.7);E.ball([.0,.785,1.10],[.13,.012,.018],['#a9adb0',[.8,.3,0,0]],8,4,.5);
+  E.lathe([[-.02,.036],[.02,.036],[.021,0]].map(q=>q),12,HOSE);
+  E.box([-.62,.655,.92],[-.36,.80,1.10],BLK);E.box([-.62,.80,.92],[-.36,.815,1.10],['#8e2420',[0,.5,.1,0]]);E.ball([-.42,.825,.97],[.018,.018,.018],['#b9b9b4',[.8,.4,0,0]],7,5);
+  E.ball([.47,.735,1.02],[.115,.085,.13],BLK,12,7,.55);E.tube([[.40,.76,1.10],[.30,.79,1.20],[.16,.76,1.36],[.02,.70,1.42]],.030,HOSE,8);E.tube([[-.24,.70,1.34],[-.34,.72,1.42],[-.38,.66,1.52]],.020,HOSE,7);E.tube([[.30,.62,1.30],[.42,.60,1.45],[.36,.58,1.58]],.020,HOSE,7);
+  for (const s of [1,-1]) {E.M=mat4().makeRotationZ(PI/2).setPosition(s*.585,.70,1.20);E.lathe([[-.03,.085],[.015,.080],[.035,.05],[.036,0]],16,GREY);E.M=null;}
+  E.box([-.40,.50,1.565],[.40,.668,1.60],['#33363a',[.6,.6,0,0]]);E.box([-.46,.668,1.55],[.46,.69,1.61],TUB);
+  E.ball([.60,.70,1.42],[.05,.045,.06],['#c9ccc6',[0,.5,.1,0]],9,6,.7);E.ball([.60,.748,1.42],[.026,.014,.026],['#2f62a8',[0,.5,.1,0]],8,5);
+  E.pt=0;}
+// салон изнутри: потолок, стойки и рамки окон по той же форме кабины; рисуется только с места водителя
+function inner(K) {shell(K,cab,30,16,.90,-1.1,.15,.26,PI*1.02,.75,.48,['#8f908b',[0,.95,0,2]]);
+  const SIL=['#9fa3a5',[.6,.35,.2,0]],TR=['#2b2d30',[0,.8,0,0]],face=(c,R,x)=>{K.grid(24,1,(u,v)=>[[c[0]+cos(u*TAU)*R*v,c[1]+sin(u*TAU)*R*v*.94,c[2]+sin(u*TAU)*R*v*.34],WN,.5-cos(u*TAU)*v*.5,.5+sin(u*TAU)*v*.5],['#0b0c0d',[0,.4,.2,8]]);K.tube(ring(24,a=>[c[0]+cos(a)*R,c[1]+sin(a)*R*.94,c[2]+sin(a)*R*.34-.003]),.007,SIL,5,true);};
+  face([0,.965,.375],.098);face([.36,1.035,.40],.052);K.ball([.36,1.03,.43],[.064,.064,.035],TR,12,7);K.ball([0,.96,.41],[.112,.108,.03],TR,14,7);
+  K.box([-.115,.50,.27],[.115,.86,.40],TR);for (const s of [1,-1]) K.tube([[s*.125,.44,.24],[s*.125,.70,.27],[s*.125,.87,.32]],.016,SIL,7);
+  for (let i=0;i<5;i++) K.ball([-.07+i*.035,.655,.262],[.006,.020,.010],SIL,6,5);for (const x of [-.06,0,.06]) K.ball([x,.755,.266],[.021,.021,.012],TR,10,6);
+  for (const s of [1,-1]) {K.tube(ring(16,a=>[s*(.36+.0)+cos(a)*(s>0?.0:.055),.90+sin(a)*(s>0?0:.05),.352+.012]),s>0?.0004:.008,SIL,5,true);K.tube(ring(16,a=>[s*.60+cos(a)*.045,.90+sin(a)*.045,.350]),.008,SIL,5,true);K.grid(12,1,(u,v)=>[[s*.60+cos(u*TAU)*.042*v,.90+sin(u*TAU)*.042*v,.349],[0,0,-1]],BLACK);
+    K.box([s*.655-.02,.62,-.42],[s*.655+.02,.70,.28],TR);K.tube(ring(20,a=>[s*.685,.775+sin(a)*.085,-.10+cos(a)*.27]),.010,SIL,6,true);K.box([s*.64-.03,.925,-1.4],[s*.64+.07,.955,.56],TR);
+    K.box([s*.36-.17,1.292,.10],[s*.36+.17,1.306,.23],['#a5a69f',[0,.9,0,0]]);}
+  K.box([-.68,.86,.36],[.68,.905,.66],PLASTIC);
+  K.tube([[0,1.335,.14],[0,1.29,.17]],.010,TR,6);K.ball([0,1.262,.165],[.125,.036,.018],TR,14,7,.7);K.grid(14,1,(u,v)=>[[cos(u*TAU)*.112*v,1.262+sin(u*TAU)*.027*v,.1455],[0,.1,-1]],['#7d868b',[1,.05,.5,0]]);
+  K.tube([[0,.47,.05],[0,.60,.03],[0,.665,.02]],.013,SIL,7);K.ball([0,.69,.018],[.026,.028,.026],BLACK,10,7);K.box([-.09,.46,-.30],[.09,.54,.22],TR);K.tube([[-.04,.55,-.28],[-.04,.60,-.10]],.017,TR,7);
+}
 function cabin(K) {
   K.box([-.70,.42,-1.45],[.70,.46,.75],DARK);for (const s of [1,-1]) K.box([s*.70-.01,.42,-1.45],[s*.70+.01,.93,.62],SEAT);
   K.grid(10,5,(u,v)=>{const x=(u-.5)*1.36,a=v*PI*.55;return [[x,.80+.115*sin(a),.50+(.22-.15*x*x)*cos(a)],unit([0,sin(a)+.2,-.4])];},PLASTIC);K.box([-.68,.55,.34],[.68,.82,.52],PLASTIC);
   for (const s of [.36,-.36]) {K.ball([s,.56,-.12],[.25,.085,.27],SEAT,12,6,.6);K.ball([s,.86,-.40],[.235,.33,.075],SEAT,12,8,.65);K.ball([s,1.19,-.45],[.125,.075,.045],SEAT,10,6,.7);}
   K.ball([0,.62,-1.0],[.58,.08,.22],SEAT,10,5,.6);K.ball([0,.88,-1.26],[.58,.20,.06],SEAT,10,6,.6);
-  const c=[.36,.91,.25],n=unit([0,.62,-.78]),up=unit([0,.78,.62]),P=(a,r,h=0)=>add(add(add(c,[1,0,0],cos(a)*r),up,sin(a)*r),n,h);
-  K.tube(ring(24,a=>P(a,.180)),.014,PLASTIC,6,true);K.ball(c,[.06,.055,.03],SEAT,10,6);for (const a of [.15,PI-.15,-PI/2]) K.tube([P(a,.05),P(a,.175)],.015,['#b9bbbd',[.1,.4,0,0]],5);
+  const c=WC,n=WN,up=unit([0,.78,.62]),P=(a,r,h=0)=>add(add(add(c,[1,0,0],cos(a)*r),up,sin(a)*r),n,h);K.pt=4;
+  K.tube(ring(24,a=>P(a,.180)),.014,PLASTIC,6,true);K.ball(c,[.06,.055,.03],SEAT,10,6);for (const a of [.15,PI-.15,-PI/2]) K.tube([P(a,.05),P(a,.175)],.015,['#b9bbbd',[.1,.4,0,0]],5);K.pt=0;
   K.ball([0,.955,.43],[.075,.075,.02],['#33353a',[0,.5,.3,0]],12,6);
 }
 
@@ -159,8 +190,9 @@ const num=v=>`(${v.toFixed(4)})`;
 const GL=`
 #define ss smoothstep
 #define C diffuseColor.rgb
-uniform vec3 uZen,uHor,uAir;uniform vec4 uLamp[4];uniform float uOn;uniform float uBlink;uniform sampler2D uPl;uniform mat4 uInv;
-varying vec3 vL,vLN,vW;varying vec4 vM;varying vec2 vU;
+uniform vec3 uZen,uHor,uAir;uniform vec4 uLamp[4];uniform float uOn;uniform float uBlink,uH,uHk,uIn;uniform vec2 uLi,uV;uniform sampler2D uPl;uniform mat4 uInv;
+varying vec3 vL,vLN,vW;varying vec4 vM;varying vec2 vU;varying float vP;
+float hz(vec3 p){float x=abs(p.x);if(p.z>1.2&&length(vec2((x-.578)/.19,(p.y-.655)/.20))<1.)return .1;return min(min(p.z-.945+(p.y-.68)*.5,p.y-.512),min(x>.5?length(p.yz-vec2(${num(RW)},${num(ZF)}))-.401:9.,p.z-.86+.26*x*x/.49));}
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n21(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float f21(vec2 p){return n21(p)*.6+n21(p*2.3+7.)*.3+n21(p*5.1+3.)*.1;}
@@ -168,10 +200,10 @@ float f21(vec2 p){return n21(p)*.6+n21(p*2.3+7.)*.3+n21(p*5.1+3.)*.1;}
 vec3 env(vec3 P,vec3 R,float b){
   float y=R.y;vec3 c=mix(uHor,uZen,pow(clamp(y,0.,1.),.55));c+=(uHor-c)*.55*ss(.42,.75,f21(R.xz/(abs(y)+.25)*1.6+3.))*(1.-b*.6);c=mix(c,vec3(dot(c,vec3(.3,.55,.15))),.30+.35*b);
   float az=atan(R.x,-R.z),w=.03+b*.5;
-  float tl=(R.z<0.?.46:.12)+.30*(f21(vec2(az*3.2,1.))-.5)+.10*(n21(vec2(az*22.,y*20.))-.5)*(1.-b);
+  float tl=(P.z>6.?.28:R.z<0.?.46:.12)+.30*(f21(vec2(az*3.2,1.))-.5)+.10*(n21(vec2(az*22.,y*20.))-.5)*(1.-b);
   float leaf=ss(tl+w,tl-w,y);leaf*=1.-.5*ss(.52,.62,n21(vec2(az*30.,y*34.)))*(1.-b)*ss(tl-.35,tl,y);
   c=mix(c,uAir*mix(vec3(.075,.085,.045),vec3(.20,.225,.12),n21(vec2(az*9.,y*12.))),leaf);
-  if(R.z>.02){vec3 q=P+R*(-P.z/R.z);float k=ss(16.4+b*6.,16.2-b*6.,q.y)*ss(${num(BLD.x0)},${num(BLD.x0+1)},q.x)*ss(${num(BLD.x1)},${num(BLD.x1-1)},q.x);
+  float ft=((P.z>6.?${num(BLD.z1)}:0.)-P.z)/(abs(R.z)<.02?.02:R.z);if(ft>0.&&abs(R.z)>.02){vec3 q=P+R*ft;float k=ss(16.4+b*6.,16.2-b*6.,q.y)*ss(${num(BLD.x0)},${num(BLD.x0+1)},q.x)*ss(${num(BLD.x1)},${num(BLD.x1-1)},q.x);
     vec2 g=abs(fract(vec2(q.x/3.1,q.y/2.8-.05))-.5);float s=.03+b*.3,wn=ss(.27+s,.27-s,g.x)*ss(.28+s,.28-s,g.y);
     c=mix(c,uAir*mix(vec3(.44,.36,.25),vec3(.16,.19,.22),wn*.45),k);}
   vec3 gr=(uAir*vec3(.30,.29,.27)+vec3(.16,.08,.02)*uOn)*mix(.45,1.,ss(-.9,-.12,y));return mix(c,gr,ss(.02+b*.3,-.02-b*.3,y));
@@ -180,8 +212,17 @@ float ln(float d,float w){float f=fwidth(d)+1e-5;return (1.-ss(w,w+f,abs(d)))*mi
 float st(float d){float f=fwidth(d)+1e-5;return clamp(.5-d/f,0.,1.);}
 float rb(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 float comb(vec2 p){p.x*=1.1547;float o=mod(floor(p.x),2.)*.5;vec2 f=fract(vec2(p.x,p.y+o))-.5;return length(f);}`;
+// подвижные части в вершинах: колёса и руль, капот на петле, качание кузова; лишних сеток нет
+const MOVE=`attribute vec4 aM;varying vec3 vL,vLN,vW;varying vec4 vM;varying vec2 vU;varying float vP;uniform vec2 uW,uLe;uniform float uHk,uH;
+vec3 mv(vec3 p,float w){float k=floor(aM.w*.1+.01);
+  if(k>.5&&k<3.5){vec3 h=vec3(k<1.5?.73:k<2.5?-.73:0.,${num(RW)},k<2.5?${num(ZF)}:${num(ZR)})*w;p-=h;float c=cos(uW.y),s=sin(uW.y);p.yz=vec2(p.y*c-p.z*s,p.y*s+p.z*c);
+    if(k<2.5){c=cos(uW.x);s=sin(uW.x);p.xz=vec2(p.x*c+p.z*s,p.z*c-p.x*s);}return p+h;}
+  if(k>3.5&&k<4.5){vec3 o=vec3(${WC})*w,n=vec3(${WN});float a=uW.x*7.,c=cos(a),s=sin(a);p-=o;p=p*c+cross(n,p)*s+n*dot(n,p)*(1.-c)+o;}
+  if(uH>.5&&uH<1.5){vec2 o=vec2(${num(HY)},${num(HZ)})*w;p.yz-=o;float a=uHk*.98,c=cos(a),s=sin(a);p.yz=vec2(p.y*c+p.z*s,p.z*c-p.y*s)+o;}
+  float y=p.y-.45*w;return p+vec3(-uLe.y*y,uLe.y*p.x-uLe.x*p.z,uLe.x*y);}`;
 const PAINT=`
 vec3 p=vL,n=normalize(vLN);float ax=abs(p.x),kind=floor(vM.w+.5);vec4 mt=vec4(vM.xyz,1.);vec3 emi=vec3(0.);float glassA=1.;
+if(uH>.5&&uH<1.5){if(hz(p)<0.)discard;}else if(uHk>0.&&uFar<.5&&vP<.5&&hz(p)>0.)discard; // капот поднят: его кусок рисует отдельная сетка
 vec3 blk=vec3(.011,.0115,.012);float far=length(fwidth(p));
 if(kind==1.){
   float rf=length(p.yz-vec2(${num(RW)},${num(ZF)})),rr=length(p.yz-vec2(${num(RW)},${num(ZR)}));
@@ -228,18 +269,22 @@ if(kind==1.){
   float jt=ln(p.y-rl,.003)*step(n.y,.8)*step(dF,dS);C*=1.-.6*jt;mt.z*=1.-.7*jt;
   float du=ss(.5,.95,n.y)*(.35+.65*f21(p.xz*6.));C+=vec3(.030,.028,.024)*du;mt.z*=1.-.18*du;
   if(dF>dS){float s=st(rb(vec2(p.x+.53,p.y-1.005),vec2(.045,.028),.004));C=mix(C,mix(vec3(.10,.42,.36),vec3(.55,.75,.70),step(.55,n21(p.xy*vec2(90.,160.)))),s);glassA=mix(glassA,1.,s);}
+  if(uH>1.5){if(o<.5)discard;C=mix(vec3(.36,.36,.335),vec3(.05),ss(1.0,.95,p.y))*(.93+.07*n21(p.xz*180.));mt=vec4(0.,.95,0.,1.);glassA=1.;}
 } else if(kind==3.){
   vec2 u=vU*2.-1.;float r=length(u*vec2(.86,1.));vec3 V=normalize((uInv*vec4(cameraPosition-vW,0.)).xyz);vec2 q=u-V.xy*.10*(1.-r);
   vec3 c=mix(vec3(.86,.86,.80),vec3(.40,.41,.39),ss(-.4,1.1,q.y+.5*q.x));c*=.94+.07*sin(q.x*46.)*step(0.,q.y+.1);
   vec3 c0=mix(vec3(1.7,1.58,1.2),vec3(.2),ss(.62,.86,r));float up=ss(.4,.75,V.y),a=length(q-vec2(-.20,-.34)),b=length(q-vec2(.22,-.30));
   c=mix(c,vec3(.16,.17,.16),ss(.29,.24,b));c=mix(c,vec3(.36,.37,.34),ss(.15,.06,b));c=mix(c,vec3(.10,.11,.11),ss(.31,.26,a));c=mix(c,vec3(.33,.37,.37),ss(.20,.08,length(q-vec2(-.21,-.30))));
-  c=mix(c,vec3(.95),max(max(ln(a-.31,.022),ln(b-.28,.018)),ss(.07,.03,length(q-vec2(-.27,-.24)))));c=mix(c,vec3(.72,.70,.58),.22);c*=1.-.55*ss(.80,1.,length(u));C=mix(c*.95,c0*(.93+.07*sin(q.x*46.)),up);mt=vec4(.05,.35,1.-.6*up,1.);
+  c=mix(c,vec3(.95),max(max(ln(a-.31,.022),ln(b-.28,.018)),ss(.07,.03,length(q-vec2(-.27,-.24)))));c=mix(c,vec3(.72,.70,.58),.22);c*=1.-.55*ss(.80,1.,length(u));C=mix(c*.95,c0*(.93+.07*sin(q.x*46.)),up);mt=vec4(.05,.35,1.-.6*up,1.);emi=vec3(1.,.93,.78)*uLi.y*(.05+.75*ss(.34,.05,a)+.22*ss(.30,.10,b));
 } else if(kind==4.){
   vec2 q=vU*vec2(60.,110.);float dots=.82+.18*ss(.5,.2,length(fract(q)-.5));vec3 c=mix(vec3(.17,.008,.012),vec3(.30,.02,.022),vU.y);c=mix(c,vec3(.32,.07,.065),ss(.40,.46,vU.y)*ss(.72,.66,vU.y));c=mix(c,vec3(.24,.10,.095),ss(.16,.10,length((vU-vec2(.5,.17))*vec2(.6,1.))));
-  C=c*dots;mt=vec4(0.,.25,1.,1.);emi=vec3(1.6,.42,.03)*uBlink*ss(.36,.46,vU.y)*ss(.76,.66,vU.y);
+  C=c*dots;mt=vec4(0.,.25,1.,1.);emi=vec3(1.6,.42,.03)*uBlink*ss(.36,.46,vU.y)*ss(.76,.66,vU.y)+vec3(1.1,.03,.02)*(uLi.x+.18*uLi.y)*(ss(.60,.74,vU.y)+ss(.36,.24,vU.y)*.6);
 } else if(kind==5.){float w=.75+.25*sin(p.x*900.);C*=w*.8;emi=vec3(2.6,.85,.05)*uBlink;}
 else if(kind==6.) C=texture2D(uPl,vU).rgb;
-else if(kind==7.){vec2 q=p.yz-vec2(${num(RW)},p.z>0.?${num(ZF)}:${num(ZR)});float r=length(q),a=abs(fract(atan(q.y,q.x)/6.2832*8.)-.5)*r*.785;C*=mix(.10,1.,max(ss(.030,.022,a),max(step(r,.055),step(.205,r))));}`;
+else if(kind==7.){vec2 q=p.yz-vec2(${num(RW)},p.z>0.?${num(ZF)}:${num(ZR)});float r=length(q),a=abs(fract(atan(q.y,q.x)/6.2832*8.)-.5)*r*.785;C*=mix(.10,1.,max(ss(.030,.022,a),max(step(r,.055),step(.205,r))));}
+else if(kind==8.){vec2 q=vU*2.-1.;float r=length(q),a=atan(q.x,q.y),v=p.x>.2?uV.y:uV.x,aa=clamp(a,-2.3,2.3),t=abs(fract((aa+2.3)/4.6*12.)-.5);float k=ss(.40,.46,t)*step(.74,r)*step(r,.92)*step(abs(a),2.42);float na=-2.3+4.6*clamp(v,0.,1.);vec2 d=vec2(sin(na),cos(na));float nd=abs(q.x*d.y-q.y*d.x),nl=ss(.045,.02,nd)*step(0.,dot(q,d))*step(r,.80);
+  C=mix(vec3(.018),vec3(.75,.74,.68),k);C=mix(C,vec3(.85,.16,.05),max(nl,step(r,.11)*.6));emi=C*uLi.y*.40;}
+if(uH>.5&&uH<1.5&&!gl_FrontFacing){C=vec3(.030,.031,.032);mt=vec4(0.,.85,0.,1.);emi=vec3(0.);}`;
 const SPEC=`
 {vec3 Nw=inverseTransformDirection(normal,viewMatrix),Vw=normalize(cameraPosition-vWP0),R=reflect(-Vw,Nw);float nv=clamp(dot(Nw,Vw),0.,1.),fr=pow(1.-nv,5.);
   float occ=mix(1.,.38,ss(.55,.05,vL.y)*(.55-.45*Nw.y));if(kind<.5&&min(abs(vL.z-${num(ZF)}),abs(vL.z-${num(ZR)}))<.33&&vL.y<.62&&abs(vL.x)<.80) occ*=.5;
@@ -247,6 +292,7 @@ const SPEC=`
     reflectedLight.directDiffuse*=ss(.0,.30,dot(normal,directLight.direction));
   #endif
   if(kind==1.) reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,vec3(dot(reflectedLight.indirectDiffuse,vec3(.3,.55,.15))),.45);
+  if(uH>1.5||(uIn>.5&&abs(vL.x)<.715&&vL.y>.41&&vL.y<1.27&&vL.z<.75&&vP<4.5)){reflectedLight.directDiffuse*=.22;reflectedLight.directSpecular*=0.;reflectedLight.indirectDiffuse*=kind<.5?2.1:.95;} // под крышей солнца мало
   reflectedLight.indirectDiffuse*=occ;vec3 f0=mix(vec3(.04),C,mt.x);
   vec3 s=(mt.y>.6?uHor*.4:env(vW,R,clamp(mt.y*1.5,0.,1.)))*(f0+(1.-f0)*fr*(1.-mt.y)*.6)*(mt.x+(1.-mt.y)*.5);
   for(int i=0;i<4;i++){vec3 d=uLamp[i].xyz-vW;float q=dot(d,d);d*=inversesqrt(q);vec3 e=vec3(1.,.56,.17)*uLamp[i].w*uOn/(1.+q*(i==3?.55:.03));reflectedLight.directDiffuse+=C*e*max(0.,dot(Nw,d)*.8+.2)*occ;float a=max(dot(R,d),0.);s+=e*(mt.z*pow(a,700.)*4.+(1.-mt.y)*f0*pow(a,14.)*.9);}
@@ -259,11 +305,13 @@ const SPEC=`
 
 export default function (ctx) {
   const {scene,camera}=ctx,root=new THREE.Group();root.name='mini';
-  const uni={uZen:{value:new THREE.Color('#3a7cc6')},uHor:{value:new THREE.Color('#d9d8c8')},uAir:{value:new THREE.Color(1,1,1)},uBlink:{value:0},uPl:{value:plate()},uInv:{value:mat4()},uOn:{value:0},uLamp:{value:arr(4,()=>new THREE.Vector4(0,-99,0,0))}};
+  const uni={uZen:{value:new THREE.Color('#3a7cc6')},uHor:{value:new THREE.Color('#d9d8c8')},uAir:{value:new THREE.Color(1,1,1)},uBlink:{value:0},uHk:{value:0},uIn:{value:0},uLi:{value:new THREE.Vector2()},uV:{value:new THREE.Vector2()},uW:{value:new THREE.Vector2()},uLe:{value:new THREE.Vector2()},uPl:{value:plate()},uInv:{value:mat4()},uOn:{value:0},uLamp:{value:arr(4,()=>new THREE.Vector4(0,-99,0,0))}};
   {const q={uniforms:{},vertexShader:'',fragmentShader:''};ctx.mats.facade.onBeforeCompile(q);const {uOn,uLamp}=q.uniforms;if (uOn&&uLamp?.value.length===4) Object.assign(uni,{uOn,uLamp});} // те же фонари, что у двора
-  const make=(far,glass)=>{const m=new THREE.MeshStandardMaterial({vertexColors:true,transparent:glass});
-    m.onBeforeCompile=s=>{Object.assign(s.uniforms,uni,{uFar:{value:far}});
-      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aM; varying vec3 vL,vLN,vW; varying vec4 vM; varying vec2 vU;').replace('#include <project_vertex>','#include <project_vertex>\nvL=position; vLN=normal; vM=aM; vU=uv; vW=(modelMatrix*vec4(position,1.)).xyz;');
+  // part: 0 кузов, 1 поднятый капот, 2 салон изнутри
+  const make=(far,glass,part=0)=>{const m=new THREE.MeshStandardMaterial({vertexColors:true,transparent:glass,side:part?THREE.DoubleSide:THREE.FrontSide});
+    m.onBeforeCompile=s=>{Object.assign(s.uniforms,uni,{uFar:{value:far},uH:{value:part}});
+      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+MOVE).replace('#include <beginnormal_vertex>','vec3 objectNormal=mv(normal,0.);')
+        .replace('#include <begin_vertex>','vec3 transformed=mv(position,1.);').replace('#include <project_vertex>','#include <project_vertex>\nvL=position; vLN=normal; vP=floor(aM.w*.1+.01); vM=vec4(aM.xyz,aM.w-10.*vP); vU=uv; vW=(modelMatrix*vec4(transformed,1.)).xyz;');
       s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uFar;'+GL).replace('#include <color_fragment>','#include <color_fragment>\n'+PAINT)
         .replace('#include <roughnessmap_fragment>','float roughnessFactor=mt.y;').replace('#include <metalnessmap_fragment>','float metalnessFactor=mt.x*.6;')
         .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+SPEC.replaceAll('vWP0','vW'));
@@ -272,22 +320,38 @@ export default function (ctx) {
     m.customProgramCacheKey=()=>'mini'+far+glass;return m;};
 
   // место: четыре колеса на земле
-  const gy=(x,z)=>ctx.groundY?.(x,z)??0,fw=[sin(PLACE.ry),cos(PLACE.ry)],lf=[cos(PLACE.ry),-sin(PLACE.ry)];
-  const at=(x,z)=>[PLACE.x+lf[0]*x+fw[0]*z,PLACE.z+lf[1]*x+fw[1]*z],W=[[.73,ZF],[-.73,ZF],[.73,ZR],[-.73,ZR]].map(([x,z])=>gy(...at(x,z)));
-  const y0=(W[0]+W[1]+W[2]+W[3])/4,pitch=Math.atan2(W[2]+W[3]-W[0]-W[1],2*(ZF-ZR)),roll=Math.atan2(W[0]+W[2]-W[1]-W[3],2*1.46);
-  root.position.set(PLACE.x,y0,PLACE.z);root.rotation.set(pitch,PLACE.ry,roll,'YXZ');scene.add(root);root.updateMatrixWorld(true);uni.uInv.value.copy(root.matrixWorld).invert();
+  const gy=(x,z)=>ctx.groundY?.(x,z)??0,mid=vec(),M={root,x:PLACE.x,y:0,z:PLACE.z,yaw:PLACE.ry,box:{},colliders:[],hoodAt:vec(),door:[1.35,.1],seat:{driver:[.36,1.17,-.12],pass:[-.36,.50,-.12]}};ctx.mini=M;
+  const set=M.set=(x,y,z,yaw,pitch=0,roll=0)=>{M.x=x;M.y=y;M.z=z;M.yaw=yaw;root.position.set(x,y,z);root.rotation.set(pitch,yaw,roll,'YXZ');root.updateMatrix();uni.uInv.value.copy(root.matrix).invert();mid.set(x,y+.7,z);M.hoodAt.set(0,.74,1.30).applyMatrix4(root.matrix);};
+  root.matrixAutoUpdate=false;scene.add(root);
+  {const s=sin(PLACE.ry),c=cos(PLACE.ry),W=[[.73,ZF],[-.73,ZF],[.73,ZR],[-.73,ZR]].map(([x,z])=>gy(PLACE.x+c*x+s*z,PLACE.z-s*x+c*z));
+    set(PLACE.x,(W[0]+W[1]+W[2]+W[3])/4,PLACE.z,PLACE.ry,Math.atan2(W[2]+W[3]-W[0]-W[1],2*(ZF-ZR)),Math.atan2(W[0]+W[2]-W[1]-W[3],2*1.46));}
 
   const near=new THREE.Group(),[K,G]=build(1),[F]=build(.30),body3=K.mesh(make(0,false),'mini:body'),glass=G.mesh(make(0,true),'mini:glass'),far=F.mesh(make(1,false),'mini:far');
   near.add(body3,glass);root.add(near,far);far.visible=false;glass.renderOrder=2;
+  // капот: те же вершины, свой список треугольников; мотор и салон рисуются, только когда их видно
+  const lid=new THREE.Group(),cabinIn=new THREE.Group();lid.visible=cabinIn.visible=false;near.add(lid,cabinIn);
+  {const g=new THREE.BufferGeometry(),I=K.i,ok=i=>K.m[i*4+3]<10&&hoodZone(K.p[i*3],K.p[i*3+1],K.p[i*3+2])>-.09,ix=[];Object.assign(g.attributes,body3.geometry.attributes);
+    for (let i=0;i<I.length;i+=3) if (ok(I[i])||ok(I[i+1])||ok(I[i+2])) ix.push(I[i],I[i+1],I[i+2]);g.setIndex(ix);
+    const h=new THREE.Mesh(g,make(0,false,1)),E=new Kit(),N=new Kit();h.name='mini:hood';h.receiveShadow=true;engine(E);inner(N);const e=E.mesh(body3.material,'mini:engine'),n=N.mesh(make(0,false,2),'mini:inside');e.castShadow=n.castShadow=false;lid.add(h,e);cabinIn.add(n);}
   { // мягкая тень под днищем
     const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,vertexShader:'varying vec2 u; void main(){ u=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader:'varying vec2 u; void main(){ vec2 q=abs(u)-vec2(.62,1.55); float d=length(max(q,0.))+min(max(q.x,q.y),0.); gl_FragColor=vec4(0.,0.,0.,.62*smoothstep(.36,-.30,d)); }'});
     const g=new THREE.PlaneGeometry(2.4,4.4);g.rotateX(-PI/2);const s=new THREE.Mesh(g,m);s.position.y=.012;s.name='mini:shade';s.renderOrder=1;root.add(s);}
 
-  // столкновения:
-  for (const [a,b,h] of [[-1.80,-.6,1.42],[-.6,.6,1.42],[.6,1.84,.95]]) {const c=[[.84,a],[-.84,a],[.84,b],[-.84,b]].map(q=>at(...q)),X=c.map(q=>q[0]),Z=c.map(q=>q[1]);
-    ctx.colliders.push({x0:min(...X),x1:max(...X),y0:y0-.3,y1:y0+h,z0:min(...Z),z1:max(...Z)});}
-  {root.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(body3);ctx.mini={root,near,far,box:{x0:b.min.x,x1:b.max.x,y0:b.min.y,y1:b.max.y,z0:b.min.z,z1:b.max.z}};}
+  // столкновения: 6 × 2 коротких коробок, под любым углом почти повторяют кузов; объекты всегда одни и те же
+  for (let i=0;i<12;i++) {const c={x0:0,x1:0,y0:0,y1:0,z0:0,z1:0};M.colliders.push(c);ctx.colliders.push(c);}
+  body3.geometry.computeBoundingBox();const bb=new THREE.Box3(),tip={pos:vec(),r:3.4,label:()=>open?'Lock the Mini':'Unlock the Mini',act:()=>{open=!open;blinks=open?2:1;blinkT=0;chirp(blinks);},get off() {return !!ctx.drive?.on;}};
+  function settle() {const s=sin(M.yaw),c=cos(M.yaw);
+    M.colliders.forEach((q,i)=>{const j=i>>1,a=-1.80+j*.607,b=a+.607,l=i&1?0:-.84,X=[],Z=[];for (const x of [l,l+.84]) for (const z of [a,b]) {X.push(M.x+c*x+s*z);Z.push(M.z-s*x+c*z);}
+      q.x0=min(...X);q.x1=max(...X);q.z0=min(...Z);q.z1=max(...Z);q.y0=M.y-.3;q.y1=M.y+(j<4?1.42:.95);});
+    bb.copy(body3.geometry.boundingBox).applyMatrix4(root.matrix);Object.assign(M.box,{x0:bb.min.x,x1:bb.max.x,y0:bb.min.y,y1:bb.max.y,z0:bb.min.z,z1:bb.max.z});tip.pos.set(M.x,M.y+.95,M.z);}
+  settle();M.near=near;M.far=far;let sitIn=false,moved=false;
+  M.park=()=>{settle();moved=true;ctx.shadowsDirty();}; // голуби пересядут, когда улетят все
+  M.wheels=(steer,spin)=>{uni.uW.value.set(steer,spin%TAU);const d=ctx.drive;if (d) uni.uV.value.set(abs(d.speed||0)*3.6/200,(d.rpm||0)/(d.rpm>20?8000:1));};
+  M.lean=(p,q)=>uni.uLe.value.set(p,q);
+  M.lights=({brake=false,head=false}={})=>uni.uLi.value.set(+brake,+head);
+  M.inside=on=>{sitIn=!!on;cabinIn.visible=sitIn;glass.visible=!sitIn;uni.uIn.value=+sitIn;};
+  M.hood=k=>{k=cl(k);uni.uHk.value=k;lid.visible=k>0;};
 
   // голуби
   const B=new Kit(),GREY=['#8d929a',[0,.8,0,0]],NECK=['#6a6e78',[.3,.4,0,0]],WING=['#a3a8ae',[0,.85,0,0]];
@@ -300,7 +364,7 @@ export default function (ctx) {
   bm.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float aF;').replace('#include <begin_vertex>',`vec3 transformed=position;
     if(uv.x>1.5&&aF>0.){float k=uv.x-2.,a=sin(aF)*.95+.15;vec3 o=vec3(uv.y*(.035+k*.30*cos(a)),.140+k*.30*sin(a),position.z*(1.-.25*k));transformed=o;}`);};
   const SEATS=[[.05,.10,2.6,'#c9b3a8'],[-.34,-.62,.7,'#6d7076'],[.16,-.78,-1.9,'#5a5c63'],[-.42,-1.02,2.2,'#85888f'],[.36,-1.24,-2.7,'#64676d']];
-  const birds=new THREE.InstancedMesh(B.mesh(bm,'').geometry,bm,SEATS.length);birds.name='mini:birds';birds.frustumCulled=false;root.add(birds);
+  const birds=new THREE.InstancedMesh(B.mesh(bm,'').geometry,bm,SEATS.length);birds.name='birds';birds.frustumCulled=false;birds.matrixAutoUpdate=false;birds.matrix.copy(root.matrix);scene.add(birds); // не дети машины: при отъезде взлетают с места
   const aF=new THREE.InstancedBufferAttribute(new Float32Array(SEATS.length),1);birds.geometry.setAttribute('aF',aF);
   const roofAt=(x,z)=>hit(cab,[x,1,z],[0,1,0])[1],flock=SEATS.map(([x,z,r,c],i)=>{birds.setColorAt(i,tmp.set(c));return {x,z,r,y:roofAt(x,z),hx:x,hz:z,hr:r,fly:-1,wait:0,next:1+i*1.3,step:null,ph:i*2.1};});
   const O=new THREE.Object3D(),eye=vec(),PATH=4.2;let away=0,T=0;
@@ -310,7 +374,9 @@ export default function (ctx) {
     O.position.set(x,y,z);O.rotation.set(tilt,r,0,'YXZ');O.scale.setScalar(b.fly>=PATH?0:1);O.updateMatrix();birds.setMatrixAt(i,O.matrix);aF.array[i]=f;};
   flock.forEach(put);birds.instanceColor.needsUpdate=true;
   function flyTick(dt,dist) {
-    if (dist>42) return;T+=dt;const scared=dist<3.6;away=dist>11?away+dt:0;
+    const go=!!ctx.drive?.on;if (moved&&flock.every(b=>b.fly>=PATH)) {moved=false;birds.matrix.copy(root.matrix);birds.matrixWorldNeedsUpdate=true;}
+    if (dist>42&&!go&&!moved) return;T+=dt;const scared=go||moved||dist<3.6;away=dist>11&&!go?away+dt:0;
+    if (scared) for (const b of flock) if (b.back) {b.back=false;b.fly=max(0,PATH-b.fly);}
     flock.forEach((b,i)=>{
       if (b.fly<0&&scared) {b.wait+=dt;if (b.wait>i*.09) {b.fly=0;b.back=false;b.step=null;}}
       if (b.fly>=0&&!b.back) b.fly=min(PATH,b.fly+dt);
@@ -327,15 +393,15 @@ export default function (ctx) {
   let open=false,blinkT=9,blinks=0;
   function chirp(n) {try {const a=ctx.audioCtx??=new (window.AudioContext||window.webkitAudioContext)();if (a.state==='suspended') a.resume();
     for (let i=0;i<n;i++) {const t=a.currentTime+.02+i*.16,o=a.createOscillator(),g=a.createGain(),f=a.createBiquadFilter();o.type='square';o.frequency.setValueAtTime(2350,t);o.frequency.linearRampToValueAtTime(2150,t+.07);f.type='bandpass';f.frequency.value=2300;f.Q.value=2;
-      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.006);g.gain.setValueAtTime(.09,t+.055);g.gain.exponentialRampToValueAtTime(.0008,t+.11);o.connect(f).connect(g).connect(ctx.sound?.at([PLACE.x,y0+.9,PLACE.z])??a.destination);o.start(t);o.stop(t+.13);}} catch {}}
-  ctx.interactables.push({pos:vec(PLACE.x,y0+.95,PLACE.z),r:3.4,label:()=>open?'Lock the Mini':'Unlock the Mini',act:()=>{open=!open;blinks=open?2:1;blinkT=0;chirp(blinks);}});
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.006);g.gain.setValueAtTime(.09,t+.055);g.gain.exponentialRampToValueAtTime(.0008,t+.11);o.connect(f).connect(g).connect(ctx.sound?.at([M.x,M.y+.9,M.z])??a.destination);o.start(t);o.stop(t+.13);}} catch {}}
+  ctx.interactables.push(tip);
 
   // кадр
-  let hemi,sky;const mid=root.position.clone().setY(y0+.7);
+  let hemi,sky;
   const light=()=>{hemi??=scene.children.find(o=>o.isHemisphereLight);sky??=scene.children.find(o=>o.material?.uniforms?.uZen&&o.material.uniforms.uHor)?.material.uniforms;
     if (sky) {uni.uZen.value.copy(sky.uZen.value);uni.uHor.value.copy(sky.uHor.value);} if (hemi) uni.uAir.value.copy(hemi.color).multiplyScalar(hemi.intensity*.75);};
   ctx.updaters.push(dt=>{
-    camera.getWorldPosition(eye);const d=eye.distanceTo(mid),away2=ctx.eyeIn||(far.visible?d>15:d>17);far.visible=away2;near.visible=!away2;birds.visible=d<40;light();
+    camera.getWorldPosition(eye);const d=eye.distanceTo(mid),away2=!sitIn&&(ctx.eyeIn||(far.visible?d>15:d>17));far.visible=away2;near.visible=!away2;birds.visible=d<40;light();
     flyTick(dt,Math.hypot(eye.x-mid.x,eye.z-mid.z)+max(0,abs(eye.y-mid.y)-2.5));
     if (blinks) {blinkT+=dt;const k=blinkT%.62;uni.uBlink.value=blinkT>blinks*.62?(blinks=0):sst(0,.05,k)*(1-sst(.32,.42,k));}
   });

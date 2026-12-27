@@ -22,16 +22,20 @@ const CSS = `
 .hudded #place.on { transform: none; }
 .touch.hudded #radar { left: calc(12px + var(--l)); top: calc(12px + var(--t)); bottom: auto; width: 112px; height: 112px; pointer-events: auto; }
 .touch.hudded #menubtn { left: calc(134px + var(--l)); height: 48px; width: 48px; padding: 0; justify-content: center; font-size: 0; -webkit-text-stroke: 0; color: var(--ink); background: rgb(251 250 245 / .86); box-shadow: 0 1px 4px rgb(30 25 10 / .3); }
-.touch.hudded #tools { display: flex; right: auto; left: calc(134px + var(--l)); top: calc(70px + var(--t)); } .touch.hudded #tools button { width: 48px; height: 48px; } html:not(.figure).hudded #tools [data-do=view], .touch.hudded #tools button:not([data-do=photo]):not([data-do=view]) { display: none; }
+.touch.hudded #tools { display: flex; right: auto; left: calc(134px + var(--l)); top: calc(70px + var(--t)); } .touch.hudded #tools button { width: 48px; height: 48px; } html:not(.figure):not(.riding).hudded #tools [data-do=view], .touch.hudded #tools button:not([data-do=photo]):not([data-do=view]) { display: none; }
 .touch.hudded #score { right: calc(14px + var(--r)); } .touch.hudded #clock { font-size: 36px; }
 .touch.hudded #place { right: calc(14px + var(--r)); bottom: auto; top: calc(128px + var(--t)); font-size: 25px; }
 @media (orientation: portrait) { .touch.hudded #place { top: calc(136px + var(--t)); } }
-@media (max-height: 480px) { .touch.hudded #task { left: calc(50% + 40px); top: calc(14px + var(--t)); bottom: auto; max-width: calc(100vw - 420px); font-size: 21px; } .touch.hudded #talk:not([data-kind=ask]) { top: calc(74px + var(--t)); } }
+@media (max-height: 480px) { .touch.hudded #task { left: calc(50% + 40px); top: calc(14px + var(--t)); bottom: auto; max-width: calc(100vw - 420px); font-size: 21px; } .touch.hudded #talk:not([data-kind=ask]) { top: calc(74px + var(--t)); left: calc(50% + 40px); max-width: calc(100vw - 440px); } }
 #task { position: absolute; left: 50%; bottom: calc(26px + var(--b)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 480px); text-align: center; color: ${C.sun}; font: 800 30px/1.15 ${COND}; -webkit-text-stroke: 5px ${C.ink}; paint-order: stroke fill; text-wrap: balance; }
 .asking #task { visibility: hidden; } #task.opt { color: #fff; } #task.opt::after { content: " (optional)"; font-weight: 600; font-size: .72em; }
 #done { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: max-content; max-width: 86vw; text-align: center; color: #fff; font: italic 400 clamp(32px, 5vw, 58px)/1.15 var(--serif); -webkit-text-stroke: 6px ${C.ink}; paint-order: stroke fill; opacity: 0; transition: opacity .7s; } #done.on { opacity: 1; }
+#speed { position: absolute; left: calc(22px + var(--l)); bottom: calc(208px + var(--b)); width: 178px; text-align: center; color: #fff; font: 800 34px/1 ${COND}; font-variant-numeric: tabular-nums; -webkit-text-stroke: 5px ${C.ink}; paint-order: stroke fill; } #speed small { font-size: .6em; }
+.touch #speed { left: auto; bottom: auto; right: calc(14px + var(--r)); top: calc(62px + var(--t)); width: auto; text-align: right; font-size: 28px; }
+#alarm { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); text-align: center; color: #ff8f7a; font: 800 36px/1.1 ${COND}; -webkit-text-stroke: 6px ${C.ink}; paint-order: stroke fill; text-wrap: balance; } #alarm.safe { color: #b9e07a; }
+.touch #alarm { font-size: 27px; -webkit-text-stroke-width: 5px; } @media (orientation: portrait) { .touch #alarm { top: 33%; } } @media (max-height: 480px) { .touch #alarm { top: 58%; } }
 .hudded #tip { bottom: calc(74px + var(--b)); }
-@media (max-width: 760px) { html:not(.touch) .asking #radar, html:not(.touch) .asking #place { visibility: hidden; } .hudded #place { bottom: calc(212px + var(--b)); } .hudded #tip { bottom: calc(262px + var(--b)); max-width: calc(100vw - 32px); white-space: normal; text-align: center; } #task { max-width: calc(100vw - 240px); left: calc(50% + 100px); font-size: 24px; } }
+@media (max-width: 760px) { html:not(.touch) .asking #radar, html:not(.touch) .asking #speed, html:not(.touch) .asking #place { visibility: hidden; } .hudded #place { bottom: calc(212px + var(--b)); } .hudded #tip { bottom: calc(262px + var(--b)); max-width: calc(100vw - 32px); white-space: normal; text-align: center; } #task { max-width: calc(100vw - 240px); left: calc(50% + 100px); font-size: 24px; } }
 @media (orientation: portrait) { .touch.hudded #task { left: 50%; max-width: calc(100vw - 32px); bottom: auto; top: calc(192px + var(--t)); font-size: 23px; } }
 #bigmap { position: fixed; inset: 0; z-index: 8; background: ${C.land}; color: ${C.ink}; touch-action: none; } #bigmap canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; } #bigmap canvas:active { cursor: grabbing; }
 .shooting #bigmap { visibility: hidden; }
@@ -42,9 +46,9 @@ const CSS = `
 #bigmap footer { position: absolute; left: calc(20px + var(--l)); bottom: calc(20px + var(--b)); padding: 9px 14px; border-radius: 3px; background: rgb(251 250 245 / .9); font-size: 15px; line-height: 1.5; max-width: calc(100vw - 420px); } #bigmap footer span { display: inline-block; margin-right: 14px; white-space: nowrap; } #bigmap footer canvas { display: inline-block; position: static; width: 20px; height: 20px; vertical-align: -5px; margin-right: 4px; cursor: auto; } #bigmap footer small { display: block; font-size: 12px; }
 @media (max-width: 860px) { #bigmap footer { max-width: none; right: calc(20px + var(--r)); bottom: calc(78px + var(--b)); font-size: 14px; padding: 7px 10px; } .mapkeys { left: calc(20px + var(--l)); justify-content: flex-end; } }
 @media (max-height: 480px) { #bigmap footer span { display: none; } #bigmap footer { right: auto; bottom: calc(20px + var(--b)); } }
-.hudded #set, .hudded #help { --ink: #fff; --paper: #2d2138; --ink-soft: #cfc6d6; --rule: rgb(255 255 255 / .28); --pencil: ${C.sun}; border: 0; border-radius: 4px; background: rgb(38 27 48 / .93); color: #fff; padding: 16px 14px; filter: none; }
-.hudded #set::before, .hudded #help::before { display: none; } .hudded #set h2, .hudded #help h2 { font: 800 32px/1.1 ${COND}; } .hudded #set .check input { accent-color: ${C.sun}; }
-.hudded .chips button[aria-pressed=true] { background: ${C.sun}; border-color: ${C.sun}; color: ${C.ink}; }
+.hudded #set, .hudded #help { --ink: #fff; --paper: #2d2138; --ink-soft: #cfc6d6; --rule: rgb(255 255 255 / .28); --pencil: #5fe6e4; border: 2px solid #5fe6e4; border-radius: 6px; background: linear-gradient(160deg, rgb(32 18 78 / .96), rgb(84 30 104 / .96)); color: #fff; padding: 16px 14px; filter: none; }
+.hudded #set::before, .hudded #help::before { display: none; } .hudded #set h2, .hudded #help h2 { font: 800 32px/1.1 ${COND}; } .hudded #set .check input { accent-color: #5fe6e4; }
+.hudded .chips button[aria-pressed=true] { background: #5fe6e4; border-color: #5fe6e4; color: #180a38; }
 .nohud #hud > :not(#talk) { opacity: 0 !important; pointer-events: none; }
 `;
 
@@ -54,7 +58,7 @@ export default function (ctx) {
   const { PLAN, state } = ctx, { YF, STAIR: S, BLD: D, BALCONY: B } = PLAN, root = document.documentElement;
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style); root.classList.add('hudded');
   hud.insertAdjacentHTML('beforeend', `<div id="radar" role="img" aria-label="Mini-map"><canvas></canvas></div>
-    <div id="score"><div id="clock" aria-label="Time"></div></div><div id="task" role="status" hidden></div><div id="done" role="status"></div>`);
+    <div id="score"><div id="clock" aria-label="Time"></div></div><div id="task" role="status" hidden></div><div id="done" role="status"></div><div id="alarm" role="alert" hidden></div><div id="speed" hidden><b></b> <small>km/h</small></div>`);
   const $ = s => hud.querySelector(s), radar = $('#radar canvas'), g = radar.getContext('2d'), clock = $('#clock'), taskBox = $('#task'), doneBox = $('#done');
 
   // ---------- карта местности: одни и те же краски на мини-карте и на большой ----------
@@ -112,6 +116,7 @@ export default function (ctx) {
   const ICON = {
     home(c) { c.moveTo(-6, 0); c.lineTo(0, -6.5); c.lineTo(6, 0); c.lineTo(4.3, 0); c.lineTo(4.3, 5.5); c.lineTo(-4.3, 5.5); c.lineTo(-4.3, 0); c.closePath(); },
     car(c) { c.moveTo(-7, 3); c.lineTo(-7, 0); c.lineTo(-4.6, -.8); c.lineTo(-3, -4.4); c.lineTo(3.4, -4.4); c.lineTo(5.2, -.6); c.lineTo(7, .2); c.lineTo(7, 3); c.closePath(); c.moveTo(-1.9, 3.4); c.arc(-3.8, 3.4, 1.9, 0, TAU); c.moveTo(5.7, 3.4); c.arc(3.8, 3.4, 1.9, 0, TAU); },
+    van(c) { c.moveTo(-7.5, 3.4); c.lineTo(-7.5, -4.6); c.lineTo(3.6, -4.6); c.lineTo(6.4, -1); c.lineTo(7.5, -.4); c.lineTo(7.5, 3.4); c.closePath(); c.moveTo(-2.3, 3.8); c.arc(-4.2, 3.8, 1.9, 0, TAU); c.moveTo(6, 3.8); c.arc(4.1, 3.8, 1.9, 0, TAU); },
     cup(c) { c.moveTo(-5, -3.6); c.lineTo(5, -3.6); c.lineTo(3.6, 7); c.lineTo(-3.6, 7); c.closePath(); c.moveTo(-6, -7); c.lineTo(6, -7); c.lineTo(6, -5); c.lineTo(-6, -5); c.closePath(); },
     hole(c) { c.moveTo(-7, 6); c.lineTo(-7, -5); c.lineTo(-4.4, -5); c.lineTo(-4.4, 6); c.closePath(); c.moveTo(7, 6); c.lineTo(7, -5); c.lineTo(4.4, -5); c.lineTo(4.4, 6); c.closePath(); c.moveTo(2, 0); c.arc(0, 0, 2, 0, TAU); },
     dot(c) { c.arc(0, 0, 6.5, 0, TAU); },
@@ -124,11 +129,12 @@ export default function (ctx) {
   // метка: { x, z, icon, color, text? }; кто её видит, решает список ниже
   const marks = () => [
     { x: 0, z: .3, icon: 'home', color: '#fff', far: true, name: 'Home' },
-    ctx.mini?.box && { ...mid(ctx.mini.box), icon: 'car', color: '#8fd0c4', name: 'Mini' },
+    ctx.mini?.box && !ctx.drive?.on && { ...(isFinite(ctx.mini.x) && isFinite(ctx.mini.z) ? xz(ctx.mini) : mid(ctx.mini.box)), icon: 'car', color: '#8fd0c4', name: 'Mini' },
     { ...shopAt(), icon: 'cup', color: '#ffd9a0', name: 'Supermarket' },
     { ...xz(ctx.botsad?.iona ?? IONA), icon: 'cup', color: '#b9e07a', name: 'Iona', label: 1 },
     ctx.botsad?.HOLE && { ...ctx.botsad.HOLE, icon: 'hole', color: '#e6e0d2', name: 'Hole in the fence' },
     ctx.friend?.pos && { x: ctx.friend.pos.x, z: ctx.friend.pos.z, icon: 'dot', color: '#7db7ff', text: state.hero === 'denis' ? 'V' : 'D', far: true, name: state.hero === 'denis' ? 'Vlados' : 'Denis' },
+    ctx.patrol?.near && { ...xz(ctx.patrol.pos), icon: 'van', color: '#fff', far: true, name: 'White van' },
     pin && { ...pin, icon: 'pin', color: '#ff8fa3', far: true, name: 'Your marker' },
     (q => q && { x: q.x, z: q.z, icon: 'goal', color: C.sun, far: true, name: 'Where to go' })(goal()),
   ].filter(Boolean);
@@ -146,7 +152,7 @@ export default function (ctx) {
   const inStair = () => p.x > S.x0 - .3 && p.x < S.x1 + .4 && p.z > S.z0 - .3 && p.z < S.z1 + .3;
   function drawRadar(dt) {
     fit(); if (!size) return;
-    const home = inFlat(), up = !home && inStair(), want = home || up ? size / 9.5 : size / (p.speed > 3 ? 125 : 95); // точек экрана на метр
+    const v = ctx.drive?.on ? Math.abs(ctx.drive.speed) : p.speed, home = inFlat(), up = !home && inStair(), want = home || up ? size / 9.5 : size / (v > 9 ? 165 : v > 3 ? 125 : 95); // точек экрана на метр
     zoom = !zoom || (zoom > 8) !== (want > 8) ? want : zoom + (want - zoom) * Math.min(1, dt * 2);
     const M = marks(), k2 = [p.x.toFixed(2), p.z.toFixed(2), p.yaw.toFixed(3), zoom.toFixed(2), home, up && Math.round((p.y - PLAN.PLINTH) / PLAN.STOREY), ...M.map(m => m.x.toFixed(1) + m.z.toFixed(1) + (m.text ?? ''))].join();
     if (k2 === key) return; key = k2;
@@ -176,12 +182,16 @@ export default function (ctx) {
   let doneT;
   function setTask(o) { task = o?.text ? { ...o } : null; taskBox.hidden = !task; taskBox.textContent = task?.text ?? ''; taskBox.classList.toggle('opt', !!task?.optional); key = ''; }
   function done(text) { setTask(null); doneBox.textContent = text; doneBox.classList.add('on'); clearTimeout(doneT); doneT = setTimeout(() => doneBox.classList.remove('on'), 4200); }
+  // белый бус (patrol.js): что делать прямо сейчас
+  const ALARM = { stop: 'They spotted you. Run to the yard!', chase: 'They spotted you. Run to the yard!', wait: 'Safe here' }, alarmBox = $('#alarm'), speedBox = $('#speed');
+  const alarm = s => { const t = ALARM[s] ?? ''; if (alarmBox.textContent !== t) alarmBox.textContent = t; alarmBox.classList.toggle('safe', s === 'wait'); alarmBox.hidden = !t; };
+  ctx.on('patrol', alarm); alarm(ctx.patrol?.state);
   // метка в самом мире: янтарная стрелка вниз над целью и над своей меткой
   const T = ctx.THREE, cone = new T.Mesh(new T.ConeGeometry(.24, .5, 4).rotateX(Math.PI), new T.MeshBasicMaterial({ color: C.sun, fog: false })); cone.name = 'hud:goal'; cone.visible = false; ctx.scene.add(cone);
   ctx.on('shoot', () => { cone.visible = false; }); // в снимок по P метка не попадает
   let turn = 0;
   function sign(dt) {
-    const q = p.active && !p.pauses.has('talk') && !document.body.classList.contains('nohud') ? goal() ?? pin : null; cone.visible = !!q; if (!q) return;
+    const q = p.active && !p.pauses.has('talk') && !p.pauses.has('patrol') && !document.body.classList.contains('nohud') ? goal() ?? pin : null; cone.visible = !!q; if (!q) return;
     turn += dt; const d = Math.hypot(q.x - p.x, q.z - p.z), y = q.y ?? (inFlat() && d < 12 ? YF : ctx.groundAt?.(q.x, q.z) ?? 0);
     cone.position.set(q.x, y + 2.25 + Math.sin(turn * 2.4) * .09, q.z); cone.rotation.y = turn * 1.3; cone.scale.setScalar(d < 4 ? Math.max(.3, d / 4) : Math.max(1, Math.min(6, d / 14))); if (d < 1.2) cone.visible = false; // вблизи меньше, вплотную не нужна
   }
@@ -261,13 +271,14 @@ export default function (ctx) {
   addEventListener('resize', () => { key = ''; });
 
   sheetNow();
-  let wait = 0, shownTime = '';
+  let wait = 0, shownTime = '', shownGo = '';
   ctx.updaters.push(dt => {
     root.classList.toggle('figure', !!ctx.heroFigure); sign(dt);
     if (next) tile(); else if (stale || Math.abs(p.x - land.cx) > 90 || Math.abs(p.z - land.cz) > 90) sheet(); // и за обложкой тоже
     if (!p.active || (wait += dt) < .05) return;
     const m = Math.round(state.hour * 60) % 1440, t = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     if (t !== shownTime) clock.textContent = shownTime = t;
+    const go = ctx.drive?.on ? String(Math.round(Math.abs(ctx.drive.speed) * 3.6)) : ''; if (go !== shownGo) { shownGo = go; speedBox.hidden = !go; speedBox.firstChild.textContent = go; }
     goalTick(); if (!document.body.classList.contains('nohud')) drawRadar(wait); wait = 0;
   });
   ctx.hud = { task: setTask, done, get goal() { return task; }, map: big, inGarden: () => !!park() && within(park(), p.x, p.z) };

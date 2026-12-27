@@ -58,7 +58,13 @@ export default function (ctx) {
   const empty = mems.filter(m => !m.geo);
   if (empty.length) console.warn(`[memories] пустая коробка, предмет не выбрать: ${empty.map(m => m.id).join(', ')}. Поправьте box в memories/index.js`);
   // дверца секретера, холодильник и подобное могли сдвинуться
-  const fresh = m => { if (m.src.some(([o, k]) => !o.matrixWorld.equals(k))) gather([m]); };
+  const fresh = m => { if (!m.off && m.src.some(([o, k]) => !o.matrixWorld.equals(k))) gather([m]); };
+  // Mini уехала (drive.js): пока едем, она не предмет; после выхода собираем на новом месте, когда кадр свободен
+  const car = mems.find(m => m.group === 'mini'), idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 600 }) : f => setTimeout(f, 60);
+  if (car) ctx.on('drive', e => {
+    if (e === 'in') { car.off = true; car.geo?.dispose(); car.geo = null; }
+    else if (e === 'out') idle(() => { if (!car.off || ctx.drive?.on) return; car.off = false; gather([car]); });
+  });
 
   // ---------- что под прицелом ----------
   const slab = (o, d, lo, hi, pad = 0) => {  // вход луча в коробку, Infinity если мимо

@@ -143,7 +143,7 @@ vec3 flatLight(vec3 P, vec3 N, vec3 R, float rough, float fres, out vec3 spec){
   float pw=mix(60.,6.,sqrt(rough));
   for(int i=0;i<uLN;i++){
     if((uSee[uLR[i]]&gM)==0) continue;
-    vec3 Q=uLP[i].xyz; if(uLK[i]>3&&N.y>.7&&inF){ vec3 u=vec3(Q.x,${f3(YF)}+ceilAt(Q.z),Q.z)-P; float d2=dot(u,u); L+=uLC[i].rgb*(vis(uLR[i],P,Q,.06)*3.6*u.y*u.y/(d2*d2+.4)); } // пятно торшера на потолке светит вниз на стол
+    vec3 Q=uLP[i].xyz; if(uLK[i]>3&&N.y>.3&&inF){ vec3 u=vec3(Q.x,${f3(YF)}+ceilAt(Q.z),Q.z)-P; float d2=dot(u,u); L+=uLC[i].rgb*(vis(uLR[i],P,Q,.06)*smoothstep(.3,.97,N.y)*3.6*u.y*u.y/(d2*d2+.4)); } // пятно торшера на потолке светит вниз на стол
     Q.x+=clamp(P.x-Q.x,-uLP[i].w,uLP[i].w); vec3 v=Q-P; float o=vis(uLR[i],P,Q,.06); int lk=uLK[i]&3; if(o<.004) continue;
     if(uLK[i]>3){ float up=abs(v.y)/length(v); o*=mix(.62,2.6,smoothstep(.62,.80,up)); } // абажур: пятно на потолке и круг на полу, вбок приглушённо
     float sh=lk==1?VC.g:lk==2?mix(.35,1.,VC.b):lk==3?VC.a:smoothstep(.10,.80,VC.r); o*=mix(1.,sh,gW[uLR[i]]*smoothstep(.02,.12,dot(v,v)));
@@ -211,9 +211,9 @@ export function indoor(mat) {
             float dl=length(dN); Nw=normalize(Ng+dN*min(1.,.55/max(dl,1e-4)));
             cav=clamp(1.+ez*${CAVITY}*(texture2D(bumpMap,vBumpMapUv).x-texture2D(bumpMap,vBumpMapUv,9.).x),.6,1.3);
             #ifdef USE_MAP
-              { vec3 lw=vec3(.3,.59,.11); cav*=clamp(1.+ez*${PRINT}*(dot(texture2D(map,vMapUv).rgb,lw)/max(dot(texture2D(map,vMapUv,9.).rgb,lw),.02)-1.),.6,1.3); }
+              { vec3 lw=vec3(.3,.59,.11); cav*=clamp(1.+ez*${PRINT}*(dot(texture2D(map,vMapUv).rgb,lw)/max(dot(texture2D(map,vMapUv,3.).rgb,lw),.02)-1.),.6,1.3); }
             #endif
-          } // впадины темнее, а рисунок обоев чуть контрастнее: в светах кривая его съедает
+          } // впадины темнее, а мелкий рисунок обоев чуть контрастнее (широкие полосы не усиливаем): в светах кривая его съедает
         #endif
         float g=sGuard; reflectedLight.directDiffuse*=g; reflectedLight.directSpecular*=g;
         reflectedLight.indirectDiffuse = flatLight(vWP,Nw,reflect(-Vw,Nw),material.roughness,fr*(1.-.7*material.roughness),sp)*diffuseColor.rgb*cav;
@@ -223,7 +223,7 @@ export function indoor(mat) {
         #endif
         }`);
   };
-  mat.customProgramCacheKey = () => LV.lite ? 'indoor23L' : 'indoor23';
+  mat.customProgramCacheKey = () => LV.lite ? 'indoor25L' : 'indoor25';
   return mat;
 }
 

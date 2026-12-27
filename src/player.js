@@ -28,7 +28,10 @@ export default function (ctx) {
     third: false,                         // V: вид со спины; нужна фигура ctx.heroFigure = { root, update(dt, { speed, grounded, crouch }) }
     crouch: 0,                            // 0..1: глаза плавно опускаются с 1.68 до 0.85 м (лаз в заборе); столкновения те же
     stick: { id: null, x0: 0, y0: 0, x: 0, y: 0 },
-    respawn, act, lock, pause, resume, jump, move: script, tall, get height() { return BODY; }, tap: null, locked: () => document.pointerLockElement === el,
+    // За рулём (drive.js): { step(dt, { x, y, brake }), act(), view(), leave(), target, figure }; null: идём пешком.
+    // step ставит p.x, y, z и камеру; act: E; view: V; leave: выйти немедленно; figure: фигуру героя показывает сам.
+    ride: null, brake: false,             // brake: держат кнопку на экране
+    respawn, act, leave, lock, pause, resume, jump, move: script, tall, get height() { return BODY; }, tap: null, locked: () => document.pointerLockElement === el,
   };
 
   // ---------- столкновения ----------
@@ -142,7 +145,7 @@ export default function (ctx) {
     if (p.vy <= 0 && p.y <= h) land(h);
   }
   let wish = 0;                            // пробел нажат чуть раньше приземления: прыгнем, как только коснёмся
-  function jump() { if (p.active && !p.paused) wish = 0.14; }
+  function jump() { if (p.active && !p.paused && !p.ride) wish = 0.14; }
   function tryJump(dt) {
     if (wish <= 0) return;
     wish -= dt;
@@ -186,7 +189,15 @@ export default function (ctx) {
   }
   // respawn('start'): угол дома на улице; respawn('flat'): общая комната; без слова: последнее надёжное место
   const trail = [];                        // где недавно твёрдо стояли, не чаще чем через метр
+  // выйти из машины немедленно: перед спасением, началом пути и сменой героя
+  let leaving = false;
+  function leave() {
+    if (!p.ride || leaving) return; leaving = true;
+    try { p.ride.leave?.(); } catch (e) { console.warn('[player] ride.leave', e); }
+    p.ride = null; leaving = false;
+  }
   function respawn(where) {
+    leave();
     if (where === 'flat') {
       const s = findFree(HOME.x, HOME.z, YF, 2.6, (x, z) => x > home.x0 + R && x < home.x1 - R && z > home.z0 + R && z < home.z1 - R) || HOME;
       trail.length = 0; put(s.x, YF, s.z, 0, -0.04); return;
@@ -217,7 +228,7 @@ export default function (ctx) {
     keys.delete(e.code);
     if (/^Meta/.test(e.code)) keys.clear(); // macOS не присылает keyup для клавиш, отпущенных при Cmd
   });
-  const release = () => { keys.clear(); p.stick.id = null; p.stick.x = p.stick.y = 0; looks.clear(); taps.clear(); };
+  const release = () => { keys.clear(); p.brake = false; p.stick.id = null; p.stick.x = p.stick.y = 0; looks.clear(); taps.clear(); };
   addEventListener('blur', release);
   document.addEventListener('visibilitychange', () => document.hidden && release());
   p.release = release;
@@ -363,7 +374,9 @@ export default function (ctx) {
     return found.find(f => !blocked(eyeAt, f[1].pos))?.[1] ?? null;
   }
   function act() {
-    if (!p.active || p.paused || !p.target) return;
+    if (!p.active || p.paused) return;
+    if (p.ride) { try { p.ride.act?.(); } catch (e) { console.warn('[player] ride.act', e); } return; }
+    if (!p.target) return;
     const q = p.target.pos; if (shownFig && q) { face = Math.atan2(p.x - q.x, p.z - q.z); ctx.heroFigure?.act?.(q); } // со спины: повернуться и протянуть руку
     try { p.target.act(); } catch (e) { console.warn('[player] действие', e); }
   }
@@ -416,7 +429,7 @@ export default function (ctx) {
   let back = 0, turnY = 0, face = null, shownFig = null; // насколько камера сейчас позади; куда смотрит фигура
   const behind = new THREE.Vector3();
   function follow(dt, eyeWas) {
-    const fig = ctx.heroFigure, on = p.third && !!fig && p.active && !p.pauses.has('peephole');
+    const fig = ctx.heroFigure, on = p.third && !!fig && p.active && !p.pauses.has('peephole') && !p.pauses.has('patrol');
     if (shownFig && shownFig !== fig?.root) { shownFig.visible = false; shownFig = null; }
     if (!on) { back = 0; if (shownFig) { shownFig.visible = false; shownFig = null; } return; }
     camera.getWorldDirection(dir); behind.copy(dir).negate();
@@ -431,15 +444,36 @@ export default function (ctx) {
     shownFig.position.set(p.x, eyeWas, p.z); shownFig.rotation.y = turnY;
     fig.update?.(dt, { speed: p.speed, grounded: p.grounded, crouch: duck });
   }
-  const view = (on = !p.third) => { if (!ctx.heroFigure) return; p.third = on; turnY = p.yaw; face = null; back = 0; try { sessionStorage.setItem('kvartira.view', on ? '1' : ''); } catch { /* закрыто */ } };
+  const view = (on = !p.third) => { if (p.ride) { p.ride.view?.(); return; } if (!ctx.heroFigure) return; p.third = on; turnY = p.yaw; face = null; back = 0; try { sessionStorage.setItem('kvartira.view', on ? '1' : ''); } catch { /* закрыто */ } };
   p.view = view; try { p.third = sessionStorage.getItem('kvartira.view') === '1'; } catch { /* закрыто */ }
   addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && p.active && !p.paused && !e.ctrlKey && !e.metaKey && !e.altKey) view(); });
 
   let duck = 0, duckV = 0;
   let film = 1;                            // 1: кадр обложки, 0: глаза персонажа; между ними камера плывёт, без скачка
+  let riding = false;
+  function drive(dt) {                     // кадр за рулём: ввод отдаём машине, ходьба и камера выключены
+    const fig = ctx.heroFigure?.root;
+    if (!riding) { riding = true; script(null); p.crouch = duck = duckV = 0; shownFig = null; back = 0; if (fig) fig.visible = false; }
+    if (!(Math.max(Math.abs(p.x), Math.abs(p.z), Math.abs(p.y)) < (ctx.worldLimit ?? 400))) { respawn(); return; }
+    p.speed = 0; p.grounded = true; p.vy = wish = film = 0; // шаги молчат; скорость машины в ctx.drive.speed
+    if (p.active && !p.paused) {
+      let x = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'), y = down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp');
+      const s = p.stick, d = Math.hypot(s.x, s.y); if (s.id !== null && d > .12) { const k = (d - .12) / .88 / d; x = s.x * k; y = s.y * k; }
+      p.ride.step(dt, { x, y, brake: down('Space') || p.brake });
+    }
+    if (fig && !p.ride?.figure) fig.visible = false;
+    p.target = p.active && !p.paused ? p.ride?.target ?? null : null;
+  }
+  function onFoot() {                      // вышли: стоим там, где высадила машина
+    riding = false; p.vy = 0; p.grounded = true; shed.clear(); dip = dipV = wish = 0; hop = false; p.brake = false;
+    vx = vz = phase = sway = stuck = p.speed = 0; eyeY = p.y; if (ctx.heroFigure) ctx.heroFigure.root.visible = false; turnY = p.yaw; back = 0; face = null;
+  }
   function update(dt) {
     time += dt; edge(dt);
     const bare = freeLook(); if (bare !== hidden) document.body.classList.toggle('bare', hidden = bare); // прячем курсор
+    if (p.ride) drive(dt);
+    if (p.ride) return;
+    if (riding) onFoot();                  // и тогда, когда вышли прямо в этом кадре
     let mx = 0, mz = 0, run = false;
     if (p.active && !p.paused && !scripted) {
       mx = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');

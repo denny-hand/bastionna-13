@@ -208,3 +208,9 @@ html:not(.hudded) #menu figure { display: none; }
 @keyframes flash { from { opacity: .85 } to { opacity: 0 } }
 @keyframes print { 0% { opacity: 0; transform: translateY(30px) rotate(4deg) } 12%, 86% { opacity: 1; transform: rotate(-2deg) } 100% { opacity: 0; transform: rotate(-2deg) } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01s !important; } #flash { display: none; } }
+
+/* ---------- за рулём Mini ---------- */
+#brake { position: absolute; right: calc(22px + var(--r)); bottom: calc(112px + var(--b)); width: 84px; height: 84px; padding: 0; border: 2px solid rgb(255 255 255 / .6); border-radius: 50%; background: rgb(251 250 245 / .8); font-size: 18px; touch-action: none; user-select: none; -webkit-user-select: none; }
+#brake:active { background: #fff; }
+.riding #jump, html:not(.riding) #brake, .asking #brake { display: none; }
+#ask.off { opacity: .45; }

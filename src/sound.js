@@ -33,6 +33,9 @@ const chirr = (list, len) => () => { const l = list.map(([f, rep, pulses, pr, v]
 // листва: много мелких независимых шорохов (в секунду, частоты, длина зерна), без сплошного шума
 const rustle = (rate, f0, f1, d0, d1) => () => { const l = [], h1 = flt(300, .7), h2 = flt(300, .7), lp = flt(4800, .6); return () => { if (random() < rate / SR) { const d = rr(d0, d1); l.push({ f: flt(f0 * (f1 / f0) ** random(), rr(.8, 2)), v: rr(.25, 1) ** 2, i: 0, n: d * SR | 0, a: rr(.08, .35) }); } let s = 0; for (let i = l.length; i--;) { const g = l[i], k = g.i++ / g.n; if (k >= 1) { l.splice(i, 1); continue; } s += g.f(wn()) * g.v * (k < g.a ? k / g.a : ((1 - k) / (1 - g.a)) ** 2); } s -= 1.4 * h1(s, 1); s -= 1.4 * h2(s, 1); return lp(s, 1); }; };
 
+// мотор: f вспышек в секунду, гармоники [номер, громкость], шум на вспышку
+const motor = (f, hs, hiss, body) => () => { const N = f * 2, j = Array.from({ length: N }, () => rr(.84, 1.1)), a = flt(body, 1), b = flt(body * 2.6, .8), l = hs.map(q => [...q, rr(0, 6)]); return t => { const k = t * f, i = floor(k) % N, n = wn(); let h = 0; for (const [m, v, p] of l) h += v * sin(TAU * f * m * t + p); return h * j[i] + hiss * (a(n) + .5 * b(n)) * exp(-(k - floor(k)) * 5) * j[i]; }; };
+
 // имя: [секунды, создать -> t => отсчёт, { sr, loop: шов сглажен, n: вариантов }]
 const BANK = {
  // --- природа и город
@@ -50,6 +53,24 @@ const BANK = {
  flap: [2.2, flaps(14, 1.6, 9)], flapFew: [1.8, flaps(5, 1.4, 9)],
  kids: [1.8, () => { const l = seq(3, (i, t) => { const n = [t + rr(.04, .25), rr(.18, .42), rr(420, 620), rr(380, 780), rr(.5, 1)]; n.t = n[0] + n[1]; return n; }), a = notes(l), b = notes(l.map(n => [n[0], n[1], n[2] * 2, n[3] * 2, n[4] * .7])), c = notes(l.map(n => [n[0], n[1], n[2] * 3, n[3] * 3, n[4] * .35])); return t => a(t) + b(t) + c(t); }, { n: 4, sr: 16000 }],
  car: [6, () => { const a = flt(700, .5), b = flt(180, .8), c = wander(4, .8, 1); return t => { const n = wn(); return (a(n) + .8 * b(n)) * c() + .12 * sin(TAU * 62 * t) + .07 * sin(TAU * 124 * t); }; }, { sr: 16000, loop: 1 }],
+ // --- белый бус: дизель на 40 вспышек в секунду, он же из салона, тормоза, сдвижная дверь
+ van: [3, () => { const j = Array.from({ length: 120 }, () => rr(.75, 1.1)), a = flt(850, 1.2), b = flt(2100, 1), lo = flt(300, .7), hs = [[.5, .5], [1, 1], [1.5, .35], [2, .8], [3, .6], [4, .5], [5, .3], [6, .3], [8, .2], [11, .1]].map(q => [...q, rr(0, 6)]); return t => { const k = t * 40, i = floor(k) % 120, u = k - floor(k), n = wn(); let h = 0; for (const [m, v, p] of hs) h += v * sin(TAU * 40 * m * t + p); return h * .5 * j[i] + (a(n) * 1.3 + b(n) * .7) * exp(-u * 7) * j[i] + .3 * lo(n, 1); }; }, { sr: 16000, loop: 1 }],
+ cabin: [4, () => { const n = flt(140, .6), m = flt(420, .8), w = wander(7, .7, 1); return t => { let h = 0; for (const [k, v] of [[1, 1], [2, .8], [3, .4], [4, .3], [5.5, .12]]) h += v * sin(TAU * 34 * k * t + k); return h * w() + 1.6 * n(wn(), 1) + .25 * m(wn()); }; }, { sr: 16000, loop: 1 }],
+ brake: [1.3, () => { const a = flt(1150, 12), b = flt(1720, 14), c = flt(500, .7), w = wander(18, .4, 1); return t => { const n = wn(), e = S(0, .06, t) * S(1.25, .5, t); return (2.2 * a(n) + 1.3 * b(n)) * e * w() + .9 * c(n) * S(0, .04, t) * S(1.1, .3, t) + .5 * sin(TAU * 62 * t) * hit(t, 1, .06); }; }],
+ slide: [.8, () => { const a = flt(480, .8), b = flt(1700, 1.5), g = wander(38, .2, 1); return t => { const n = wn(), e = S(0, .1, t) * S(.8, .6, t); return (1.5 * a(n) + .6 * b(n) * g()) * e * (.6 + .4 * abs(sin(TAU * 11 * t))); }; }],
+ // --- Mini за рулём
+ engLow: [2, motor(45, [[.5, .3], [1, 1], [1.5, .22], [2, .75], [3, .4], [4, .4], [6, .2], [8, .12]], 1, 700), { sr: 16000, loop: 1 }],
+ engHigh: [2, motor(120, [[.5, .4], [1, 1], [1.5, .2], [2, .6], [3, .3], [4, .18], [5, .08]], .7, 1100), { sr: 16000, loop: 1 }],
+ tyre: [5, () => { const a = flt(260, .6), b = flt(820, .6), w = wander(6, .8, 1); return () => { const n = wn(); return (a(n) + .6 * b(n)) * w(); }; }, { sr: 16000, loop: 1 }],
+ gravel: [5, () => { const g = rustle(170, 700, 3400, .005, .025)(), a = flt(170, .7), w = wander(11, .3, 1); return () => g() * 3 + a(wn()) * w(); }, { loop: 1 }],
+ squeal: [2, () => { const a = flt(860, 16), b = flt(1290, 18), c = flt(1010, 12), w = wander(13, .5, 1); return () => { const n = wn(); return (a(n) + .6 * b(n) + .5 * c(n)) * w(); }; }, { loop: 1 }],
+ starter: [1.3, () => { const a = flt(1500, 1.5), m = motor(45, [[1, 1], [2, .6], [3, .4]], 1, 700)(); return t => { const e = S(0, .04, t) * S(.75, .68, t), k = .55 + .45 * sin(TAU * 9 * t); return e * k * (.5 * sin(TAU * 150 * t) + .3 * sin(TAU * 300 * t) + .8 * a(wn())) + m(t) * S(.62, .8, t) * S(1.3, .85, t); }; }],
+ stall: [.8, () => { const a = flt(200, .7); return t => { let h = 0; for (const u of [0, .06, .14, .25, .4]) h += sin(TAU * 58 * (t - u)) * hit(t, u, .045) * (1 - u); return h + 1.5 * a(wn()) * S(0, .02, t) * S(.5, .1, t); }; }],
+ horn: [.55, () => t => { let h = 0; for (const f of [415, 523]) for (const [k, v] of [[1, 1], [2, .5], [3, .45], [4, .2], [5, .15]]) h += v * sin(TAU * f * k * t); return h * S(0, .02, t) * S(.5, .42, t); }],
+ static: [1.4, () => { const a = flt(1700, .6), w = wander(16, .1, 1); return t => a(wn()) * w() * S(0, .1, t) * S(1.4, .7, t) + .12 * sin(TAU * (900 + 700 * t) * t) * S(.2, .5, t) * S(1, .7, t); }],
+ // --- меню
+ uiMove: [.14, () => t => (sin(TAU * 740 * t) + .25 * sin(TAU * 1480 * t)) * hit(t, 0, .028)],
+ uiOk: [.6, () => t => [[0, 587], [.07, 880], [.07, 1175]].reduce((s, [u, f], i) => s + (sin(TAU * f * (t - u)) + .2 * sin(TAU * 2 * f * (t - u))) * hit(t, u, .11) * (i === 2 ? .5 : 1), 0)],
  // --- дом
  fridge: [5, () => { const n = flt(320, .6); return t => .5 * sin(TAU * 50 * t) + sin(TAU * 100 * t + .6) * (.85 + .15 * sin(TAU * .4 * t)) + .35 * sin(TAU * 150 * t) + .3 * sin(TAU * 200 * t + 1) + .12 * sin(TAU * 300 * t) + .06 * sin(TAU * 400 * t) + .5 * n(wn()); }, { sr: 16000, loop: 1 }],
  aqua: [8, () => { const l = seq(70, (i, t) => { const f = rr(380, 1150), n = [t + rr(.01, .2), rr(.02, .055), f, f * rr(1.2, 1.7), rr(.15, 1) ** 2]; n.t = n[0]; return n; }).filter(n => n[0] < 8.2), a = notes(l), w = flt(1500, .5), g = wander(6, .3, 1); return t => a(t) + .1 * w(wn()) * g(); }, { loop: 1 }],
@@ -117,6 +138,32 @@ async function record(name) { // пишется в стороне, игре ст
  return a.startRendering();
 }
 
+// меню: синтвейв на закате, 16 тактов. Хвост эха подмешан в начало, поэтому круг без шва
+const NEON = { bpm: 84, chords: ['38:57,60,64,65', '34:58,62,65,69', '31:55,58,62,65', '33:57,62,64,67', '29:57,60,64,67', '36:55,60,62,67', '34:58,62,65,72', '33:57,61,64,67'], lead: '17:69 19.5:72 20.5:74 24:67 27:65 28:64 33:72 36:76 37.5:74 40:67 43.5:69 49:65 51.5:67 52.5:69 56:64 59:61' };
+async function neon() {
+ const sr = 24000, beat = 60 / NEON.bpm, len = 64 * beat, a = new OfflineAudioContext(2, (len + 7) * sr | 0, sr), mk = n => a['create' + n](), gn = (v, ...to) => { const g = mk('Gain'); g.gain.value = v; to.forEach(q => g.connect(q)); return g; }, hz = m => 440 * 2 ** ((m - 69) / 12);
+ const out = gn(1, a.destination), rev = mk('Convolver'); rev.buffer = space(sr, 3, .4); rev.connect(gn(.5, out)); const send = v => gn(v, rev);
+ const filt = (type, f, q, ...to) => { const n = mk('BiquadFilter'); n.type = type; n.frequency.value = f; n.Q.value = q; to.forEach(t => n.connect(t)); return n; };
+ const lfo = (turns, depth, p) => { const o = mk('Oscillator'); o.frequency.value = turns / len; o.connect(gn(depth, p)); o.start(); };
+ const note = (type, f, t, d, v, to, atk = .01, rel = .1, det = 0) => { const o = mk('Oscillator'), g = gn(0, to); o.type = type; o.frequency.value = f; o.detune.value = det; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + atk); g.gain.setValueAtTime(v, max(t + atk, t + d)); g.gain.setTargetAtTime(0, max(t + atk, t + d), rel); o.connect(g); o.start(t); o.stop(t + d + rel * 6 + atk); return o; };
+ const wide = [-.6, .6].map(p => { const n = mk('StereoPanner'); n.pan.value = p; return n; }), padF = wide.map(p => { const f = filt('lowpass', 900, .5, p); lfo(2, 380, f.frequency); p.connect(out); p.connect(send(.5)); return f; });
+ const bassF = filt('lowpass', 420, 1.5, out); lfo(4, 140, bassF.frequency);
+ const arpP = mk('StereoPanner'); arpP.connect(out); lfo(8, .55, arpP.pan); const arpF = filt('lowpass', 1500, 2, arpP); lfo(3, 600, arpF.frequency); const echo = a.createDelay(1), fb = gn(.38, echo); echo.delayTime.value = beat * .75; arpF.connect(gn(.45, echo)); echo.connect(fb); echo.connect(arpP); echo.connect(send(.4));
+ const leadF = filt('lowpass', 1700, .7, gn(1, out, echo), send(.7));
+ const nb = new AudioBuffer({ length: sr, sampleRate: sr, numberOfChannels: 1 }), nd = nb.getChannelData(0); for (let i = 0; i < sr; i++) nd[i] = wn();
+ const puff = (t, d, v, to) => { const s = mk('BufferSource'), g = gn(0, to); s.buffer = nb; g.gain.setValueAtTime(v, t); g.gain.setTargetAtTime(0, t, d); s.connect(g); s.start(t, random() * .4); s.stop(t + d * 6); };
+ const snF = filt('bandpass', 1500, .6, gn(.5, out), send(1)), hatF = filt('highpass', 6500, .5, out);
+ NEON.chords.forEach((c, i) => { const [b, ns] = c.split(':'), root = +b, l = ns.split(',').map(Number), t0 = i * 8 * beat;
+ l.forEach(m => [-9, 8].forEach((det, k) => note('sawtooth', hz(m), t0, 7.4 * beat, .03, padF[k], .7, .6, det)));
+ for (let e = 0; e < 16; e++) note('sawtooth', hz(root + (e % 8 === 6 ? 12 : 0)), t0 + e * beat / 2, beat * .3, e % 2 ? .08 : .11, bassF, .006, .05);
+ for (let e = 0; e < 32; e++) { if (e % 8 === 5) continue; const k = [0, 2, 1, 3, 2, 1, 3, 2][e % 8]; note('triangle', hz(l[k] + (e % 16 > 11 ? 12 : 0)), t0 + e * beat / 4, .04, .095 * (e % 4 ? .7 : 1), arpF, .004, .06); }
+ for (let q = 0; q < 8; q++) { const t = t0 + q * beat, o = note('sine', 48, t, .05, .26, out, .003, .07); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(47, t + .07); if (q % 2) puff(t, .07, .16, snF); puff(t + beat / 2, .02, .035, hatF); } });
+ NEON.lead.split(' ').forEach((q, i, l) => { const [b, m] = q.split(':').map(Number), n = l[i + 1] ? +l[i + 1].split(':')[0] : 63, d = min(3, n - b) * beat * .85; for (const det of [-5, 5]) { const o = note('sawtooth', hz(m), b * beat, d, .055, leadF, .06, .25, det), v = mk('Oscillator'); v.frequency.value = 5.2; v.connect(gn(7, o.detune)); v.start(b * beat + .4); v.stop(b * beat + d + 2); } });
+ const r = await a.startRendering(), N = Math.round(len * sr), b = new AudioBuffer({ length: N, sampleRate: sr, numberOfChannels: 2 }); let e = 0;
+ for (let c = 0; c < 2; c++) { const s = r.getChannelData(c), d = b.getChannelData(c); for (let i = 0; i < N; i++) d[i] = s[i]; for (let i = N; i < s.length; i++) d[i - N] += s[i]; for (let i = 0; i < N; i += 7) e += d[i] * d[i]; }
+ const k = .1 / Math.sqrt(e / (N / 7) / 2); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < N; i++) d[i] *= k; } return b;
+}
+
 // == МОДУЛЬ
 export default function (ctx) {
  const { PLAN } = ctx, { YF, ROOMS, OPENINGS, BALCONY, STAIR, BLD } = PLAN, st = ctx.state;
@@ -125,7 +172,7 @@ export default function (ctx) {
  // заготовки: порциями по 3 мс, важное первым
  const bank = {}, queue = Object.keys(BANK).flatMap(k => Array.from({ length: BANK[k][2]?.n ?? 1 }, () => k)); let bakeMs = 0;
  const ready = (async () => { let t0 = performance.now(); const rest = () => new Promise(r => setTimeout(r, 12));
- queue.sort((a, b) => (/^(leaf|crown|city|step:asphalt)/.test(b) ? 1 : 0) - (/^(leaf|crown|city|step:asphalt)/.test(a) ? 1 : 0));
+ queue.sort((a, b) => (/^(ui|leaf|crown|city|step:asphalt)/.test(b) ? 1 : 0) - (/^(ui|leaf|crown|city|step:asphalt)/.test(a) ? 1 : 0));
  for (const k of queue) { const [dur, make, o = {}] = BANK[k], sr = o.sr ?? 32000, N = dur * sr | 0, X = o.loop ? sr * .5 | 0 : 0, d = new Float32Array(N + X); SR = sr; const f = make();
  for (let i = 0; i < d.length;) { const e = min(d.length, i + 600); SR = sr; for (; i < e; i++) d[i] = f(i / sr); const now = performance.now(); if (now - t0 > 3) { bakeMs += now - t0; await rest(); t0 = performance.now(); } }
  for (let i = 0; i < X; i++) { const q = i / X * PI / 2; d[i] = d[i] * sin(q) + d[N + i] * cos(q); }  // шов петли
@@ -161,18 +208,27 @@ export default function (ctx) {
  let A = null, N = null, live = new Set(), T = 0, dead = false; const P = { x: 0, y: 0, z: 0, foot: 0 };
  const to = (p, v, k = .25) => { if (p.was !== undefined && abs(v - p.was) <= abs(p.was) * .012) return; p.was = v; p.setTargetAtTime(v, A.currentTime, k); };
  function boot(a) {
- A = a; live = new Set(); N = {}; for (const b of Object.values(beds)) b.src = b.g = null; for (const q of Object.values(points)) q.v = null; ins.clear();
+ A = a; live = new Set(); N = {}; deck = null; for (const b of Object.values(beds)) b.src = b.g = null; for (const q of Object.values(points)) q.v = null; ins.clear();
  const G = (v, ...o) => { const g = A.createGain(); g.gain.value = v; o.forEach(q => g.connect(q)); return g; };
  const post = G(.41, A.destination), lim = A.createDynamicsCompressor(); lim.threshold.value = -12; lim.knee.value = 8; lim.ratio.value = 16; lim.attack.value = .003; lim.release.value = .22; lim.connect(post);
- N.main = G(0, lim); N.amb = G(1, N.main); N.mus = G(1, N.main); N.fx = G(1, N.main);
- N.echo = A.createConvolver(); N.echo.buffer = space(A.sampleRate, 1.9, .5); N.echo.connect(G(.9, N.main)); N.echoFx = G(0, N.echo); N.fx.connect(N.echoFx); N.echoAmb = G(0, N.echo); N.amb.connect(N.echoAmb);
+ N.main = G(0, lim); N.game = G(where ? 0 : 1, N.main); N.menu = G(1, N.main); N.ui = G(1, N.main); N.amb = G(1, N.game); N.mus = G(1, N.game); N.fx = G(1, N.game); N.car = A.createBiquadFilter(); N.car.frequency.value = 16000; N.car.Q.value = .3; N.car.connect(N.fx);
+ N.echo = A.createConvolver(); N.echo.buffer = space(A.sampleRate, 1.9, .5); N.echo.connect(G(.9, N.game)); N.echoFx = G(0, N.echo); N.fx.connect(N.echoFx); N.echoAmb = G(0, N.echo); N.amb.connect(N.echoAmb);
  N.pan = A.createStereoPanner(); N.pan.connect(N.amb); N.wall = A.createBiquadFilter(); N.wall.frequency.value = 18000; N.wall.Q.value = .3; N.wall.connect(N.pan); N.out = G(0, N.wall);
  volumes(.01);
  }
  const vol = k => (cl(cfg[k]) / DEF[k]) ** 1.6;
- function volumes(k = .15) { if (!N) return; to(N.amb.gain, vol('ambience'), k); to(N.mus.gain, vol('music'), k); to(N.fx.gain, vol('effects'), k); to(N.main.gain, cfg.on && !document.hidden ? 1 : 0, k); }
+ function volumes(k = .15) { if (!N) return; to(N.amb.gain, vol('ambience') * muffle(), k); to(N.mus.gain, vol('music'), k); to(N.menu.gain, vol('music'), k); to(N.ui.gain, vol('effects'), k); to(N.fx.gain, vol('effects'), k); to(N.main.gain, cfg.on && !document.hidden ? 1 : 0, k); }
+ // начальное меню (src/title.js): своя музыка, игра под ней молчит
+ let where = ctx.title?.where ?? null, disc = null, deck = null, cutting = false;
+ function menu(now) { where = now !== undefined ? now : ctx.title?.where !== undefined ? ctx.title.where : where;
+ if (where && disc === null && !cutting) { cutting = true; neon().then(b => { disc = b; }, e => { console.warn('[sound] меню', e.message); disc = false; }).finally(() => { cutting = false; if (disc) menu(); }); }
+ if (!N) return; to(N.game.gain, where ? 0 : 1, .3);
+ if (!where) { if (deck) { deck.g.gain.setTargetAtTime(0, A.currentTime, .22); deck.s.stop(A.currentTime + 1.4); deck = null; } return; }
+ if (deck || !disc || !cfg.on || cfg.music < .01) return;
+ const s = A.createBufferSource(), g = A.createGain(); s.buffer = disc; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(.42, A.currentTime, .25); s.connect(g).connect(N.menu); s.start(); s.onended = () => g.disconnect(); deck = { s, g }; }
+ ctx.on('title', w => { menu(w ?? null); }); ctx.on('titleMove', () => voice('uiMove', { bus: 'ui', gain: .07 })); ctx.on('titleOk', () => voice('uiOk', { bus: 'ui', gain: .1 }));
  let nap = 0; function wake() { if (!A?.suspend || A.constructor.name === 'OfflineAudioContext') return; clearTimeout(nap); const on = cfg.on && !document.hidden; if (on && A.state !== 'running') A.resume().catch(() => {}); volumes(on ? .3 : .12); if (!on) nap = setTimeout(() => A.suspend().catch(() => {}), 700); }
- function gesture() { if (dead) return; if (!A) { const C = window.AudioContext || window.webkitAudioContext; if (!C) { dead = true; return; } try { boot(ctx.audioCtx ??= new C()); } catch (e) { dead = true; console.warn('[sound]', e.message); return; } } if (A.state !== 'running') wake(); }
+ function gesture() { if (dead) return; if (!A) { const C = window.AudioContext || window.webkitAudioContext; if (!C) { dead = true; return; } try { boot(ctx.audioCtx ??= new C()); } catch (e) { dead = true; console.warn('[sound]', e.message); return; } } if (A.state !== 'running') wake(); if (where || ctx.title?.where) menu(); }
  for (const e of ['pointerdown', 'pointerup', 'keydown', 'click']) addEventListener(e, gesture, true);
  document.addEventListener('visibilitychange', () => A && wake()); ctx.on('sound', () => A && wake());
  addEventListener('keydown', e => { if (e.code !== 'KeyN' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName) && e.target.type !== 'range') return; cfg.on = !cfg.on; ctx.emit('sound'); });
@@ -226,7 +282,7 @@ export default function (ctx) {
  const city = (.55 + .3 * street) * (1 - .8 * G) * lerp(1, .5, night) * (1 + .2 * (S(7, 8, h) * S(10, 9, h) + S(17, 18, h) * S(20, 19, h))); setBed('cityL', .42 * city); setBed('cityR', .42 * city);
  const cr = night * (.55 + .5 * G) * (1 - .5 * street); setBed('cricketL', .055 * cr); setBed('cricketR', .045 * cr); setBed('hopper', .02 * S(10, 12, h) * S(20.5, 19, h) * (1 - .7 * c) * (.35 + .65 * G) * (1 - street));
  const w = path.out ?? 1; let g = here === 'out' ? 1 : w, pan = 0; if (here !== 'out' && first.out) { const q = first.out.p, dx = q[0] - x, dz = q[2] - z, d = hypot(dx, dz), a = ctx.player?.yaw ?? 0; g *= lerp(1, .5, S(.5, 5.5, d)); pan = max(-1, min(1, (dx * cos(a) - dz * sin(a)) / max(d, .4))) * (1 - w) * .7 * S(.2, 1.2, d); }
- to(N.out.gain, g, .4); to(N.wall.frequency, here === 'out' ? 18000 : cut(w), .4); to(N.pan.pan, pan, .15);
+ const mf = muffle(); if (mf !== locked) { locked = mf; volumes(.2); } to(N.out.gain, mf < .3 ? g * .6 : g, .4); to(N.wall.frequency, mf < 1 ? mf < .3 ? 700 : 2200 : here === 'out' ? 18000 : cut(w), .4); to(N.pan.pan, pan, .15);
  const e = here === 'stair' ? .55 : here === 'bath' ? .1 : 0; if (e !== tone) { tone = e; to(N.echoFx.gain, e, .3); to(N.echoAmb.gain, e * .5, .3); }
  const may = r => random() < r * dt / 60, around = (a, b, y0, y1) => { const q = random() * TAU, r = rr(a, b); return [x + cos(q) * r, max(0, P.foot < 6 ? P.foot : 0) + rr(y0, y1), z + sin(q) * r]; };
  const bird = S(4.2, 5.4, h) * S(21, 20, h) * (1 - .45 * c), dawn = 1 + .9 * S(9.5, 6, h), near = lerp(1, .62, G);
@@ -261,6 +317,35 @@ export default function (ctx) {
  if (here === 'stair' && may(1.6)) hum(pick(['shut', 'heavy', 'latch']), { pos: [rr(-1, 1), rr(1, 13), 5.5], node: 'stair', gain: .12, ref: 3, rate: rr(.8, 1) });
  }
 
+ // белый бус с патрулём (src/patrol.js): мотор, тормоза, дверь, шаги двоих
+ let van = null, cabin = null, rev = .7, was = 0, locked = 1; const feet = [], nowCaught = () => ctx.patrol?.state === 'caught', muffle = () => nowCaught() ? .25 : ctx.drive?.on && ctx.drive.inside ? .45 : 1;
+ function patrol(dt) { const q = ctx.patrol, inn = nowCaught(); 
+ if (cabin && !cabin.on) cabin = null; if (inn && !cabin) { cabin = voice('cabin', { gain: 0, loop: true }); if (cabin) to(cabin.g.gain, .34, .3); } if (!inn && cabin) { quit(cabin, .25); cabin = null; }
+ if (van && !van.on) van = null; if (!q?.near || inn) { if (van) quit(van, .25); van = null; return; }
+ const v = abs(q.speed ?? 0), p = [q.pos.x, (q.pos.y ?? 0) + .8, q.pos.z]; van ??= voice('van', { pos: p, gain: .46, ref: 7, loop: true }); if (!van) return;
+ van.p = p; const n = van.pn, t = A.currentTime; if (n.positionX) p.forEach((c, i) => n['position' + 'XYZ'[i]].setTargetAtTime(c, t, .06)); else n.setPosition(...p);
+ const g = [0, 4, 8, 14.5, 21, 40], i = max(0, g.findIndex((_, j) => v < (g[j + 1] ?? 1e9))), up = v - was > .02 ? 1 : 0; was = v; rev += (lerp(i ? 1 : .68, 1.5, cl((v - g[i]) / (g[i + 1] - g[i]))) - rev) * min(1, dt * 7);
+ to(van.src.playbackRate, rev, .08); van.gain = .46 + .14 * S(0, 6, v) + .1 * up; }
+ function march(dt) { const l = ctx.patrol?.team; if (!l) return; l.forEach((m, i) => { const f = feet[i] ??= { x: m.x, z: m.z, d: .4 }, d = hypot(m.x - f.x, m.z - f.z); f.x = m.x; f.z = m.z; if (!m.out || d > 1.5) { f.d = .4; return; }
+ if ((f.d += d / lerp(.75, 1.35, S(1.6, 4, d / max(dt, .004)))) < 1) return; f.d %= 1; const k = floorAt(m.x, m.y, m.z); voice('step:' + k, { pos: [m.x, m.y + .1, m.z], gain: LOUD[k] * 2 * rr(.75, 1.15), ref: 2.2, rate: rr(.84, .94) }); }); }
+ ctx.on('patrol', s => { if (s === 'stop' && ctx.patrol) voice('brake', { pos: ctx.patrol.pos, gain: .2, ref: 6 }); });
+ ctx.on('patrolDoor', e => { const p = e?.pos ?? ctx.patrol?.pos; if (!p) return; const inn = nowCaught(), o = { pos: inn ? null : [p.x, (p.y ?? 0) + 1, p.z], ref: 4 }; if (e.open) voice('latch', { ...o, gain: .22, rate: .75 }); voice('slide', { ...o, gain: .24, delay: e.open ? .1 : 0 }); voice(e.open ? 'thump' : 'heavy', { ...o, gain: e.open ? .2 : .4, delay: e.open ? .75 : .62, rate: 1.25 }); });
+
+ // Mini за рулём (src/drive.js): мотор, шины, удар, радио
+ const car = {}; let carT = -9, radio = null, tuning = false, radioT = 3, station = '';
+ function part(id, name, g, rate) { let v = car[id]; if (v && !v.on) v = null; if (g < .003) { if (v) quit(v, .1); car[id] = null; return; } v ??= voice(name, { gain: 0, loop: true, bus: 'car' }); car[id] = v; if (!v) return; to(v.g.gain, g, .07); if (rate) to(v.src.playbackRate, rate, .05); }
+ function driving(dt) { const d = ctx.drive, on = !!d?.on;
+ if (!on) { for (const k in car) if (car[k]) { quit(car[k], .08); car[k] = null; } if (radio) { to(radio.g.gain, 0, .1); radio.s.stop(A.currentTime + .6); radio = null; } radioT = 3; return; }
+ const v = abs(d.speed ?? 0), n = cl(d.rpm ?? 0), gas = cl(d.gas ?? 0), slip = cl(d.slip ?? 0), f = lerp(28, 165, n), hi = S(.28, .55, n), e = (.24 + .2 * gas + .22 * n) * S(.75, 1.2, T - carT), soft = /ground|grass/.test(d.kind), go = S(.3, 16, v);
+ to(N.car.frequency, d.inside ? 1500 : 16000, .15);
+ part('lo', 'engLow', e * cos(hi * PI / 2) * 1.05, f / 45); part('hi', 'engHigh', e * sin(hi * PI / 2) * .8, f / 120);
+ part('tyre', 'tyre', go * (soft ? .16 : d.kind === 'pave' ? .4 : .3), .75 + .025 * min(v, 25)); part('gravel', 'gravel', S(.2, 9, v) * (d.kind === 'ground' ? .42 : soft ? .22 : 0) * (1 + slip), .75 + .02 * min(v, 25));
+ part('squeal', 'squeal', soft ? 0 : S(.25, .9, slip) * S(1, 4, v) * .3, .92 + .16 * slip);
+ if (radio) to(radio.g.gain, d.inside ? .2 : .06, .3); else if (!tuning && !M.v && !M.busy && cfg.music > .01 && (radioT -= dt) < 0) { tuning = true; station = pick(Object.keys(TUNES).filter(k => k !== station)); voice('static', { bus: 'mus', gain: d.inside ? .05 : .015 });
+ record(station).then(b => { if (!ctx.drive?.on || !N) return; const s = A.createBufferSource(), h = A.createBiquadFilter(), l = A.createBiquadFilter(), g = A.createGain(); h.type = 'highpass'; h.frequency.value = 330; l.frequency.value = 2600; g.gain.value = 0; s.buffer = b; s.playbackRate.value = 1.12; s.connect(h).connect(l).connect(g).connect(N.mus); s.start(); live.add(s); radio = { s, g }; s.onended = () => { g.disconnect(); live.delete(s); if (radio?.s === s) { radio = null; radioT = rr(2, 6); } }; }).catch(x => { console.warn('[sound] радио', x.message); radioT = 60; }).finally(() => { tuning = false; }); } }
+ ctx.on('drive', e => { const o = (g, x) => ({ gain: g, bus: 'car', ...x }); if (e === 'in') { carT = T; voice('shut', o(.22, { rate: 1.1 })); voice('starter', o(.2, { delay: .35 })); } else if (e === 'out') { voice('stall', o(.16)); voice('latch', o(.1, { delay: .5 })); voice('shut', o(.22, { delay: .95, rate: 1.1 })); }
+ else if (e === 'bump') { const h = cl(ctx.drive?.hit ?? .4); if (h < .03) return; voice('thump', o(.12 + .4 * h, { rate: 1.1 })); voice('shut', o(.05 + .16 * h, { rate: .75 })); if (h > .5) voice('metal', o(.1 * h, { rate: 1.3 })); } else if (e === 'horn') voice('horn', o(.14)); });
+
  // шаги, прыжки
  let gone = 0, foot = 0, air = false, vy = 0, scr = false;
  const bounce = () => ctx.surfaces.find(s => s.bouncy && !s.off && P.x > s.x0 && P.x < s.x1 && P.z > s.z0 && P.z < s.z1 && abs((s.y ?? 0) - P.foot) < .25);
@@ -270,7 +355,7 @@ export default function (ctx) {
  const LOUD = { wood: .11, tile: .1, concrete: .13, asphalt: .078, grass: .064, ground: .075, soft: .1 }, SOFT = /asphalt|grass|ground/;
  function walkSound(p, k = 1) { const m = bounce() ? 'soft' : floorAt(p.x, p.y, p.z), s = foot = 1 - foot, side = (s ? .12 : -.12); voice('step:' + m, { pos: [p.x + cos(p.yaw) * side, p.y + .6, p.z - sin(p.yaw) * side], node: here, gain: LOUD[m] * k * (SOFT.test(m) ? rr(.7, 1.2) : rr(.8, 1.1)), ref: 1.5, rate: rr(.93, 1.07) }); if (m === 'wood' && random() < .1) voice('creak', { pos: [p.x, p.y, p.z], node: here, gain: .035, rate: rr(.8, 1.1) }); }
  function legs(p, dt) {
- if (!p.active) return;
+ if (!p.active) return; if (ctx.drive?.on) { gone = .55; air = false; return; }
  if (p.grounded) { if (p.speed > .25 && p.speed < 8) { gone += p.speed * dt / .72; if (gone >= 1) { gone %= 1; walkSound(p, p.speed > 3 ? 1.5 : 1); } } else gone = .55; }
  if (air && p.grounded) { const v = -vy; if (v > 1) { if (bounce()) voice('springs', { gain: .07 * min(2.2, v / 2) }); else { walkSound(p, 1 + v * .3); walkSound(p, .6 + v * .3); voice('thump', { gain: .03 * min(v, 7), rate: 1.5 }); } } }
  if (!air && !p.grounded && p.vy > 1.5) { if (bounce()) voice('springs', { gain: .05, rate: 1.2 }); else walkSound(p, .8); voice('cloth', { gain: .035 }); }
@@ -290,8 +375,8 @@ export default function (ctx) {
  function hook(it) { if (!it || it.heard) return; it.heard = true; const f = it.act; it.act = function (...a) { try { own(it); } catch (e) { console.warn('[sound]', e.message); } return f.apply(this, a); }; }
 
  // голуби: взлёт
- let birds = null; function flocks() { if (birds) return birds; const l = []; if (ctx.mini?.box) { const b = ctx.mini.box; l.push({ p: [(b.x0 + b.x1) / 2, b.y1, (b.z0 + b.z1) / 2], r: 3.6, n: 'flapFew', day: () => 1 }); } let m = null; ctx.scene?.traverse?.(o => { if (o.name === 'house:pigeons') m = o; }); if (m?.boundingSphere) { const c = m.boundingSphere.center; l.push({ p: [c.x, .2, c.z], r: 3, n: 'flap', day: () => st.hour > 5.5 && st.hour < 20.5 }); } return ctx.ready ? birds = l : l; }
- function pigeons(dt) { for (const f of flocks()) { const d = far(f.p); if (!f.up && d < f.r + .6 && f.day()) { f.up = 24; voice(f.n, { pos: f.p, to: [f.p[0] + rr(-6, 6), f.p[1] + 7, f.p[2] - 9], time: 2, node: 'out', gain: .34, ref: 2.4 }); } else if (f.up && d > 6) f.up = max(0, f.up - dt); } }
+ let birds = null; function flocks() { if (birds) return birds; const l = []; if (ctx.mini?.box) { l.push({ mini: true, up: 0, get p() { const b = ctx.mini.box; return [(b.x0 + b.x1) / 2, b.y1, (b.z0 + b.z1) / 2]; }, r: 3.6, n: 'flapFew', day: () => 1 }); } let m = null; ctx.scene?.traverse?.(o => { if (o.name === 'house:pigeons') m = o; }); if (m?.boundingSphere) { const c = m.boundingSphere.center; l.push({ p: [c.x, .2, c.z], r: 3, n: 'flap', day: () => st.hour > 5.5 && st.hour < 20.5 }); } return ctx.ready ? birds = l : l; }
+ function pigeons(dt) { for (const f of flocks()) { if (f.mini && ctx.drive?.on) { f.up = 24; continue; } const d = far(f.p); if (!f.up && d < f.r + .6 && f.day()) { f.up = 24; voice(f.n, { pos: f.p, to: [f.p[0] + rr(-6, 6), f.p[1] + 7, f.p[2] - 9], time: 2, node: 'out', gain: .34, ref: 2.4 }); } else if (f.up && d > 6) f.up = max(0, f.up - dt); } }
 
  // музыка: редко и ненавязчиво
  const M = { v: null, busy: false, last: -1e9, seen: {}, count: 0, idle: 0 };
@@ -299,7 +384,7 @@ export default function (ctx) {
  if (!A || M.busy || M.v || !cfg.on || cfg.music < .01 || T - M.last < gap) return false; M.busy = true;
  try { const b = await record(name), s = A.createBufferSource(), g = A.createGain(); g.gain.value = .4; s.buffer = b; s.connect(g).connect(N.mus); s.start(A.currentTime + .1); M.v = s; M.name = name; M.count++; live.add(s); s.onended = () => { g.disconnect(); live.delete(s); M.v = null; M.last = T; M.idle = rr(330, 520); }; } catch (e) { console.warn('[sound] музыка', e.message); M.last = T; } finally { M.busy = false; } return true; }
  let inside = false, outT = 1e9, inT = 0;
- function mood(dt) { const p = ctx.player; if (!p?.active) return; const flat = atHome(), h = st.hour, due = async (k, name, gap) => { if (M.seen[k] || M.busy) return; if (await tune(name, gap)) M.seen[k] = 1; };
+ function mood(dt) { const p = ctx.player; if (!p?.active || ctx.drive?.on || where) return; const flat = atHome(), h = st.hour, due = async (k, name, gap) => { if (M.seen[k] || M.busy) return; if (await tune(name, gap)) M.seen[k] = 1; };
  inT += dt; if (inT > 2.5) due('start', 'start', 0);
  if (flat) { if (!inside && outT > 90) M.seen.home = 0; inside = true; outT = 0; if (M.seen.home === 0) due('home', 'home', 120); } else { inside = false; outT += dt; }
  if (h > 18.4 && h < 21) { if (M.seen.start) due('sunset', 'sunset', 150); } else if (h > 9 && h < 17) M.seen.sunset = 0;
@@ -308,14 +393,14 @@ export default function (ctx) {
 
  // кадр
  let slow = 0, cost = 0, frames = 0;
- function sense() { const p = ctx.player, c = ctx.camera; if (p) { P.x = p.x; P.z = p.z; P.foot = p.y; P.y = p.y + 1.65; } else { P.x = c.position.x; P.y = c.position.y; P.z = c.position.z; P.foot = P.y - 1.65; } here = nodeAt(P.x, P.foot, P.z);
+ function sense() { const p = ctx.player, c = ctx.camera; if (p) { P.x = p.x; P.z = p.z; P.foot = p.y; P.y = p.y + 1.65; } else { P.x = c.position.x; P.y = c.position.y; P.z = c.position.z; P.foot = P.y - 1.65; } const w = ctx.drive; if (w?.on && w.x !== undefined) { P.x = w.x; P.z = w.z; P.foot = w.y; P.y = w.y + 1.2; } here = nodeAt(P.x, P.foot, P.z);
  const l = A.listener, e = c.matrixWorld.elements, q = [P.x, P.y, P.z, -e[8], -e[9], -e[10], e[4], e[5], e[6]]; if (l.positionX) ['position', 'forward', 'up'].forEach((n, i) => { for (let j = 0; j < 3; j++) { const a = l[n + 'XYZ'[j]], v = q[i * 3 + j]; if (abs(v - (a.was ?? 1e9)) > .004) { a.was = v; a.setTargetAtTime(v, A.currentTime, .04); } } }); else { l.setPosition(...q.slice(0, 3)); l.setOrientation(...q.slice(3)); } }
  function tick(dt) { T += dt; if (!N || !cfg.on || A.state !== 'running' && !A.fake) return; const t0 = performance.now(), p = ctx.player;
- if (p) { legs(p, dt); hook(p.target); } doors();
- if ((slow += dt) > .08) { sense(); spread(); outside(slow); home(slow); points1(); pigeons(slow); mood(slow); for (const v of live) if (v.p) update(v); for (const v of ins.values()) { const w = through(v); to(v.g.gain, w * v.gain, .15); to(v.lp.frequency, cut(w), .15); }
+ if (p) { legs(p, dt); hook(p.target); } march(dt); doors();
+ if ((slow += dt) > .08) { menu(); sense(); spread(); outside(slow); home(slow); points1(); pigeons(slow); patrol(slow); driving(slow); mood(slow); for (const v of live) if (v.p) update(v); for (const v of ins.values()) { const w = through(v); to(v.g.gain, w * v.gain, .15); to(v.lp.frequency, cut(w), .15); }
  const s = document.body.classList.contains('shooting'); if (s && !scr) voice('shutter', { gain: .22 }); scr = s; slow = 0; }
  cost += performance.now() - t0; frames++; }
  let fails = 0; ctx.updaters.push(dt => { if (fails > 5) return; try { tick(dt); } catch (e) { fails++; console.warn('[sound]', e.message); } });
  ctx.sound = { play, loop, at, tune, ready, get out() { gesture(); return N?.fx ?? null; }, get on() { return cfg.on; }, set on(v) { cfg.on = !!v; ctx.emit('sound'); },
- debug: { boot, tick, bank, live: () => live, path, first, record, flocks, where: () => here, cost: () => ({ ms: cost / max(1, frames), bakeMs, voices: live.size, tunes: M.count }), } };
+ debug: { neon, boot, tick, bank, live: () => live, path, first, record, flocks, where: () => here, cost: () => ({ ms: cost / max(1, frames), bakeMs, voices: live.size, tunes: M.count }), } };
 }

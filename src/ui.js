@@ -21,7 +21,7 @@ export default function (ctx) {
   const cover = $('cover'), enter = $('enter');
 
   // ---------- сохранённые настройки ----------
-  const opts = { quality: 'mid', sens: 1, bob: true, been: false, hero: state.hero }; // been: уже был в квартире
+  const opts = { quality: 'mid', sens: 1, bob: true, been: false, patrol: true, hero: state.hero }; // been: уже был в квартире
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* хранилище закрыто */ }
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : undefined;
@@ -29,6 +29,8 @@ export default function (ctx) {
   opts.sens = num(saved.sens, 0.3, 2.5) ?? 1;
   if (typeof saved.bob === 'boolean') opts.bob = saved.bob;
   opts.been = saved.been === true;
+  if (typeof saved.patrol === 'boolean') opts.patrol = saved.patrol;
+  state.patrol = opts.patrol;              // белый бус на улице, читает patrol.js
   // громкость: sound.js при загрузке заводит свой объект, поэтому ссылку не храним, каждый раз берём state.sound и меняем поля
   const snd = () => state.sound, LOUD = { ambience: .7, music: .5, effects: .7 }, heard = saved.sound || {};
   state.sound ??= {}; snd().on = typeof heard.on === 'boolean' ? heard.on : snd().on ?? true;
@@ -60,6 +62,7 @@ export default function (ctx) {
       <button type="button" data-do="set" title="Settings (O)" aria-label="Settings">${ICON.set}</button>
     </div>
     <button id="jump" type="button" class="for-touch" aria-label="Jump">${ICON.jump}</button>
+    <button id="brake" type="button" class="for-touch">Brake</button>
     <div id="stick" class="for-touch"><b></b></div>
     <div id="tip" class="for-mouse">Move the mouse to look around. Near the screen edge you keep turning</div>
     <button id="ask" type="button" hidden></button>
@@ -91,6 +94,7 @@ export default function (ctx) {
         <button type="button" data-q="low">Low</button><button type="button" data-q="mid">Medium</button><button type="button" data-q="high">High</button></div></fieldset>
       <div class="row"><label for="sens">Look sensitivity</label><input id="sens" type="range" min="0.3" max="2.5" step="0.05"></div>
       <label class="check"><input id="bob" type="checkbox">Head bob when walking</label>
+      <label class="check"><input id="patrol" type="checkbox">Patrol</label>
       <label class="check"><input id="snd" type="checkbox">Sound</label>
       <div class="row vol"><label for="ambience">Ambience</label><input id="ambience" type="range" min="0" max="1" step="0.05"></div>
       <div class="row vol"><label for="music">Music</label><input id="music" type="range" min="0" max="1" step="0.05"></div>
@@ -148,7 +152,7 @@ export default function (ctx) {
   function sync() {
     for (const k of ['hour', 'warmth', 'brightness', 'haze']) if (document.activeElement !== $(k) || +$(k).value !== state[k]) $(k).value = state[k];
     $('hourOut').textContent = time(state.hour); $('hour').setAttribute('aria-valuetext', time(state.hour));
-    $('sens').value = opts.sens; $('bob').checked = opts.bob; $('snd').checked = snd().on; for (const k in LOUD) { $(k).value = snd()[k]; $(k).disabled = !snd().on; }
+    $('sens').value = opts.sens; $('bob').checked = opts.bob; $('patrol').checked = state.patrol !== false; $('snd').checked = snd().on; for (const k in LOUD) { $(k).value = snd()[k]; $(k).disabled = !snd().on; }
     for (const b of $('presets').children) b.setAttribute('aria-pressed', b.dataset.id === String(state.preset));
     for (const b of $('quality').children) b.setAttribute('aria-pressed', b.dataset.q === opts.quality);
   }
@@ -157,6 +161,7 @@ export default function (ctx) {
   for (const k of ['hour', 'warmth', 'brightness', 'haze']) $(k).addEventListener('input', e => { state[k] = +e.target.value; $('hourOut').textContent = time(state.hour); changed(); });
   $('sens').addEventListener('input', e => { p.sens = opts.sens = +e.target.value; save(); });
   $('bob').addEventListener('change', e => { p.bob = opts.bob = e.target.checked; save(); });
+  $('patrol').addEventListener('change', e => { state.patrol = opts.patrol = e.target.checked; save(); });
   $('snd').addEventListener('change', e => { snd().on = e.target.checked; ctx.emit('sound'); });
   for (const k in LOUD) $(k).addEventListener('input', e => { snd()[k] = +e.target.value; ctx.emit('sound'); });
   ctx.on('sound', () => { if (!setBox.hidden) sync(); save(); }); // сюда же приходит клавиша N из sound.js
@@ -204,7 +209,7 @@ export default function (ctx) {
     if (on) pickItem(item); else if (menu.contains(document.activeElement)) document.activeElement.blur();
   }
   function openMenu() {
-    if (!p.active || [...p.pauses].some(w => w !== 'talk')) return; // поверх вопроса меню открывается, поверх снимка нет
+    if (!p.active || [...p.pauses].some(w => w !== 'talk' && w !== 'patrol')) return; // поверх вопроса и сцены в бусе меню открывается, поверх снимка нет
     for (const b of boxes) show(b, false);
     item = 0; p.pause('menu'); showMenu(true);
   }
@@ -212,8 +217,9 @@ export default function (ctx) {
   const openPage = (box, view) => { page = box; showMenu(false); show(box, true, view); shade.hidden = view === 'light'; }; // свет настраиваем по живой картинке
   const GO = {
     resume: closeMenu, light: () => openPage(setBox, 'light'), set: () => openPage(setBox, 'set'), plan: () => openPage(ctx.hud?.map ? bigBox : planBox), help: () => openPage(helpBox),
-    start: () => { talk.close(); p.respawn('start'); closeMenu(); }, flat: () => { talk.close(); p.respawn('flat'); closeMenu(); }, cover: goOut,
-    hero: () => { setHero(other()); p.respawn('start'); closeMenu(); },
+    // 'restart': путь начат заново из меню; сцены бросают своё и снимают паузу
+    start: () => { talk.close(); ctx.emit('restart'); p.respawn('start'); closeMenu(); }, flat: () => { talk.close(); ctx.emit('restart'); p.respawn('flat'); closeMenu(); }, cover: goOut,
+    hero: () => { setHero(other()); ctx.emit('restart'); p.respawn('start'); closeMenu(); },
   };
   for (const b of all) {
     b.addEventListener('click', () => { item = items.indexOf(b); GO[b.dataset.go](); });
@@ -238,6 +244,7 @@ export default function (ctx) {
   }
   function setHero(h) {
     if (h === state.hero) return;
+    p.leave();                             // за рулём героя не меняем: сначала выходит
     talk.close(); state.hero = opts.hero = h; heroShown(); ctx.emit('hero'); save();
   }
   $('who').addEventListener('change', e => setHero(e.target.value));
@@ -280,11 +287,13 @@ export default function (ctx) {
   };
   const fresh = () => performance.now() - line.at < 200; // нажатие, которым начали разговор, реплику не закрывает
   const answer = i => { if (line && i < line.n && !fresh()) endLine(i); };
+  const halted = () => [...p.pauses].some(w => w !== 'patrol'); // в сцене patrol.js игрок стоит, но реплики идут и закрываются
   const waits = () => !!line && !line.n && !line.left;   // реплика ждёт E или щелчка
   p.tap = () => { if (!waits() || fresh()) return false; endLine(0); return true; };
   talkBox.addEventListener('click', () => p.tap());
+  renderer.domElement.addEventListener('click', () => { if (p.paused && !halted()) p.tap(); }); // без паузы щелчок передаёт player.js
   addEventListener('keydown', e => {
-    if (e.code !== 'KeyE' || !waits() || p.paused || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code !== 'KeyE' || !waits() || halted() || e.ctrlKey || e.metaKey || e.altKey) return;
     e.stopImmediatePropagation(); if (!e.repeat) p.tap();
   }, true);
 
@@ -304,6 +313,9 @@ export default function (ctx) {
   const DO = { plan: openMap, view: () => p.view(), set: () => show(setBox, setBox.hidden), photo: shoot };
   $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { b.blur(); DO[b.dataset.do](); } });
   $('jump').addEventListener('pointerdown', e => { e.preventDefault(); p.jump(); });
+  $('brake').addEventListener('pointerdown', e => { e.preventDefault(); if (p.paused) return; p.brake = true; try { $('brake').setPointerCapture(e.pointerId); } catch { /* отпущен */ } });
+  for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) $('brake').addEventListener(k, () => { p.brake = false; });
+  $('brake').addEventListener('contextmenu', e => e.preventDefault());
   ask.addEventListener('click', () => { ask.blur(); p.act(); });
   addEventListener('keydown', e => {
     if (!p.active || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -482,7 +494,7 @@ export default function (ctx) {
   }
   function goOut() {                        // обратно на обложку: снова угол дома, путь с начала
     inT.forEach(clearTimeout); entering = null; page = null;
-    talk.close(); p.active = false; showMenu(false); p.resume('menu'); p.respawn('start');
+    talk.close(); p.active = false; showMenu(false); ctx.emit('restart'); p.resume('menu'); p.respawn('start');
     hud.hidden = true; ask.hidden = true; label = null; place.classList.remove('on');
     cover.hidden = false; cover.classList.add('still'); cover.classList.remove('gone'); layoutCover();
     requestAnimationFrame(() => cover.classList.remove('still'));
@@ -490,13 +502,14 @@ export default function (ctx) {
   }
   enter.addEventListener('click', goIn);
 
-  let tipT, tipped = false;
+  let tipT, tipped = false, drove = false;
+  const LOOK = tip.textContent, hint = (text, s) => { clearTimeout(tipT); tip.textContent = text; tip.classList.add('on'); tipT = setTimeout(() => tip.classList.remove('on'), s * 1000); };
   const pointer = () => {
     root.classList.toggle('touch', p.touch);
     clearTimeout(tipT); tip.classList.remove('on');
     if (!tipped && p.active && !p.touch && !p.locked() && !p.paused) tipT = setTimeout(() => {
-      if (p.locked() || p.paused || p.touch) return;
-      tipped = true; tip.classList.add('on'); tipT = setTimeout(() => tip.classList.remove('on'), 5000);
+      if (p.locked() || p.paused || p.touch || p.ride) return;
+      tipped = true; hint(LOOK, 5);
     }, 700);
   };
   ctx.on('pointer', pointer);
@@ -504,7 +517,7 @@ export default function (ctx) {
   renderer.domElement.addEventListener('webglcontextlost', () => window.coverFail?.('The browser stopped the graphics, most likely it ran out of memory. Close some tabs and try again.', true));
 
   // ---------- кадр ----------
-  let shown = 0, label = null, stickOn = null;
+  let shown = 0, label = null, stickOn = null, riding = false;
   ctx.updaters.push(dt => {
     if (shown < 3 && ctx.ready && ++shown === 3) { // первые кадры отрисованы, шейдеры собраны
       cover.className = 'ready'; enter.disabled = false; enter.focus({ preventScroll: true, focusVisible: false });
@@ -516,9 +529,14 @@ export default function (ctx) {
       if (entering.t < 1) ctx.camera.setViewOffset(innerWidth, innerHeight, entering.x * e, entering.y * e, innerWidth, innerHeight);
       else { ctx.camera.clearViewOffset(); entering = null; }
     }
+    if (riding !== !!p.ride) {
+      riding = !!p.ride; root.classList.toggle('riding', riding);
+      if (!riding) { if (tip.textContent !== LOOK) tip.classList.remove('on'); } else if (!drove && !p.touch) { drove = true; hint('W S drive, A D steer, Space handbrake, V view, E get out', 8); }
+    }
     // подсказка
-    if (line?.left && !p.paused && (line.left -= dt) <= 0) endLine(0);
-    const t = p.target && !waits() ? (typeof p.target.label === 'function' ? p.target.label() : p.target.label) : null, text = t && `${p.touch ? '' : 'E'}|${t}`;
+    if (line?.left && !halted() && (line.left -= dt) <= 0) endLine(0);
+    const t = p.target && !waits() ? (typeof p.target.label === 'function' ? p.target.label() : p.target.label) : riding && p.touch && !p.paused && !line ? 'Get out' : null, text = t && `${p.touch ? '' : 'E'}|${t}`;
+    ask.classList.toggle('off', riding && !p.target); // на ходу и там, где не выйти, кнопка бледная
     if (text !== label) {
       label = text; ask.hidden = !t; dot.classList.toggle('on', !!t);
       if (t) { ask.textContent = t; if (!p.touch) ask.insertAdjacentHTML('afterbegin', '<kbd>E</kbd>: '); }
