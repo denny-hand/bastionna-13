@@ -23,7 +23,8 @@ export default [
   // ---------- общая комната ----------
   { id: 'picture', title: 'Painting', date: '2023-04', box: box(7.04, 7.13, 1.15, 2.26, 2.86, 3.94), photos: [
     { src: 'picture-room.webp', caption: 'Evening, the painting above the chess table' },
-    { src: 'picture-desk.webp', caption: 'Late night at the laptop', date: '2022-10' }] },
+    { src: 'picture-desk.webp', caption: 'Late night at the laptop', date: '2022-10' },
+    { src: 'lamp-beam.webp', caption: 'A lamp in a paper bag, one beam up to the painting', date: '2022-08' }] },
   { id: 'chess', title: 'Chess', date: '2023-01', box: box(6.53, 6.98, 0.756, 0.88, 2.98, 3.44), not: 'leaf', cut: [box(6.93, 7.2, 0.7, 1, 2.8, 3.11), box(6.6, 6.9, 0.7, 1, 3.385, 3.5), box(6.935, 7.2, 0.7, 1, 3.24, 3.5)], photos: [
     { src: 'chess.webp', caption: 'Chess and a clay candle holder' }] },
   { id: 'shelves', title: 'Bookshelves', date: '2024-06', box: box(4.24, 7.14, 0, 2.36, 5.70, 6.62), photos: [
@@ -38,7 +39,8 @@ export default [
   { id: 'armchair-throw', title: 'Armchair with a throw', date: '2023-02', box: box(5.74, 6.90, 0, 1.06, 4.12, 5.28), not: 'wood', cut: [box(6.57, 7.1, 0.38, 0.49, 3.9, 4.36), box(5, 6.32, -0.1, 0.02, 4, 4.3)], photos: [
     { src: 'armchair-talk.webp', caption: 'Talking in the armchair' }] },
   { id: 'coffee-table', title: 'Coffee table', date: '2023-04', box: box(5.70, 6.26, 0.02, 0.76, 2.69, 3.76), photos: [
-    { src: 'coffee-table.webp', caption: 'The table, all set' }] },
+    { src: 'coffee-table.webp', caption: 'The table, all set' },
+    { src: 'plates.webp', caption: 'Lunch for two in a patch of sun', date: '2022-08' }] },
   { id: 'rug', title: 'Rug', date: '2022-09', box: box(5.27, 6.29, 0, 0.02, 2.72, 4.28), photos: [
     { src: 'rug-candle.webp', caption: 'On the rug with a candle. Back then it was a black and white one' }] },
   { id: 'tv', title: 'TV', date: '2023-04', box: box(6.66, 7.13, 0.60, 1.45, 0.69, 1.06), photos: [
