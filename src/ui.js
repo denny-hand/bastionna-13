@@ -34,7 +34,7 @@ export default function (ctx) {
   state.raids = opts.raids;                // воздушная тревога, читает alarm.js
   state.patrol = opts.patrol;              // белый бус на улице, читает patrol.js
   // громкость: sound.js при загрузке заводит свой объект, поэтому ссылку не храним, каждый раз берём state.sound и меняем поля
-  const snd = () => state.sound, LOUD = { ambience: .7, music: .5, effects: .7 }, heard = saved.sound || {};
+  const snd = () => state.sound, LOUD = { ambience: .5, music: .5, effects: .7 }, heard = saved.sound || {}; if (!heard.v && heard.ambience === .7) delete heard.ambience;  // .7 до версии 2: прежняя заводская громкость, не выбор игрока
   state.sound ??= {}; snd().on = typeof heard.on === 'boolean' ? heard.on : snd().on ?? true;
   for (const k in LOUD) snd()[k] = num(heard[k], 0, 1) ?? snd()[k] ?? LOUD[k];
   if (NAME[saved.hero] && !ctx.query.has('hero')) state.hero = opts.hero = saved.hero;
@@ -48,7 +48,7 @@ export default function (ctx) {
   }
   let saveT;
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify({ ...opts, sound: { on: snd().on, ambience: snd().ambience, music: snd().music, effects: snd().effects }, hour: state.hour, warmth: state.warmth, brightness: state.brightness, clouds: state.clouds, haze: state.haze })); } catch { /* не страшно */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ ...opts, sound: { v: 2, on: snd().on, ambience: snd().ambience, music: snd().music, effects: snd().effects }, hour: state.hour, warmth: state.warmth, brightness: state.brightness, clouds: state.clouds, haze: state.haze })); } catch { /* не страшно */ }
   }, 300); };
   p.sens = opts.sens; p.bob = opts.bob;
 

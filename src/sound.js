@@ -8,7 +8,7 @@ const { sin, cos, PI, abs, min, max, exp, hypot, random, floor, tanh } = Math, T
 const cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, S = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const rr = (a, b) => a + random() * (b - a), wn = () => random() * 2 - 1, pick = a => a[random() * a.length | 0];
 const IONKA = [439, 1.5, -357], BELL = [420, 45, -347]; // кофейня и монастырь в ботсаду
-const DEF = { on: true, ambience: .7, music: .5, effects: .7 }, MAXV = 24;
+const DEF = { on: true, ambience: .5, music: .5, effects: .7 }, FULL = { ambience: .7, music: .5, effects: .7 }, MAXV = 24;
 
 // == СИНТЕЗ ЗАГОТОВОК
 let SR = 32000;
@@ -31,7 +31,7 @@ const flaps = (n, d, hz) => () => { const l = []; for (let i = 0; i < n; i++) { 
 const chirr = (list, len) => () => { const l = list.map(([f, rep, pulses, pr, v]) => ({ f: Math.round(f * len) / len, r: len / Math.round(len / rep), pulses, pr, v, o: random() * rep })); return t => { let s = 0; for (const c of l) { const u = (t + c.o) % c.r, k = u * c.pr, i = floor(k); if (i < c.pulses) s += c.v * sin(TAU * c.f * t) * sin(PI * (k - i)) ** 2 * (.5 + .5 * i / c.pulses); } return s; }; };
 
 // листва: много мелких независимых шорохов (в секунду, частоты, длина зерна), без сплошного шума
-const rustle = (rate, f0, f1, d0, d1) => () => { const l = [], h1 = flt(300, .7), h2 = flt(300, .7), lp = flt(4800, .6); return () => { if (random() < rate / SR) { const d = rr(d0, d1); l.push({ f: flt(f0 * (f1 / f0) ** random(), rr(.8, 2)), v: rr(.25, 1) ** 2, i: 0, n: d * SR | 0, a: rr(.08, .35) }); } let s = 0; for (let i = l.length; i--;) { const g = l[i], k = g.i++ / g.n; if (k >= 1) { l.splice(i, 1); continue; } s += g.f(wn()) * g.v * (k < g.a ? k / g.a : ((1 - k) / (1 - g.a)) ** 2); } s -= 1.4 * h1(s, 1); s -= 1.4 * h2(s, 1); return lp(s, 1); }; };
+const rustle = (rate, f0, f1, d0, d1, top = 4800) => () => { const l = [], h1 = flt(300, .7), h2 = flt(300, .7), lp = flt(top, .6); return () => { if (random() < rate / SR) { const d = rr(d0, d1); l.push({ f: flt(f0 * (f1 / f0) ** random(), rr(.8, 2)), v: rr(.25, 1) ** 2, i: 0, n: d * SR | 0, a: rr(.08, .35) }); } let s = 0; for (let i = l.length; i--;) { const g = l[i], k = g.i++ / g.n; if (k >= 1) { l.splice(i, 1); continue; } s += g.f(wn()) * g.v * (k < g.a ? k / g.a : ((1 - k) / (1 - g.a)) ** 2); } s -= 1.4 * h1(s, 1); s -= 1.4 * h2(s, 1); return lp(s, 1); }; };
 
 // мотор: f вспышек в секунду, гармоники [номер, громкость], шум на вспышку
 const motor = (f, hs, hiss, body) => () => { const N = f * 2, j = Array.from({ length: N }, () => rr(.84, 1.1)), a = flt(body, 1), b = flt(body * 2.6, .8), l = hs.map(q => [...q, rr(0, 6)]); return t => { const k = t * f, i = floor(k) % N, n = wn(); let h = 0; for (const [m, v, p] of l) h += v * sin(TAU * f * m * t + p); return h * j[i] + hiss * (a(n) + .5 * b(n)) * exp(-(k - floor(k)) * 5) * j[i]; }; };
@@ -39,9 +39,9 @@ const motor = (f, hs, hiss, body) => () => { const N = f * 2, j = Array.from({ l
 // имя: [секунды, создать -> t => отсчёт, { sr, loop: шов сглажен, n: вариантов }]
 const BANK = {
  // --- природа и город
- leaf: [13, rustle(150, 1500, 4300, .03, .08), { loop: 1 }],
- crown: [17, rustle(60, 520, 1700, .06, .15), { sr: 16000, loop: 1 }],
- city: [19, () => { const a = flt(130, .5), b = flt(420, .5), c = flt(850, .5), f = wander(.35, .85, 1), g = wander(.6, .8, 1); let r = 0; return () => { const n = wn(); r = r * .995 + n * .07; return a(r * 2.4, 1) * f() + b(n) * .55 * g() + c(n) * .22 * f(); }; }, { sr: 16000, loop: 1 }],
+ leaf: [13, rustle(70, 900, 2300, .14, .4, 2100), { loop: 1 }],
+ crown: [17, rustle(40, 300, 900, .22, .55, 1100), { sr: 16000, loop: 1 }],
+ city: [19, () => { const a = flt(130, .5), b = flt(360, .5), f = wander(.35, .85, 1), g = wander(.6, .8, 1); let r = 0; return () => { const n = wn(); r = r * .995 + n * .07; return a(r * 2.4, 1) * f() + b(n) * .22 * g(); }; }, { sr: 16000, loop: 1 }],
  cricket: [9, chirr([[4350, .62, 3, 28, 1], [4620, .71, 3, 30, .6], [4180, .9, 4, 27, .45], [4800, .53, 2, 31, .25]], 9)],
  hopper: [9, chirr([[7200, 1.5, 34, 42, .6], [6500, 2.25, 40, 36, .5], [8100, 3, 60, 47, .35]], 9)],
  tit: [1.5, () => notes([0, 1, 2, 3].flatMap(i => [[i * .34, .11, 4900, 4800, .8], [i * .34 + .14, .15, 3700, 3650, 1]])), { n: 2 }],
@@ -216,7 +216,7 @@ export default function (ctx) {
  N.pan = A.createStereoPanner(); N.pan.connect(N.amb); N.wall = A.createBiquadFilter(); N.wall.frequency.value = 18000; N.wall.Q.value = .3; N.wall.connect(N.pan); N.out = G(0, N.wall);
  volumes(.01);
  }
- const vol = k => (cl(cfg[k]) / DEF[k]) ** 1.6;
+ const vol = k => (cl(cfg[k]) / FULL[k]) ** 1.6;
  function volumes(k = .15) { if (!N) return; to(N.amb.gain, vol('ambience') * muffle(), k); to(N.mus.gain, vol('music'), k); to(N.menu.gain, vol('music'), k); to(N.ui.gain, vol('effects'), k); to(N.fx.gain, vol('effects'), k); to(N.main.gain, cfg.on && !document.hidden ? 1 : 0, k); }
  // начальное меню (src/title.js): своя музыка, игра под ней молчит
  let where = ctx.title?.where ?? null, disc = null, deck = null, cutting = false;
@@ -274,17 +274,17 @@ export default function (ctx) {
  function setBed(id, v, k = .5) { const b = beds[id]; if (v < .0008) { if (b.src) { to(b.g.gain, 0, .4); b.src.stop(A.currentTime + 2.5); live.delete(b); b.src = null; } return; }
  if (!b.src) { const f = buf(b.n); if (!f) return; b.src = A.createBufferSource(); b.src.buffer = f; b.src.loop = true; b.src.playbackRate.value = b.rate ?? 1; b.g = A.createGain(); b.g.gain.value = 0; const p = A.createStereoPanner(); p.pan.value = b.pan; b.src.connect(b.g).connect(p).connect(N.out); b.src.start(0, random() * f.duration); live.add(b); }
  to(b.g.gain, v, k); }
- // ветер: у каждого слоя своя неровная огибающая, порывы редкие, резко начинаются, долго спадают и проходят сбоку набок
+ // ветер: у каждого слоя своя неровная огибающая, порывы редкие, мягко набегают, долго спадают и проходят сбоку набок
  const airs = {}, gusts = []; let nextGust = rr(6, 20);
  function windy(id, pan, dt) { const e = airs[id] ??= { a: 1, b: 1, k: 1, d: 1 }; if ((e.k += dt / e.d) >= 1) { e.k = 0; e.a = e.b; e.b = rr(.85, 1.15); e.d = .5 * 24 ** random(); }
  let g = lerp(e.a, e.b, S(0, 1, e.k)); for (const q of gusts) { const t = T - q.t - (pan * q.dir + 1) * q.pass; if (t > 0) g += q.v * (1 - exp(-t / q.up)) * exp(-t / q.down); } return g; }
- function blow(c, dt) { if ((nextGust -= dt) < 0) { nextGust = 9 - 24 * Math.log(1 - random() * .95) * (1.2 - .5 * c); const dir = pick([-1, 1]); for (let i = 0, t = T, n = random() < .3 ? 2 : 1; i < n; i++, t += rr(1, 2.6)) gusts.push({ t, dir, v: rr(.4, 1.2) / (i + 1), up: rr(.12, .3), down: rr(1.8, 5), pass: rr(.4, 1.1) }); } while (gusts[0] && T - gusts[0].t > 30) gusts.shift(); }
- let G = 0, tone = 0; const LEAF = .15, CROWN = .14;
+ function blow(c, dt) { if ((nextGust -= dt) < 0) { nextGust = 9 - 24 * Math.log(1 - random() * .95) * (1.2 - .5 * c); const dir = pick([-1, 1]); for (let i = 0, t = T, n = random() < .3 ? 2 : 1; i < n; i++, t += rr(1, 2.6)) gusts.push({ t, dir, v: rr(.25, .7) / (i + 1), up: rr(.9, 2), down: rr(3, 7), pass: rr(.4, 1.1) }); } while (gusts[0] && T - gusts[0].t > 30) gusts.shift(); }
+ let G = 0, tone = 0; const LEAF = .07, CROWN = .08;
  function outside(dt) {
  const h = st.hour, c = st.clouds ?? .25, x = P.x, z = P.z, night = max(S(20.2, 22, h), S(5.4, 4.2, h)), day = 1 - night;
  G = max(S(-46, -88, z), S(BLD.x1 + 11, BLD.x1 + 31, x) * S(16, -4, z)); const street = S(12, 17, z) * (1 - G), trees = .55 + .35 * S(10, -10, z) + .4 * G, wind = (.85 + .45 * c) * (1 - .35 * night);
  blow(c, dt); for (const [id, v] of [['leafL', LEAF], ['leafR', LEAF], ['crownL', CROWN], ['crownR', CROWN]]) setBed(id, v * trees * wind * windy(id, beds[id].pan, dt), .12);
- const city = (.55 + .3 * street) * (1 - .8 * G) * lerp(1, .5, night) * (1 + .2 * (S(7, 8, h) * S(10, 9, h) + S(17, 18, h) * S(20, 19, h))); setBed('cityL', .42 * city); setBed('cityR', .42 * city);
+ const city = (.55 + .3 * street) * (1 - .8 * G) * lerp(1, .5, night) * (1 + .2 * (S(7, 8, h) * S(10, 9, h) + S(17, 18, h) * S(20, 19, h))); setBed('cityL', .15 * city); setBed('cityR', .15 * city);
  const cr = night * (.55 + .5 * G) * (1 - .5 * street); setBed('cricketL', .055 * cr); setBed('cricketR', .045 * cr); setBed('hopper', .02 * S(10, 12, h) * S(20.5, 19, h) * (1 - .7 * c) * (.35 + .65 * G) * (1 - street));
  const w = path.out ?? 1; let g = here === 'out' ? 1 : w, pan = 0; if (here !== 'out' && first.out) { const q = first.out.p, dx = q[0] - x, dz = q[2] - z, d = hypot(dx, dz), a = ctx.player?.yaw ?? 0; g *= lerp(1, .5, S(.5, 5.5, d)); pan = max(-1, min(1, (dx * cos(a) - dz * sin(a)) / max(d, .4))) * (1 - w) * .7 * S(.2, 1.2, d); }
  const mf = muffle(); if (mf !== locked) { locked = mf; volumes(.2); } to(N.out.gain, mf < .3 ? g * .6 : g, .4); to(N.wall.frequency, mf < 1 ? mf < .3 ? 700 : 2200 : here === 'out' ? 18000 : cut(w), .4); to(N.pan.pan, pan, .15);
@@ -294,7 +294,7 @@ export default function (ctx) {
  if (may((9 + 12 * G) * bird * dawn * (1 - .5 * street))) { const d = around(9 * near, 30 * near, 3, 9); if (d[2] < 0 || d[2] > 13 || d[0] < BLD.x0) sky(pick(['tit', 'sparrow', 'sparrow', 'finch', G > .4 ? 'blackbird' : 'tit']), { pos: d, gain: rr(.06, .14), ref: 5, rate: rr(.94, 1.06) }); }
  if (may((5 * S(18, 19.5, h) * S(21.8, 21, h) + 3 * S(4, 5, h) * S(8, 6.5, h)) * (1 + G))) sky('blackbird', { pos: around(14, 32, 6, 13), gain: .11, ref: 6, rate: rr(.92, 1.04) });
  if (may((9 * S(16.5, 18.5, h) * S(21.6, 20.8, h) + 1.5 * day) * (1 - .7 * c) * (1 - .5 * G))) { const a = around(20, 34, 16, 26), b = [2 * x - a[0] + rr(-15, 15), a[1] + 3, 2 * z - a[2]]; for (let i = 0; i < 2 + random() * 2; i++) sky('swift', { pos: a, to: b, time: 2.6, gain: .13, ref: 8, rate: rr(.95, 1.08), delay: i * rr(.2, .4) }); }
- if (may(lerp(5, .7, night) * (1 - .8 * G))) { const s = pick([-1, 1]), y = -2; sky('car', { pos: [-s * 80 + x * .3, y, 27 + s * 3], to: [s * 80 + x * .3, y, 27 + s * 3], time: rr(11, 17), loop: 1, gain: .7, ref: 7, rate: rr(.88, 1.15) }); }
+ if (may(lerp(5, .7, night) * (1 - .8 * G))) { const s = pick([-1, 1]), y = -2; sky('car', { pos: [-s * 80 + x * .3, y, 27 + s * 3], to: [s * 80 + x * .3, y, 27 + s * 3], time: rr(11, 17), loop: 1, gain: .5, ref: 7, rate: rr(.88, 1.15) }); }
  if (may(2.2 * S(9.5, 11, h) * S(21, 19.5, h) * (1 - .6 * c) * (1 - .6 * G))) for (let i = 0; i < 1 + random() * 2; i++) sky('kids', { pos: [-33 + rr(-6, 6), 5, -40 + rr(-5, 5)], gain: .5, ref: 5, rate: rr(.95, 1.2), delay: i * rr(.5, 1.3) });
  for (const f of flocks()) if (f.day() && far(f.p) < 34 && !f.up && may(7)) sky('coo', { pos: f.p, gain: .24, ref: 2.6, rate: rr(.92, 1.08) });
  }
