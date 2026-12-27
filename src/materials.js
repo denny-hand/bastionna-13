@@ -39,7 +39,9 @@ export const U = {
   uLR: { value: new Int32Array(MAX_L) }, uLN: { value: 0 },
   uSee: { value: new Int32Array(NR) },        // биты помещений, откуда видно помещение i: дешёвый отсев источников (updateSee)
   uDoor: { value: PORTALS.map(p => p.open) },
-  uSunD: { value: new THREE.Vector3(0, 1, 0) },
+  uSunD: { value: new THREE.Vector3(0, 1, 0) }, // солнце комнат: условное, пока игрок внутри, снаружи настоящее
+  uSunR: { value: new THREE.Vector3(0, 1, 0) }, // настоящее солнце: двор, дом, подъезд
+  uSunA: { value: new THREE.Color(0, 0, 0) }, uRoomSun: { value: 1 }, uShA: { value: null }, uSMA: { value: new THREE.Matrix4() }, uShS: { value: new THREE.Vector2(2048, 2048) }, // цвет и карта теней солнца комнат
   uStair: { value: new THREE.Color(0, 0, 0) }, // плафоны подъезда, по одному на этаж (STAIR_LAMP)
   uLK: { value: new Int32Array(MAX_L) },      // какой канал uVC хранит тень этого источника: 0 нет, 1 g, 2 b, 3 a
   uReach: { value: litRooms.map(() => new THREE.Vector4()) }, // доля света окна k, доходящая в помещение через двери
@@ -67,7 +69,7 @@ uniform vec3 uWinP[${NW}]; uniform float uWinA[${NW}]; uniform vec3 uWinL[${NW}]
 uniform vec4 uLP[${MAX_L}]; uniform vec4 uLC[${MAX_L}]; uniform int uLR[${MAX_L}]; uniform int uLN;
 uniform vec4 uReach[${NR}]; uniform int uLK[${MAX_L}]; uniform highp sampler3D uVA,uVB,uVC;
 ${GUV}
-uniform float uDoor[${PORTALS.length}]; uniform int uSee[${NR}]; uniform vec3 uSunD, uStair;
+uniform float uDoor[${PORTALS.length}]; uniform int uSee[${NR}]; uniform vec3 uSunD, uSunA, uStair; uniform float uRoomSun; uniform sampler2D uShA; uniform mat4 uSMA; uniform vec2 uShS;
 varying vec3 vWP;
 float gW[${NR}]; int gM=0;
 ${CEIL}
@@ -150,13 +152,25 @@ vec3 flatLight(vec3 P, vec3 N, vec3 R, float rough, float fres, out vec3 spec){
   if(inF) L*=1.+.55*smoothstep(.7,.95,N.y)*(1.-smoothstep(.04,.12,h))*(1.-gW[${ri('hall')}]); // паркет светлее: на фото он ярче, чем давал наш расчёт
   return L;
 }`;
+// в комнатах и на балконе солнце и тень свои (light.js, карта A), в подъезде и снаружи общие
+const ROOMSUN = `float sGuard=sunGuard(vWP); bool rmA=uRoomSun>.5&&vWP.x>1.3&&vWP.x<9.95&&vWP.z>-1.2&&vWP.z<12.6&&vWP.y>${f3(YF - .05)}&&vWP.y<${f3(YF + H + .05)}; vec4 shA=vec4(0.);
+  if(rmA&&sGuard>.001){
+    #ifdef FLAT_SHADED
+      vec3 nA=normalize(cross(dFdx(vWP),dFdy(vWP)));
+    #else
+      vec3 nA=inverseTransformDirection(normalize(vNormal),viewMatrix);
+    #endif
+    shA=uSMA*vec4(vWP+nA*(dot(nA,uSunD)<0.?-.025:.025),1.); }
+` + THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.visible && receiveShadow/g, 'directLight.visible && receiveShadow && sGuard > .001')
+  .replace('getDirectionalLightInfo( directionalLight, directLight );', '$& if(rmA){ directLight.direction=normalize((viewMatrix*vec4(uSunD,0.)).xyz); directLight.color=uSunA; }')
+  .replace(/getShadow\( directionalShadowMap\[ i \]([^;]*?)vDirectionalShadowCoord\[ i \] \)/, (m, a) => '( rmA ? getShadow( uShA' + a.replace('directionalLightShadow.shadowMapSize', 'uShS') + 'shA ) : ' + m + ' )');
 export function indoor(mat) {
   INDOOR.add(mat); mat.addEventListener('dispose', () => INDOOR.delete(mat));
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U); const lite = LV.lite;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; uniform vec3 uSunD;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; uniform vec3 uSunR;')
       // сдвиг против самозатенения всегда к солнцу: у двусторонней ткани нормаль может смотреть внутрь
-      .replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.replace(/(vec3 shadowWorldNormal = [^;]+;)/, '$1 if(dot(shadowWorldNormal,uSunD)<0.) shadowWorldNormal=-shadowWorldNormal;'))
+      .replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.replace(/(vec3 shadowWorldNormal = [^;]+;)/, '$1 if(dot(shadowWorldNormal,uSunR)<0.) shadowWorldNormal=-shadowWorldNormal;'))
       .replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 wp4=vec4(transformed,1.);
         #ifdef USE_INSTANCING
@@ -172,7 +186,7 @@ export function indoor(mat) {
             roughnessFactor=clamp(roughnessFactor+rr,.2,.8); }
         #endif`)
       // карту теней читаем только там, куда солнце вообще может попасть
-      .replace('#include <lights_fragment_begin>', 'float sGuard=sunGuard(vWP);\n' + THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.visible && receiveShadow/g, 'directLight.visible && receiveShadow && sGuard > .001'))
+      .replace('#include <lights_fragment_begin>', ROOMSUN)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { vec3 Nw=inverseTransformDirection(normal,viewMatrix), Vw=normalize(cameraPosition-vWP), sp;
         float fr=.04+.96*pow(1.-clamp(dot(Nw,Vw),0.,1.),5.);
@@ -184,7 +198,7 @@ export function indoor(mat) {
         #endif
         }`);
   };
-  mat.customProgramCacheKey = () => LV.lite ? 'indoor14L' : 'indoor14';
+  mat.customProgramCacheKey = () => LV.lite ? 'indoor15L' : 'indoor15';
   return mat;
 }
 

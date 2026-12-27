@@ -108,8 +108,9 @@ const skyMat = () => new THREE.ShaderMaterial({
 });
 
 // ---------- тональная кривая: одна и та же для постобработки и для прямого рисования (low) ----------
-const TONE = `vec3 toneCurve(vec3 x){ x=max(x,0.); float l=dot(x,vec3(.25,.65,.10)); vec3 a=x*(1.+x/9.)/(1.+x); float t=l*(1.+l/9.)/(1.+l);
-  vec3 c=mix(a,x*(t/max(l,1e-4)),.35); c=clamp(c,0.,1.); return mix(c,c*c*(3.-2.*c),.55); }`;
+const TONE = `vec3 toneCurve(vec3 x){ x=max(x,0.); float l=dot(x,vec3(.25,.65,.10)); vec3 a=x*(1.+x/24.)/(1.+x); float t=l*(1.+l/24.)/(1.+l);
+  vec3 c=mix(a,x*(t/max(l,1e-4)),.35); c=sqrt(clamp(c,0.,1.)); float m=max(dot(c,vec3(.25,.65,.10)),1e-4);
+  c=mix(c,mix(c*c*(3.-2.*c),c*m*(3.-2.*m),.6),mix(.55,.25,smoothstep(.70,.95,m))); c=min(c,1.); return c*c; }`; // света сходятся к белому плавно и без добавки контраста: рельеф светлых стен виден, чисто белое только у солнца; // контраст в зрительной шкале и больше по яркости, чем по каналам: в линейной он темнил и краснил всё, что темнее #bc
 
 // ---------- сетка света: предметы -> воксели -> лучи на видеокарте (один раз, порциями по кадрам) ----------
 function makeBaker(ctx, lights) {
@@ -319,7 +320,8 @@ export default function (ctx) {
   scene.background = null; scene.fog = new THREE.FogExp2('#ffffff', .0035);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), skyMat()); sky.frustumCulled = false; sky.renderOrder = 1000; scene.add(sky);
   const hemi = new THREE.HemisphereLight('#fff', '#fff', 1); scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#fff', 1); scene.add(sun, sun.target);
+  const sun = new THREE.DirectionalLight('#fff', 1); scene.add(sun, sun.target); // настоящее: двор, дом, подъезд
+  const sunA = new THREE.DirectionalLight('#fff', 1); sunA.shadow.radius = 1.5; sunA.shadow.mapSize.set(2048, 2048); // условное: только комнаты и балкон, пока игрок внутри; в сцену не входит, шейдер комнат берёт его карту сам
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 1.5;
   renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false;
   const dust = makeDust(); scene.add(dust);
@@ -352,19 +354,20 @@ export default function (ctx) {
   const FLOORC = { wood: C('#c48d55'), tile: C('#cfc6b3') }; { const w = FLOORC.wood, l = w.r * .3 + w.g * .59 + w.b * .11; w.lerp(C().setRGB(l, l, l), .3); }
   const cells = ROOMS.filter(r => !r.part).map(r => { const parts = ROOMS.filter(q => q === r || q.part === r.id);
     let S = 0, A = 0; for (const p of parts) { const a = (p.x1 - p.x0) * (p.z1 - p.z0); A += a; S += 2 * a + 2 * (p.x1 - p.x0 + p.z1 - p.z0) * ceilH((p.z0 + p.z1) / 2); }
-    const w = C(r.wall), f = FLOORC[r.floor], rho = ['r', 'g', 'b'].map(c => Math.min(.72, .50 * w[c] + .16 * f[c] + .17));
+    const w = C(r.wall), f = FLOORC[r.floor], rho = ['r', 'g', 'b'].map(c => Math.min(.72, .50 * w[c] + .16 * f[c] + .17)), g = rho[0] * .25 + rho[1] * .65 + rho[2] * .10; for (let k = 0; k < 3; k++) rho[k] += (g - rho[k]) * .4; // мебель и потолок нейтральнее стен и паркета: без этого отражённый свет краснел с каждым кругом
+   
     return { idx: litRooms.findIndex(q => q.id === r.id), id: r.id, S, rho, f: [f.r, f.g, f.b], F: [0, 0, 0], V: [0, 0, 0], a: [0, 0, 0] }; });
   const cellAt = {}; cells.forEach(c => cellAt[c.idx] = c);
   const iBal = roomIndex('balcony'), iStair = roomIndex('stair');
 
-  const dir = new THREE.Vector3(), applied = new THREE.Vector3(), tint = new THREE.Vector3(), tmp = C(), sunC = C(), winN = C();
-  let cover = 0, eye = 1; const eyeOf = litRooms.map(() => 1); let viewK = 1, sunI = 0, dayK = 1, art = true, dim = 1, fogIn = 0, hemiIn = 1; const hemiC = C(), hemiG = C(), hemiB = C(), hemiD = C(); let expIn = 1, expOut = 1, mode = '', frame = 0, fitAt = -9, inside = null;
+  const dir = new THREE.Vector3(), dirR = new THREE.Vector3(), appA = new THREE.Vector3(), appB = new THREE.Vector3(), tint = new THREE.Vector3(), tmp = C(), sunC = C(), winN = C();
+  let cover = 0, eye = 1; const eyeOf = litRooms.map(() => 1); let viewK = 1, sunI = 0, dayK = 1, art = true, fogIn = 0, hemiIn = 1; const hemiC = C(), hemiG = C(), hemiB = C(), hemiD = C(); let expIn = 1, expOut = 1, mode = '', frame = 0, fitA = -99, fitB = -99, inside = null;
   const mul = c => { c.r *= tint.x; c.g *= tint.y; c.b *= tint.z; return c; };
   const grey = (c, k) => { const l = c.r * .3 + c.g * .55 + c.b * .15; return c.lerp(tmp.setRGB(l * .97, l, l * 1.04), k); };
 
   const sunny = new Set(windowsLit.map(w => roomIndex(w.win))); // в комнатах с окном днём лампа лишь слегка добавляет света
   const iKit = roomIndex('kitchen'), COOL = [.86, 1.0, 1.28]; // кухня с улицы ночью холодно-белая (IMG_7967)
-  const EYE = { common: .85 }, GOT = [.055, .10]; // сила привыкания и границы света из окон на м² комнаты
+  const EYE = { common: .80 }, GOT = [.055, .10]; // сила привыкания и границы света из окон на м² комнаты
   const CEILP = Math.pow(H / 2.6, 1.9); // люстры настроены при потолке 2.60: чем выше висят, тем сильнее светят
   const WB = .35, vivid = l => l.kind === 'mag' || l.kind === 'gar' || Math.min(l.col.r, l.col.g, l.col.b) < .10 * Math.max(l.col.r, l.col.g, l.col.b);
 
@@ -434,14 +437,14 @@ export default function (ctx) {
     const h = ((state.hour % 24) + 24) % 24, w = clamp(state.warmth ?? .5, 0, 1), cl = clamp(state.clouds ?? .25, 0, 1), ov = sst(cl, .4, 1);
     sample(h); cover = ov;
     w > .5 ? tint.set(lerp(1, 1.14, w * 2 - 1), 1, lerp(1, .78, w * 2 - 1)) : tint.set(lerp(.88, 1, w * 2), lerp(.98, 1, w * 2), lerp(1.16, 1, w * 2));
-    const day = h > 4.6 && h < 21.2; const sunAt = art ? sunDir : realSun; day ? sunAt(h, dir) : dir.copy(MOON); dayK = sst(K.e, .15, 2.5);
-    if (dir.y < .012) { dir.y = .012; dir.normalize(); }
+    const day = h > 4.6 && h < 21.2; const sunAt = art ? sunDir : realSun; day ? sunAt(h, dir) : dir.copy(MOON); day ? realSun(h, dirR) : dirR.copy(MOON); dayK = sst(K.e, .15, 2.5);
+    for (const d of [dir, dirR]) if (d.y < .012) { d.y = .012; d.normalize(); }
     sunC.copy(mul(K.sun)); sunI = K.i * (1 - .97 * ov);
     mul(K.win); grey(K.win, ov * .8); mul(K.hor); grey(K.hor, ov * .85); grey(K.zen, ov * .85); K.zen.lerp(K.hor, ov * .5);
     const e = K.e * (1 - .22 * ov);
 
     const su = sky.material.uniforms; su.uZen.value.copy(K.zen); su.uHor.value.copy(K.hor); su.uSunC.value.copy(sunC);
-    sunAt(h, su.uSun.value); su.uDisc.value = day ? sst(K.i, 0, 2) : 0; su.uNight.value = 1 - sst(K.e, .44, .95); su.uCloud.value = cl;
+    (mode === 'flat' ? sunDir : realSun)(h, su.uSun.value); su.uDisc.value = day ? sst(K.i, 0, 2) : 0; su.uNight.value = 1 - sst(K.e, .44, .95); su.uCloud.value = cl;
     scene.fog.color.copy(K.hor).multiplyScalar(1 - .30 * ov * dayK); fogIn = lerp(.0028, .0038, ov);
     hemiC.copy(K.zen).lerp(K.win, .65); hemiG.copy(K.win).lerp(tmp.set('#a08a62'), .5).multiplyScalar(.55); hemiIn = K.hemi * 1.15 * (1 + .25 * ov);
     hemiB.copy(K.zen).lerp(tmp.set('#dfe9ff').multiplyScalar(1), .42); grey(hemiB, .85); hemiB.lerp(hemiC, 1 - dayK); // в тени небо лишь чуть холоднее солнца, иначе асфальт синий
@@ -459,7 +462,9 @@ export default function (ctx) {
       U.uWinL.value[i].copy(winN);
       const c = cellAt[roomIndex(o.win)]; sunSpot(o, i, c, sunI * Math.max(facing, 0) * A * bal); got[c.idx] += A * bal * ((winN.r + winN.g + winN.b) / 3 + .5 * sunI * Math.max(facing, 0)) / c.S; });
     // днём в большой комнате без солнца глаз привыкает к полумраку; там, где солнце или горит люстра, поправки нет
-    ctx.lightGot = got; eyeOf.fill(1); sunny.forEach(i => { eyeOf[i] = 1 + (EYE[litRooms[i].id] ?? .22) * dayK * (1 - sst(got[i], GOT[0], GOT[1])) * (lights.some(l => l.kind === 'ceil' && l.room === i && isOn(l)) ? .3 : 1); });
+    ctx.lightGot = got; eyeOf.fill(1); sunny.forEach(i => { eyeOf[i] = 1 + (EYE[litRooms[i].id] ?? .30) * dayK * (1 - sst(got[i], GOT[0], GOT[1])) * (lights.some(l => l.kind === 'ceil' && l.room === i && isOn(l)) ? .3 : 1); eyeOf[i] *= 1 - .18 * dayK * sst(got[i], .12, .175); }); // и прикрывается там, где света много: белая кухня после полудня
+    // под люстрой на белой кухне глаз прикрывается, и комната за дверью уходит в полумрак
+    if (lights.some(l => l.kind === 'ceil' && l.room === iKit && isOn(l))) eyeOf[iKit] *= lerp(.84, 1, dayK);
     // источники
     reachRooms();
     // подъезд: плафоны горят, когда темнеет
@@ -500,7 +505,7 @@ export default function (ctx) {
     if (mode === 'house') { const k = 1 + 2.2 * (1 - dayK); for (const l of pool) if (l[9] !== iStair) { const g = l[10] ? k : 1 + (k - 1) * 2.2, cool = l[10] && l[9] === iKit; for (let q = 4; q < 7; q++) l[q] *= g * (cool ? COOL[q - 4] : 1); } for (const c of cells) if (c.idx !== iStair) { const a = amb[c.idx].multiplyScalar(lerp(1, c.V[0] > .001 ? k * 2 : k, .6)); if (c.idx === iKit) { const n = 1 - dayK; a.r *= lerp(1, COOL[0], n); a.b *= lerp(1, COOL[2], n); } } PARTS.forEach(p => amb[p.i].copy(amb[p.main]));
       const n = 1 - dayK, b = amb[iBal]; b.r += .075 * n + balL[0] * 3 * n; b.g += .047 * n + balL[1] * 3 * n; b.b += .020 * n + balL[2] * 3 * n; if (state.magenta) { b.r += .05 * n; b.b += .05 * n; } } // фонарь двора снизу и розовый свет из общей на балконе
     for (const l of pool) { const f = wb[l[9]]; if (f && l[10]) for (let k = 0; k < 3; k++) l[4 + k] *= f[k]; }
-    const br = clamp(state.brightness ?? 1, .3, 2); expIn = K.inn * lerp(1.45, 1.46, dayK) * br * (1 + .12 * ov); expOut = K.out * lerp(1, 1.3, dayK) * br * (1 + .15 * ov);
+    const br = clamp(state.brightness ?? 1, .3, 2); expIn = K.inn * lerp(1.77, 1.9, dayK) * br * (1 + .12 * ov); expOut = K.out * lerp(1, 1.3, dayK) * .92 * br * (1 + .15 * ov);
   }
 
   // ---------- карта теней: плотно по квартире, по подъезду или по всему дому ----------
@@ -511,28 +516,36 @@ export default function (ctx) {
   };
   const inBox = (b, p, m) => p.x > b[0] - m && p.x < b[3] + m && p.y > b[1] - m && p.y < b[4] + m && p.z > b[2] - m && p.z < b[5] + m;
   const M = new THREE.Matrix4(), v = new THREE.Vector3(), O = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), cen = new THREE.Vector3();
-  const shadowSize = () => ctx.quality === 'low' ? 1024 : mode === 'house' && ctx.quality !== 'medium' ? 4096 : 2048;
+  const sizeA = () => ctx.quality === 'low' ? 1024 : 2048, sizeB = () => ctx.quality === 'low' ? 1024 : ctx.quality === 'medium' ? 2048 : 4096;
   // деревья солнце квартиры не закрывают: внутри они в карту теней не идут
-  const yard = []; function yardShadows() { for (const o of yard) o.castShadow = mode !== 'flat'; }
+  const yard = [];
+  // Две карты теней: A комнаты, B двор и дом. Обе стоят, пока ничего не изменилось. ctx.shadowsDirty() внутри обновляет A, снаружи B,
+  // вторая ждёт перехода: дверь в квартире не перерисовывает двор.
+  let wantA = true, wantB = true; const SM = renderer.shadowMap, drawSM = SM.render.bind(SM);
+  SM.render = (list, sc, cam) => { if (sc !== scene || !SM.needsUpdate) return drawSM(list, sc, cam);
+    const a = mode !== 'house' && (mode === 'flat' || wantA), b = mode !== 'flat' || wantB, L = [];
+    if (a) { for (const o of yard) o.castShadow = false; drawSM([sunA], sc, cam); for (const o of yard) o.castShadow = true; wantA = false; U.uShA.value = sunA.shadow.map.texture; U.uSMA.value.copy(sunA.shadow.matrix); }
+    if (b) { SM.needsUpdate = true; drawSM(list, sc, cam); wantB = false; }
+    SM.needsUpdate = false; };
   // прогулка вдали от дома: ctx.shadowBox = [x0,y0,z0,x1,y1,z1] заменяет рамку дома, null возвращает её. Новый массив замечаем сами
   let boxed = null, lowest = false; // самая низкая точка неровной земли в рамке теней
-  function fitShadow() {
+  function fitShadow(room) {
     if (!lowest && ctx.groundY) { lowest = true; const b = BOX.house; for (let x = b[0]; x <= b[3]; x += 4) for (let z = b[2]; z <= b[5]; z += 4) b[1] = Math.min(b[1], (ctx.groundY(x, z) || 0) - .3); }
-    const ms = shadowSize(); if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-    applied.copy(dir); boxed = ctx.shadowBox; ctx.shadowBoxDirty = false; U.uSunD.value.copy(dir);
-    const b = mode === 'house' && ctx.shadowBox || BOX[mode], s = sun.shadow, c = s.camera; cen.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
-    M.lookAt(dir, O, UP).transpose(); let X = 0, Y = 0, Z = 0;
-    for (let i = 0; i < 8; i++) { v.set(b[i & 1 ? 3 : 0], b[i & 2 ? 4 : 1], b[i & 4 ? 5 : 2]).sub(cen).applyMatrix4(M); X = Math.max(X, Math.abs(v.x)); Y = Math.max(Y, Math.abs(v.y)); Z = Math.max(Z, Math.abs(v.z)); }
-    const D = Z + (mode === 'house' ? 30 : 2.5); // внутри тень дают только сама квартира, балкон и крыша: деревья двора солнце не закрывают
-    sun.target.position.copy(cen); sun.position.copy(cen).addScaledVector(dir, D); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
+    const B = room ? BOX.flat : mode !== 'flat' && ctx.shadowBox || BOX.house, li = room ? sunA : sun, to = room ? dir : dirR, S = li.shadow, c = S.camera, ms = room ? sizeA() : sizeB();
+    if (S.mapSize.x !== ms) { S.mapSize.set(ms, ms); S.map?.dispose(); S.map = null; }
+    if (room) { appA.copy(to); fitA = frame; wantA = true; U.uShS.value.set(ms, ms); } else { appB.copy(to); fitB = frame; wantB = true; boxed = ctx.shadowBox; ctx.shadowBoxDirty = false; }
+    cen.set((B[0] + B[3]) / 2, (B[1] + B[4]) / 2, (B[2] + B[5]) / 2);
+    M.lookAt(to, O, UP).transpose(); let X = 0, Y = 0, Z = 0;
+    for (let i = 0; i < 8; i++) { v.set(B[i & 1 ? 3 : 0], B[i & 2 ? 4 : 1], B[i & 4 ? 5 : 2]).sub(cen).applyMatrix4(M); X = Math.max(X, Math.abs(v.x)); Y = Math.max(Y, Math.abs(v.y)); Z = Math.max(Z, Math.abs(v.z)); }
+    const D = Z + (room ? 2.5 : 30); // в комнатах тень дают только сама квартира, балкон и крыша: деревья двора солнце не закрывают
+    li.target.position.copy(cen); li.position.copy(cen).addScaledVector(to, D); li.target.updateMatrixWorld(); li.updateMatrixWorld();
     c.left = -X; c.right = X; c.bottom = -Y; c.top = Y; c.near = .1; c.far = D + Z + .5; c.updateProjectionMatrix();
-    s.normalBias = mode === 'flat' ? .025 : .05; s.bias = mode === 'flat' ? -.0004 : -.0004;
-    renderer.shadowMap.needsUpdate = true;
+    S.normalBias = room ? .025 : .05; S.bias = -.0004; renderer.shadowMap.needsUpdate = true;
   }
 
   // ---------- кадр ----------
-  const baker = makeBaker(ctx, lights), post = makePost(ctx, { sun, rooms: lookRooms, draw: drawScene, inside: () => mode === 'flat', view: () => viewK, dens: () => clamp(state.haze ?? .6, 0, 1) * .085 });
-  let baked = false, bakeQ = '', leafy = false; ctx.lightBaked = false;
+  const baker = makeBaker(ctx, lights), post = makePost(ctx, { sun: sunA, rooms: lookRooms, draw: drawScene, inside: () => mode === 'flat', view: () => viewK, dens: () => clamp(state.haze ?? .6, 0, 1) * .085 });
+  let baked = false, bakeQ = '', leafy = false; const leafOnce = () => { if (!leafy) { leafy = true; leaves(); sorted(); } }; ctx.lightBaked = false;
   ctx.rebakeLight = () => { baked = false; };   // если мебель переставили
   const level = () => { const low = ctx.quality === 'low', t = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; setLite(low);
     if (renderer.shadowMap.type !== t) { renderer.shadowMap.type = t; scene.traverse(o => { if (o.material) for (const m of [o.material].flat()) m.needsUpdate = true; }); renderer.shadowMap.needsUpdate = true; } pooled = -1; };
@@ -540,19 +553,19 @@ export default function (ctx) {
   // Смена качества пересобирает все шейдеры. Чтобы игра не вставала, ui.js сначала зовёт это и ждёт: нужный вариант соберётся в фоне
   ctx.prepareQuality = async q => { const low = q === 'low'; if (low === (ctx.quality === 'low') || !ctx.precompile) return; const t = renderer.shadowMap.type, need = renderer.shadowMap.needsUpdate;
     let done; setLite(low); renderer.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; try { done = ctx.precompile(scene, low); } finally { setLite(!low); renderer.shadowMap.type = t; renderer.shadowMap.needsUpdate = need; } await done; };
-  ctx.on('resize', () => { if (!ctx.ready) { baker.prep(ctx.quality); post.prep(ctx.quality); } }); // main.js зовёт resize, когда все модули загружены и ui.js уже выбрал качество, а обложка ещё закрыта
+  ctx.on('resize', () => { if (!ctx.ready) { leafOnce(); baker.prep(ctx.quality); post.prep(ctx.quality); } }); // main.js зовёт resize, когда все модули загружены и ui.js уже выбрал качество, а обложка ещё закрыта
   ctx.on('quality', () => { if (bakeQ === 'low' && ctx.quality !== 'low') baked = false; });
   let bt = 0, bn = 1; // порция запекания подстраивается под длину кадра
   const portion = () => { const n = performance.now(), d = n - bt; bt = n; return bn = clamp(bn * (d < 22 ? 1.3 : d > 32 ? .6 : 1), .5, 10); };
   ctx.renderFrame = () => {
     cull();
-    if (!baked) { baked = true; bakeQ = ctx.quality; baker.start(bakeQ); if (!leafy) { leafy = true; leaves(); sorted(); } }
+    if (!baked) { baked = true; bakeQ = ctx.quality; baker.start(bakeQ); leafOnce(); }
     if (ctx.lightBaked === false && !baker.run(portion())) dirty = true, step(0);
     post(); };
 
   // листва насквозь: крона против солнца светится жёлто-зелёным
   const seen = new Set();
-  function leaves() { scene.traverse(o => { const m = o.material; if (o.isInstancedMesh && o.castShadow && m.isMeshLambertMaterial) { o.computeBoundingBox(); if (o.boundingBox.max.x - o.boundingBox.min.x > 20) { yard.push(o); o.castShadow = mode !== 'flat'; } } if (m?.isMeshLambertMaterial && m.alphaTest && m.side === THREE.DoubleSide) ctx.litLeaves(m); }); }
+  function leaves() { scene.traverse(o => { const m = o.material; if (o.isInstancedMesh && o.castShadow && m.isMeshLambertMaterial) { o.computeBoundingBox(); if (o.boundingBox.max.x - o.boundingBox.min.x > 20) yard.push(o); } if (m?.isMeshLambertMaterial && m.alphaTest && m.side === THREE.DoubleSide) ctx.litLeaves(m); }); }
   ctx.litLeaves = m => { if (seen.has(m)) return m; seen.add(m); // для крон, которые появляются позже
     const base = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (q, r) => { base.call(m, q, r); q.fragmentShader = q.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0
@@ -584,21 +597,22 @@ export default function (ctx) {
     if (ctx.doors) for (let i = 0; i < PORTALS.length; i++) { const D = ctx.doors[PORTALS[i].id]; if (D && D.k >= 0 && U.uDoor.value[i] !== D.k) { U.uDoor.value[i] = D.k; updateSee(); dirty = true; } }
     const p = camera.position, m = mode === 'flat' ? .25 : 0;
     const nm = inBox(BOX.flat, p, m) ? 'flat' : inBox(BOX.stair, p, mode === 'stair' ? .25 : 0) ? 'stair' : 'house';
-    // на улице солнце настоящее, в квартире условное; подмена на лестнице между 3 и 4 этажом, солнце при этом гаснет, как за облаком
-    const want = nm === 'flat' || nm === 'stair' && p.y > floorY(art ? 3 : 4) + .6; let flip = false;
-    if (want !== art) { if (nm === 'stair' && mode === 'stair') dim = Math.max(0, dim - dt * 2.5); else dim = 0; if (dim === 0) { art = want; flip = true; if (nm !== 'stair') dim = 1; } }
-    else dim = Math.min(1, dim + dt * 1.6);
-    if (dirty || flip) { dirty = false; recompute(); }
-    if (nm !== mode || flip || sun.shadow.mapSize.x !== shadowSize() || mode === 'house' && (ctx.shadowBoxDirty || (ctx.shadowBox || null) !== (boxed || null)) || frame - fitAt >= 3 && applied.dot(dir) < .9999985) { if (nm !== mode) dirty = true; mode = nm; fitAt = frame; yardShadows(); fitShadow(); } // пока солнце едет, тень считаем раз в 3 кадра
+    // Двор и подъезд всегда под настоящим солнцем, комнаты под условным. Снаружи комнаты тоже видны под настоящим.
+    const was = mode; if (nm !== mode) { mode = nm; art = nm !== 'house'; dirty = true; }
+    if (dirty) { dirty = false; recompute(); }
+    U.uSunD.value.copy(dir); U.uSunR.value.copy(dirR); U.uRoomSun.value = art ? 1 : 0;
+    // пока солнце едет, тень считаем раз в 3 кадра, двор из квартиры реже
+    if (art && (nm !== was && (nm === 'flat' || was === 'house') || sunA.shadow.mapSize.x !== sizeA() || frame - fitA >= 3 && appA.dot(dir) < .9999985)) fitShadow(true);
+    if (was === 'flat' && nm !== 'flat' || sun.shadow.mapSize.x !== sizeB() || mode !== 'flat' && (ctx.shadowBoxDirty || (ctx.shadowBox || null) !== (boxed || null)) || frame - fitB >= (mode === 'flat' ? 12 : 3) && appB.dot(dirR) < .9999985) fitShadow(false);
     // глаз привыкает около секунды: улица, балкон, подъезд, комната
-    const tgt = mode === 'flat' ? (p.z < -.02 ? .45 : 1) : mode === 'stair' ? .8 : 0; inside = inside === null || frame < 3 ? tgt : inside + (tgt - inside) * Math.min(1, dt * 3);
+    const tgt = mode === 'flat' ? (p.z < -.02 ? .28 : 1) : mode === 'stair' ? .8 : 0; inside = inside === null || frame < 3 ? tgt : inside + (tgt - inside) * Math.min(1, dt * 3);
     if (Math.abs(tgt - inside) < .002) inside = tgt;
     const er = mode === 'flat' && p.z > 0 ? roomAt(p) : null, et = er ? eyeOf[roomIndex(er.part ?? er.id)] : 1; eye = frame < 3 ? et : eye + (et - eye) * Math.min(1, dt * 2);
     renderer.toneMappingExposure = lerp(expOut, expIn * eye, inside); const out = 1 - inside, od = out * dayK;
-    sun.intensity = sunI * dim * (1 + .35 * od); sun.color.copy(sunC); sun.color.g *= 1 - .05 * od; sun.color.b *= 1 - .20 * od; sky.material.uniforms.uFresh.value = od; scene.fog.density = fogIn * (1 - .4 * dayK * (1 - out) + .6 * od);
+    sunA.color.copy(sunC); sunA.intensity = sunI; U.uSunA.value.copy(sunC).multiplyScalar(sunI); sun.intensity = sunI * (1 + .35 * od); sun.color.copy(sunC); sun.color.g *= 1 - .05 * od; sun.color.b *= 1 - .20 * od; sky.material.uniforms.uFresh.value = od; scene.fog.density = fogIn * (1 - .4 * dayK * (1 - out) + .6 * od);
     hemi.color.copy(hemiC).lerp(hemiB, out); hemi.groundColor.copy(hemiG).lerp(hemiD, out); // вид за окном: из глубины комнаты чуть пересвечен, у самого окна глаз уже привык к улице
     let wd = 9; if (mode === 'flat') for (const W of U.uWinP.value) wd = Math.min(wd, W.distanceTo(p));
-    viewK = mode === 'flat' ? 1 + (lerp(-.42, .55, sst(wd, .6, 4)) * (1 - .6 * cover)) * dayK * sst(inside, .45, 1) : 1;
+    viewK = mode === 'flat' ? 1 + (lerp(-.55, .2, sst(wd, .6, 4)) * (1 - .6 * cover)) * dayK * sst(inside, .45, 1) : 1;
     const lowV = ctx.quality === 'low' ? viewK : 1; sky.material.uniforms.uBoost.value = lowV; hemi.intensity = hemiIn * (1 + 1.05 * od) * lowV;
     sky.material.uniforms.uT.value += dt * .0012; const du = dust.material.uniforms; du.uT.value += dt; du.uPx.value = renderer.domElement.height * .7 * (ctx.quality === 'low' ? 1 : ctx.renderScale || 1);
   }
