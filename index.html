@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#83775f">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>bastionna 13</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/ui.css">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#83775f}canvas{display:block;touch-action:none}.cam #cover{display:none}</style>
+<script>if (new URLSearchParams(location.search).has('cam')) document.documentElement.classList.add('cam');</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="cover" class="loading">
+  <div class="shot" aria-hidden="true"><div class="hole"></div><div class="undeveloped"></div><div class="deckle"></div><i></i><i></i><i></i><i></i></div>
+  <main class="leaf">
+    <h1>bastionna 13</h1>
+    <p class="when">Kyiv</p>
+    <div id="load" role="status"><p id="loadText">Loading the rooms</p><div class="line"><b id="loadBar"></b></div></div>
+    <fieldset id="who"><legend>Who are you today?</legend>
+      <label><input type="radio" name="hero" value="denis"><span>Denis</span></label><label><input type="radio" name="hero" value="vlados"><span>Vlados</span></label></fieldset>
+    <button id="enter" type="button" disabled>Start</button>
+    <dl class="keys for-mouse">
+      <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>walk</dd></div>
+      <div><dt>mouse</dt><dd>look around</dd></div>
+      <div><dt><kbd>Shift</kbd></dt><dd>walk faster</dd></div>
+      <div><dt><kbd>Space</kbd></dt><dd>jump</dd></div>
+      <div><dt><kbd>E</kbd></dt><dd>open, switch on</dd></div>
+      <div><dt>click</dt><dd>open a memory</dd></div>
+      <div><dt><kbd>M</kbd></dt><dd>map</dd></div>
+      <div><dt><kbd>P</kbd></dt><dd>take a photo</dd></div>
+      <div class="view"><dt><kbd>V</kbd></dt><dd>view from behind</dd></div>
+      <div><dt><kbd>H</kbd></dt><dd>hide interface</dd></div>
+      <div class="more"><dt><kbd>N</kbd></dt><dd>sound on/off</dd></div>
+      <div><dt><kbd>Esc</kbd></dt><dd>menu</dd></div>
+    </dl>
+    <dl class="keys for-touch">
+      <div><dt>left side</dt><dd>drag to walk</dd></div>
+      <div><dt>right side</dt><dd>drag to look</dd></div>
+      <div><dt>tap</dt><dd>open a memory</dd></div>
+      <div><dt>↑ button</dt><dd>jump, even onto the bed</dd></div>
+      <div class="more"><dt>mini-map</dt><dd>tap for the big map</dd></div>
+    </dl>
+  </main>
+</div>
+<noscript><p style="position:fixed;inset:auto 0 0;margin:0;padding:16px;background:#fbfaf5;color:#35325a">Turn on JavaScript in your browser to come in.</p></noscript>
+
+<script>
+// Обложка: загрузка и понятные ошибки. Работает, даже если three.js не пришёл.
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, failed = false, started = Date.now();
+  if ((window.matchMedia && matchMedia('(pointer: coarse)').matches)) document.documentElement.classList.add('touch');
+  window.coverFail = function (text, retry) {
+    if (failed) return; failed = true;
+    document.documentElement.classList.remove('cam');
+    var c = $('cover'); c.hidden = false; c.className = 'failed';
+    $('loadText').textContent = text;
+    var b = $('enter'); b.disabled = false; b.textContent = 'Try again'; b.hidden = !retry;
+    b.onclick = function () { location.reload(); };
+  };
+  function gl() { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } }
+  if (!gl()) coverFail('This browser cannot show 3D graphics (WebGL 2 is needed). Open the link in a recent Chrome, Safari or Firefox. If the browser is up to date, turn on hardware acceleration in its settings.');
+  else if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap')))
+    coverFail('This browser is too old for this page. Update it or open the link in another one.');
+  window.bootError = function () {
+    coverFail(navigator.onLine === false ? 'You are offline. Connect to the internet and try again.'
+      : 'The flat did not load: the library server did not respond. Check your connection or ad blocker and try again.', true);
+  };
+  addEventListener('error', function (e) { if (e.message && !window.ctx) coverFail('The flat did not open: ' + e.message, true); });
+  // Настоящий прогресс присылает main.js: доля от 0 до 1 и подпись. До него видна только загрузка библиотеки.
+  var at = 0, readyAt = 0;
+  window.bootStep = function (f, text) {
+    if (failed) return;
+    if (f > at) { at = f; $('loadBar').style.transform = 'scaleX(' + Math.min(1, f) + ')'; }
+    if (text) $('loadText').textContent = text;
+  };
+  bootStep(0.02);
+  var timer = setInterval(function () {
+    if (failed) return clearInterval(timer);
+    if (window.ctx && window.ctx.ready) {
+      if (!window.ctx.uiReady) { $('cover').hidden = true; return clearInterval(timer); } // ui.js не загружен (проверка отдельных модулей)
+      if ($('cover').className !== 'loading') return clearInterval(timer);
+      readyAt = readyAt || Date.now();
+      if (Date.now() - readyAt > 15000) $('loadText').textContent = 'The first picture is taking longer than usual';
+    } else if (Date.now() - started > 20000 && !window.ctx) $('loadText').textContent = 'Slow connection, still loading';
+  }, 250);
+})();
+</script>
+<script type="module" src="./src/main.js" onerror="bootError()"></script>
+</body>
+</html>
