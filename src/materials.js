@@ -22,9 +22,21 @@ export const PORTALS = [...OPENINGS.filter(o => PR[o.id] && o.id !== 'wCommon'),
   area: (o.u[1] - o.u[0]) * (o.v[1] - o.v[0]), open: o.door ? (o.open || 0) : 1 }));
 export const MAX_L = 28; // все точечные источники разом: LAMPS + розовая + гирлянда + addLight
 
-function tex3(v) { const t = new THREE.Data3DTexture(new Uint8Array(4).fill(v), 1, 1, 1); t.needsUpdate = true; return t; }
+// Пока сетка света не запечена: грубое приближение по комнатам, средние готового запекания. Иначе комната плоская и почти белая.
+// По четыре окна: видимость окна, отражённый свет (у пола того и другого меньше: там мебель)
+function roughBake() {
+  const T = { kitchen: [200, 26, 0, 0, 77, 19, 0, 0], common: [38, 205, 43, 0, 10, 66, 12, 1], vlad: [0, 37, 230, 0, 1, 15, 68, 0], denis: [7, 9, 2, 244, 2, 2, 2, 68], corr: [30, 8, 10, 120, 8, 11, 9, 15] };
+  const [nx, ny, nz] = [28, 10, 42], [gx, gy, gz] = GRID.n.map(n => n * GRID.c), D = [0, 1, 2].map(() => new Uint8Array(nx * ny * nz * 4));
+  for (let y = 0, i = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++, i += 4) {
+    const X = GRID.o[0] + (x + .5) / nx * gx, Z = GRID.o[2] + (z + .5) / nz * gz; let r = null, m = 9;
+    for (const q of litRooms) { const d = Math.hypot(Math.max(q.x0 - X, X - q.x1, 0), Math.max(q.z0 - Z, Z - q.z1, 0)); if (d < m) { m = d; r = q; } }
+    const t = T[r.part ?? r.id] || [0, 0, 0, 0, 2, 4, 4, 1], f = Math.min(1, .45 + (y + .5) / ny * 1.3);
+    for (let k = 0; k < 4; k++) { D[0][i + k] = t[k] * f; D[1][i + k] = t[k + 4] * (.35 + .65 * f); D[2][i + k] = 255; } D[2][i] = 125 + 85 * f; }
+  return D.map(d => { const t = new THREE.Data3DTexture(d, nx, nz, ny); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; });
+}
 export const GRID = { o: [1.0, YF - .08, -1.12], n: [112, Math.ceil((H + .16) / .08), 168], c: .08 }; // по высоте сетка накрывает потолок
 export const GUV = `vec3 guv(vec3 p){ return ((p-vec3(${GRID.o.map(v => v.toFixed(3))}))/vec3(${GRID.n.map(v => (v * GRID.c).toFixed(3))})).xzy; }`;
+const ROUGH = roughBake();
 export const U = {
   uBox: { value: litRooms.map(r => new THREE.Vector4(r.x0, r.z0, r.x1, r.z1)) },
   uAmb: { value: col(NR) },
@@ -46,7 +58,7 @@ export const U = {
   uLK: { value: new Int32Array(MAX_L) },      // какой канал uVC хранит тень этого источника: 0 нет, 1 g, 2 b, 3 a
   uReach: { value: litRooms.map(() => new THREE.Vector4()) }, // доля света окна k, доходящая в помещение через двери
   // запечённая сетка 8 см (light.js): видимость окон, отражённый свет окон, затенение и тени ламп
-  uVA: { value: tex3(0) }, uVB: { value: tex3(45) }, uVC: { value: tex3(255) },
+  uVA: { value: ROUGH[0] }, uVB: { value: ROUGH[1] }, uVC: { value: ROUGH[2] },
 };
 // пересчитать после изменения uDoor
 export function updateSee() {
@@ -131,7 +143,8 @@ vec3 flatLight(vec3 P, vec3 N, vec3 R, float rough, float fres, out vec3 spec){
   float pw=mix(60.,6.,sqrt(rough));
   for(int i=0;i<uLN;i++){
     if((uSee[uLR[i]]&gM)==0) continue;
-    vec3 Q=uLP[i].xyz; Q.x+=clamp(P.x-Q.x,-uLP[i].w,uLP[i].w); vec3 v=Q-P; float o=vis(uLR[i],P,Q,.06); int lk=uLK[i]&3; if(o<.004) continue;
+    vec3 Q=uLP[i].xyz; if(uLK[i]>3&&N.y>.7&&inF){ vec3 u=vec3(Q.x,${f3(YF)}+ceilAt(Q.z),Q.z)-P; float d2=dot(u,u); L+=uLC[i].rgb*(vis(uLR[i],P,Q,.06)*3.6*u.y*u.y/(d2*d2+.4)); } // пятно торшера на потолке светит вниз на стол
+    Q.x+=clamp(P.x-Q.x,-uLP[i].w,uLP[i].w); vec3 v=Q-P; float o=vis(uLR[i],P,Q,.06); int lk=uLK[i]&3; if(o<.004) continue;
     if(uLK[i]>3){ float up=abs(v.y)/length(v); o*=mix(.62,2.6,smoothstep(.62,.80,up)); } // абажур: пятно на потолке и круг на полу, вбок приглушённо
     float sh=lk==1?VC.g:lk==2?mix(.35,1.,VC.b):lk==3?VC.a:smoothstep(.10,.80,VC.r); o*=mix(1.,sh,gW[uLR[i]]*smoothstep(.02,.12,dot(v,v)));
     float dd=dot(v,v); v/=sqrt(dd+1e-5); float wr=dot(N,v)*.85+.15;
@@ -164,6 +177,7 @@ const ROOMSUN = `float sGuard=sunGuard(vWP); bool rmA=uRoomSun>.5&&vWP.x>1.3&&vW
 ` + THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.visible && receiveShadow/g, 'directLight.visible && receiveShadow && sGuard > .001')
   .replace('getDirectionalLightInfo( directionalLight, directLight );', '$& if(rmA){ directLight.direction=normalize((viewMatrix*vec4(uSunD,0.)).xyz); directLight.color=uSunA; }')
   .replace(/getShadow\( directionalShadowMap\[ i \]([^;]*?)vDirectionalShadowCoord\[ i \] \)/, (m, a) => '( rmA ? getShadow( uShA' + a.replace('directionalLightShadow.shadowMapSize', 'uShS') + 'shA ) : ' + m + ' )');
+const RELIEF = 'min(.5,.0012/bumpScale)', CAVITY = '.06', PRINT = '.55*min(1.,.0036/bumpScale)';
 export function indoor(mat) {
   INDOOR.add(mat); mat.addEventListener('dispose', () => INDOOR.delete(mat));
   mat.onBeforeCompile = s => {
@@ -188,17 +202,28 @@ export function indoor(mat) {
       // карту теней читаем только там, куда солнце вообще может попасть
       .replace('#include <lights_fragment_begin>', ROOMSUN)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { vec3 Nw=inverseTransformDirection(normal,viewMatrix), Vw=normalize(cameraPosition-vWP), sp;
+        { float cav=1.; vec3 Nw=inverseTransformDirection(normal,viewMatrix), Vw=normalize(cameraPosition-vWP), sp;
         float fr=.04+.96*pow(1.-clamp(dot(Nw,Vw),0.,1.),5.);
+        
+        #if defined(USE_BUMPMAP) && !defined(CLOTH)
+          // рельеф обоев задан в метрах, а three считает наклон на пиксель экрана: переводим обратно. Большой bumpScale (ткани) подобран на глаз, его не трогаем
+          if(bumpScale<.02){ vec3 Ng=inverseTransformDirection(nonPerturbedNormal,viewMatrix), dN=Nw-Ng; float px=sqrt(length(dFdx(vWP))*length(dFdy(vWP))); float ez=smoothstep(.3,2.8,distance(cameraPosition,vWP))*.7+.3; ez*=smoothstep(.02,.45,abs(dot(Ng,Vw)))*.6+.4; dN*=ez*${RELIEF}/max(px,2e-4); // вблизи и под острым углом слабее, иначе обои похожи на волокна дерева
+            float dl=length(dN); Nw=normalize(Ng+dN*min(1.,.55/max(dl,1e-4)));
+            cav=clamp(1.+ez*${CAVITY}*(texture2D(bumpMap,vBumpMapUv).x-texture2D(bumpMap,vBumpMapUv,9.).x),.6,1.3);
+            #ifdef USE_MAP
+              { vec3 lw=vec3(.3,.59,.11); cav*=clamp(1.+ez*${PRINT}*(dot(texture2D(map,vMapUv).rgb,lw)/max(dot(texture2D(map,vMapUv,9.).rgb,lw),.02)-1.),.6,1.3); }
+            #endif
+          } // впадины темнее, а рисунок обоев чуть контрастнее: в светах кривая его съедает
+        #endif
         float g=sGuard; reflectedLight.directDiffuse*=g; reflectedLight.directSpecular*=g;
-        reflectedLight.indirectDiffuse = flatLight(vWP,Nw,reflect(-Vw,Nw),material.roughness,fr*(1.-.7*material.roughness),sp)*diffuseColor.rgb;
+        reflectedLight.indirectDiffuse = flatLight(vWP,Nw,reflect(-Vw,Nw),material.roughness,fr*(1.-.7*material.roughness),sp)*diffuseColor.rgb*cav;
         reflectedLight.indirectSpecular = sp;
         #if defined(CLOTH) && NUM_DIR_LIGHTS > 0
           reflectedLight.directDiffuse += directLight.color*diffuseColor.rgb*(.22*g*max(-dot(normal,directLight.direction),0.));
         #endif
         }`);
   };
-  mat.customProgramCacheKey = () => LV.lite ? 'indoor15L' : 'indoor15';
+  mat.customProgramCacheKey = () => LV.lite ? 'indoor23L' : 'indoor23';
   return mat;
 }
 
@@ -299,7 +324,7 @@ export function makeMaterials() {
     plaster: indoor(std({ color: '#efe9dc' })), paint: indoor(std({ vertexColors: true, roughness: .8 })),
     wood: indoor(std({ map: T.wood, roughness: .5 })), tile: indoor(std({ map: T.tile, roughness: .4 })), wtile: indoor(std({ map: T.wtile, roughness: .35 })),
     cloth: asCloth(indoor(std({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: .55, depthWrite: false }))),
-    glass: new THREE.MeshStandardMaterial({ color: '#cfe4ea', roughness: .05, transparent: true, opacity: .10, depthWrite: false }),
+    glass: new THREE.MeshStandardMaterial({ color: '#cfe4ea', roughness: .05, transparent: true, opacity: .055, depthWrite: false }),
   };
 }
 // ---------- склейка геометрии: один меш на материал ----------

@@ -361,13 +361,14 @@ export default function (ctx) {
   const iBal = roomIndex('balcony'), iStair = roomIndex('stair');
 
   const dir = new THREE.Vector3(), dirR = new THREE.Vector3(), appA = new THREE.Vector3(), appB = new THREE.Vector3(), tint = new THREE.Vector3(), tmp = C(), sunC = C(), winN = C();
+  const uPink = { value: C() }, PINKW = [1.3, .50, .85];
   let cover = 0, eye = 1; const eyeOf = litRooms.map(() => 1); let viewK = 1, sunI = 0, dayK = 1, art = true, fogIn = 0, hemiIn = 1; const hemiC = C(), hemiG = C(), hemiB = C(), hemiD = C(); let expIn = 1, expOut = 1, mode = '', frame = 0, fitA = -99, fitB = -99, inside = null;
   const mul = c => { c.r *= tint.x; c.g *= tint.y; c.b *= tint.z; return c; };
   const grey = (c, k) => { const l = c.r * .3 + c.g * .55 + c.b * .15; return c.lerp(tmp.setRGB(l * .97, l, l * 1.04), k); };
 
   const sunny = new Set(windowsLit.map(w => roomIndex(w.win))); // в комнатах с окном днём лампа лишь слегка добавляет света
   const iKit = roomIndex('kitchen'), COOL = [.86, 1.0, 1.28]; // кухня с улицы ночью холодно-белая (IMG_7967)
-  const EYE = { common: .80 }, GOT = [.055, .10]; // сила привыкания и границы света из окон на м² комнаты
+  const EYE = { common: 1.05 }, GOT = [.055, .10]; // сила привыкания и границы света из окон на м² комнаты
   const CEILP = Math.pow(H / 2.6, 1.9); // люстры настроены при потолке 2.60: чем выше висят, тем сильнее светят
   const WB = .35, vivid = l => l.kind === 'mag' || l.kind === 'gar' || Math.min(l.col.r, l.col.g, l.col.b) < .10 * Math.max(l.col.r, l.col.g, l.col.b);
 
@@ -416,7 +417,8 @@ export default function (ctx) {
   const still = o => { const e = o.matrixWorld.elements; return e[0] === 1 && e[5] === 1 && e[10] === 1 && !e[12] && !e[14]; }, sorted = () => scene.traverse(o => { const g = o.geometry; if (o.isMesh && !o.isInstancedMesh && g.index?.count > 4500 && !g.groups.length && !o.material.transparent && !/^house|^mini/.test(o.name) && /^indoor/.test(o.material.customProgramCacheKey()) && still(o)) byRoom(o); });
   // двор и дом снаружи не рисуются, пока в кадре нет окна или балкона на их сторону либо входной двери (в карту теней они попадают всегда)
   const WB3 = windowsLit.map(w => [roomIndex(w.win), new THREE.Box3(new THREE.Vector3(w.u[0], YF + (w.win === 'common' ? 0 : w.v[0]), w.a[0]), new THREE.Vector3(w.u[1], YF + w.v[1], w.a[1])), w.a[0] < 1 ? 1 : 2]); let yard2 = 3; // биты сторон дома: 1 балкон, 2 двор
-  const sideOf = new Map(), side = o => { if (!sideOf.has(o)) { const b = (o.isMesh || o.name === 'mini') && !/pigeon/.test(o.name) ? new THREE.Box3().setFromObject(o) : null; sideOf.set(o, !b || b.isEmpty() ? 3 : b.max.z < 6 ? 1 : b.min.z > 6 ? 2 : 3); } return sideOf.get(o); };
+  const sideOf = new Map(), side = o => { if (o.name === 'mini') { const q = o.position; return q.x < BLD.x0 + 2.5 || q.x > BLD.x1 - 2.5 ? 3 : q.z < 6 ? 1 : 2; } // машина ездит: сторона по месту, у торцов обе
+    if (!sideOf.has(o)) { const b = o.isMesh && !/pigeon/.test(o.name) ? new THREE.Box3().setFromObject(o) : null; sideOf.set(o, !b || b.isEmpty() ? 3 : b.max.z < 6 ? 1 : b.min.z > 6 ? 2 : 3); } return sideOf.get(o); };
   const lookRooms = () => { const at = mode === 'flat' && roomAt(camera.position); eyeSee = at ? flood(at, q => SOLID.includes(q.id) && U.uDoor.value[PORTALS.indexOf(q)] <= .01) : -1;
     ctx.eyeIn = !!at && at.id !== 'balcony'; // из комнат машина видна через два стекла: mini.js берёт лёгкую модель
     yard2 = eyeSee === -1 || eyeSee >> roomIndex('stair') & 1 ? 3 : WB3.reduce((m, [r, b, s]) => meet(part[r], onScreen(b)) ? m | s : m, eyeSee >> roomIndex('balcony') & 1); };
@@ -462,15 +464,15 @@ export default function (ctx) {
       U.uWinL.value[i].copy(winN);
       const c = cellAt[roomIndex(o.win)]; sunSpot(o, i, c, sunI * Math.max(facing, 0) * A * bal); got[c.idx] += A * bal * ((winN.r + winN.g + winN.b) / 3 + .5 * sunI * Math.max(facing, 0)) / c.S; });
     // днём в большой комнате без солнца глаз привыкает к полумраку; там, где солнце или горит люстра, поправки нет
-    ctx.lightGot = got; eyeOf.fill(1); sunny.forEach(i => { eyeOf[i] = 1 + (EYE[litRooms[i].id] ?? .30) * dayK * (1 - sst(got[i], GOT[0], GOT[1])) * (lights.some(l => l.kind === 'ceil' && l.room === i && isOn(l)) ? .3 : 1); eyeOf[i] *= 1 - .18 * dayK * sst(got[i], .12, .175); }); // и прикрывается там, где света много: белая кухня после полудня
+    ctx.lightGot = got; eyeOf.fill(1); sunny.forEach(i => { eyeOf[i] = 1 + (EYE[litRooms[i].id] ?? .42) * dayK * (1 - sst(got[i], GOT[0], GOT[1])) * (lights.some(l => l.kind === 'ceil' && l.room === i && isOn(l)) ? .3 : 1); eyeOf[i] *= 1 - .18 * dayK * sst(got[i], .12, .175); }); // и прикрывается там, где света много: белая кухня после полудня
     // под люстрой на белой кухне глаз прикрывается, и комната за дверью уходит в полумрак
-    if (lights.some(l => l.kind === 'ceil' && l.room === iKit && isOn(l))) eyeOf[iKit] *= lerp(.84, 1, dayK);
+    if (lights.some(l => l.kind === 'ceil' && l.room === iKit && isOn(l))) eyeOf[iKit] *= lerp(.74, 1, dayK);
     // источники
     reachRooms();
     // подъезд: плафоны горят, когда темнеет
     const sk = 1 - sst(K.e, .7, 2.2); U.uStair.value.copy(STC).multiplyScalar(1.15 * sk); globes.material.color.set('#d9d3c4').multiplyScalar(.55).lerp(tmp.copy(STC).multiplyScalar(3.2), sk);
     pool.length = 0; let stairL = [0, 0, 0], balL = [0, 0, 0];
-    lights.forEach((l, i) => { const p = l.lvl * l.o.power * (l.kind === 'ceil' ? CEILP : 1) * (sunny.has(l.room) ? 1 - .72 * dayK * (1 - .35 * ov) : 1), r = l.col.r * p * tint.x, g = l.col.g * p, b = l.col.b * p * tint.z;
+    lights.forEach((l, i) => { const p = l.lvl * l.o.power * (l.kind === 'ceil' ? CEILP * (l.room === iKit ? lerp(1.2, 1, dayK) : 1) : 1) * (sunny.has(l.room) ? 1 - .72 * dayK * (1 - .35 * ov) : 1), r = l.col.r * p * tint.x, g = l.col.g * p, b = l.col.b * p * tint.z;
       if (i < LAMPS.length) U.uLampC.value[i].setRGB(r, g, b);
       if (p < .002) return;
       pool.push([l.pos.x, l.pos.y, l.pos.z, l.o.half ?? 0, r, g, b, l.o.size ?? .25, l.slot + (l.o.shade ? 4 : 0), l.room, vivid(l) ? 0 : 1]);
@@ -478,7 +480,9 @@ export default function (ctx) {
     for (const p of spots) if (p.on) pool.push([p.x, p.y, p.z, .3, p.c[0], p.c[1], p.c[2], .55, 0, p.room, 1, 1]);
     pooled = -1;
     // балкон и лестница почти снаружи: их уровень задан небом
-    const amb = U.uAmb.value, balA = [K.win.r, K.win.g, K.win.b].map((v, k) => v * e * .20 + [sunC.r, sunC.g, sunC.b][k] * sunI * .035 + balL[k]);
+    const pinkB = (lights.find(l => l.kind === 'mag')?.lvl ?? 0) * (1 - dayK), PINKB = [.075, .024, .050]; // розовая лампа общей светит на балкон через окно
+    uPink.value.setRGB(...PINKW).multiplyScalar(pinkB * (state.brightness ?? 1));
+    const amb = U.uAmb.value, balA = [K.win.r, K.win.g, K.win.b].map((v, k) => v * e * .20 + [sunC.r, sunC.g, sunC.b][k] * sunI * .035 + balL[k] + pinkB * PINKB[k]);
     const stA = [K.win.r, K.win.g, K.win.b].map((v, k) => v * (e * .10 + .02) + stairL[k] + U.uStair.value.toArray()[k] * .13);
     const fix = { [iBal]: balA, [iStair]: stA };
     const solve = clean => { for (let it = 0; it < 14; it++) for (const c of cells) for (let k = 0; k < 3; k++) {
@@ -505,7 +509,7 @@ export default function (ctx) {
     if (mode === 'house') { const k = 1 + 2.2 * (1 - dayK); for (const l of pool) if (l[9] !== iStair) { const g = l[10] ? k : 1 + (k - 1) * 2.2, cool = l[10] && l[9] === iKit; for (let q = 4; q < 7; q++) l[q] *= g * (cool ? COOL[q - 4] : 1); } for (const c of cells) if (c.idx !== iStair) { const a = amb[c.idx].multiplyScalar(lerp(1, c.V[0] > .001 ? k * 2 : k, .6)); if (c.idx === iKit) { const n = 1 - dayK; a.r *= lerp(1, COOL[0], n); a.b *= lerp(1, COOL[2], n); } } PARTS.forEach(p => amb[p.i].copy(amb[p.main]));
       const n = 1 - dayK, b = amb[iBal]; b.r += .075 * n + balL[0] * 3 * n; b.g += .047 * n + balL[1] * 3 * n; b.b += .020 * n + balL[2] * 3 * n; if (state.magenta) { b.r += .05 * n; b.b += .05 * n; } } // фонарь двора снизу и розовый свет из общей на балконе
     for (const l of pool) { const f = wb[l[9]]; if (f && l[10]) for (let k = 0; k < 3; k++) l[4 + k] *= f[k]; }
-    const br = clamp(state.brightness ?? 1, .3, 2); expIn = K.inn * lerp(1.77, 1.9, dayK) * br * (1 + .12 * ov); expOut = K.out * lerp(1, 1.3, dayK) * .92 * br * (1 + .15 * ov);
+    const br = clamp(state.brightness ?? 1, .3, 2); expIn = K.inn * lerp(1.66, 1.68, dayK) * br * (1 + .12 * ov); expOut = K.out * lerp(1, 1.3, dayK) * .92 * br * (1 + .15 * ov);
   }
 
   // ---------- карта теней: плотно по квартире, по подъезду или по всему дому ----------
@@ -545,7 +549,7 @@ export default function (ctx) {
 
   // ---------- кадр ----------
   const baker = makeBaker(ctx, lights), post = makePost(ctx, { sun: sunA, rooms: lookRooms, draw: drawScene, inside: () => mode === 'flat', view: () => viewK, dens: () => clamp(state.haze ?? .6, 0, 1) * .085 });
-  let baked = false, bakeQ = '', leafy = false; const leafOnce = () => { if (!leafy) { leafy = true; leaves(); sorted(); } }; ctx.lightBaked = false;
+  let baked = false, bakeQ = '', leafy = false; const leafOnce = () => { if (!leafy) { leafy = true; leaves(); pinkBalcony(); sorted(); } }; ctx.lightBaked = false;
   ctx.rebakeLight = () => { baked = false; };   // если мебель переставили
   const level = () => { const low = ctx.quality === 'low', t = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; setLite(low);
     if (renderer.shadowMap.type !== t) { renderer.shadowMap.type = t; scene.traverse(o => { if (o.material) for (const m of [o.material].flat()) m.needsUpdate = true; }); renderer.shadowMap.needsUpdate = true; } pooled = -1; };
@@ -553,7 +557,11 @@ export default function (ctx) {
   // Смена качества пересобирает все шейдеры. Чтобы игра не вставала, ui.js сначала зовёт это и ждёт: нужный вариант соберётся в фоне
   ctx.prepareQuality = async q => { const low = q === 'low'; if (low === (ctx.quality === 'low') || !ctx.precompile) return; const t = renderer.shadowMap.type, need = renderer.shadowMap.needsUpdate;
     let done; setLite(low); renderer.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; try { done = ctx.precompile(scene, low); } finally { setLite(!low); renderer.shadowMap.type = t; renderer.shadowMap.needsUpdate = need; } await done; };
-  ctx.on('resize', () => { if (!ctx.ready) { leafOnce(); baker.prep(ctx.quality); post.prep(ctx.quality); } }); // main.js зовёт resize, когда все модули загружены и ui.js уже выбрал качество, а обложка ещё закрыта
+  // Свет печём ещё под обложкой, по таймеру: запекание по кадрам на медленной машине шло 10 секунд, и всё это время комната была плоской.
+  // Не успели до открытия: renderFrame допечёт порциями, а до конца видно приближение (roughBake в materials.js)
+  const early = () => { if (baked) return; baked = true; bakeQ = ctx.quality; baker.start(bakeQ);
+    const go = () => { if (ctx.ready || !baked || ctx.lightBaked !== false) return; if (baker.run(4)) setTimeout(go, 12); else { dirty = true; step(0); } }; go(); };
+  ctx.on('resize', () => { if (!ctx.ready) { leafOnce(); baker.prep(ctx.quality); post.prep(ctx.quality); early(); } }); // main.js зовёт resize, когда все модули загружены и ui.js уже выбрал качество, а обложка ещё закрыта
   ctx.on('quality', () => { if (bakeQ === 'low' && ctx.quality !== 'low') baked = false; });
   let bt = 0, bn = 1; // порция запекания подстраивается под длину кадра
   const portion = () => { const n = performance.now(), d = n - bt; bt = n; return bn = clamp(bn * (d < 22 ? 1.3 : d > 32 ? .6 : 1), .5, 10); };
@@ -563,6 +571,13 @@ export default function (ctx) {
     if (ctx.lightBaked === false && !baker.run(portion())) dirty = true, step(0);
     post(); };
 
+  // рамы, кирпич и вагонка балкона (shell.js) комнатного света не знают: розовый отсвет из окна общей добавляем им здесь
+  const pinkBalcony = () => scene.traverse(o => { const m = o.material; if (!m || !['shell:frame', 'shell:brick', 'shell:slat'].includes(o.name) || seen.has(m)) return; seen.add(m); const W = U.uWinP.value[windowsLit.findIndex(w => w.win === 'common')], base = m.onBeforeCompile, key = o.name + ':pink';
+    m.onBeforeCompile = (q, r) => { base.call(m, q, r); q.uniforms.uPink = uPink;
+      q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPk, vPn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPk=(modelMatrix*vec4(position,1.)).xyz; vPn=normal;');
+      q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPk, vPn; uniform vec3 uPink;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if(uPink.r>.0005&&vPk.z<.01&&!(vPn.z<-.5&&vPk.z<${(BALCONY.z0 + .02).toFixed(3)})){ vec3 d=vec3(${W.x.toFixed(3)},${W.y.toFixed(3)},.05)-vPk; float k=dot(d,d); totalEmissiveRadiance+=diffuseColor.rgb*uPink*((max(dot(normalize(vPn),d)*inversesqrt(k),0.)+.22)/(k+.5)); }`); };
+    m.customProgramCacheKey = () => key; m.needsUpdate = true; });
   // листва насквозь: крона против солнца светится жёлто-зелёным
   const seen = new Set();
   function leaves() { scene.traverse(o => { const m = o.material; if (o.isInstancedMesh && o.castShadow && m.isMeshLambertMaterial) { o.computeBoundingBox(); if (o.boundingBox.max.x - o.boundingBox.min.x > 20) yard.push(o); } if (m?.isMeshLambertMaterial && m.alphaTest && m.side === THREE.DoubleSide) ctx.litLeaves(m); }); }
