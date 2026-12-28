@@ -520,7 +520,7 @@ export default function (ctx) {
   };
   const inBox = (b, p, m) => p.x > b[0] - m && p.x < b[3] + m && p.y > b[1] - m && p.y < b[4] + m && p.z > b[2] - m && p.z < b[5] + m;
   const M = new THREE.Matrix4(), v = new THREE.Vector3(), O = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), cen = new THREE.Vector3();
-  const sizeA = () => ctx.quality === 'low' || LEAN ? 1024 : 2048, sizeB = () => ctx.quality === 'low' ? 1024 : ctx.quality === 'medium' || LEAN ? 2048 : 4096;
+  const sizeA = () => ctx.quality === 'low' || LEAN ? 1024 : 2048, sizeB = () => ctx.quality === 'low' ? 1024 : LEAN ? ctx.quality === 'medium' ? 1536 : 2048 : ctx.quality === 'medium' ? 2048 : 4096;
   // деревья солнце квартиры не закрывают: внутри они в карту теней не идут
   const yard = [];
   // Две карты теней: A комнаты, B двор и дом. Обе стоят, пока ничего не изменилось. ctx.shadowsDirty() внутри обновляет A, снаружи B,

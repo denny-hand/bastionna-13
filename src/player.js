@@ -24,7 +24,8 @@ export default function (ctx) {
   const p = ctx.player = {
     x: HOME.x, y: YF, z: HOME.z, yaw: 0, pitch: -0.04, vy: 0, grounded: true, speed: 0,
     active: false, paused: false,          // active: вошли в квартиру; paused: открыта панель
-    bob: true, sens: 1, touch: false, target: null,
+    bob: true, sens: 1, turn: true,       // turn: камера крутится, пока палец отведён и держит
+    touch: false, target: null,
     third: false,                         // V: вид со спины; нужна фигура ctx.heroFigure = { root, update(dt, { speed, grounded, crouch }) }
     crouch: 0,                            // 0..1: глаза плавно опускаются с 1.68 до 0.85 м (лаз в заборе); столкновения те же
     stick: { id: null, x0: 0, y0: 0, x: 0, y: 0 },
@@ -302,6 +303,16 @@ export default function (ctx) {
     p.yaw -= push(mouse.x, innerWidth) * 2.6 * p.sens * dt;
     p.pitch = Math.max(-1.5, Math.min(1.5, p.pitch - push(mouse.y, innerHeight) * 1.3 * p.sens * dt));
   }
+  // Палец увели в сторону и держим: камера поворачивает сама, чем дальше, тем быстрее. Отпустили или вернули палец: стоит.
+  const HOLD = 36, FULL = 110;             // px: мёртвая зона и полная скорость
+  function keepTurning(dt) {
+    if (!p.turn || !p.active || p.paused) return;
+    for (const l of looks.values()) {
+      l.x0 = Math.max(l.x - FULL, Math.min(l.x + FULL, l.x0)); // точка отсчёта тянется за пальцем, поэтому назад долго вести не надо
+      const o = l.x - l.x0, a = clamp01((Math.abs(o) - HOLD) / (FULL - HOLD));
+      p.yaw -= Math.sign(o) * a * (.4 + .6 * a) * 2.7 * p.sens * dt;
+    }
+  }
   const tap = d => { if (!p.tap?.() && !(d.touch && poke(d.x, d.y))) ctx.emit('click', d); }; // p.tap: реплика забирает щелчок себе
   // щелчок мышью: если захват слетел, первый щелчок его возвращает, остальные выбирают предмет под прицелом
   el.addEventListener('click', e => {
@@ -320,13 +331,13 @@ export default function (ctx) {
     try { el.setPointerCapture(e.pointerId); } catch { /* указатель уже отпущен */ }
     if (p.stick.id === null && e.clientX < innerWidth / 2) {
       Object.assign(p.stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 });
-    } else if (!looks.size) looks.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+    } else if (!looks.size) looks.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, t: e.timeStamp });
   });
   // палец лёг на кнопку поверх картинки (прыжок): дальше им же можно осматриваться
   p.grab = e => {
     if (!p.active || p.paused || looks.size || e.pointerType === 'mouse') return;
     try { el.setPointerCapture(e.pointerId); } catch { return; }
-    looks.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+    looks.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, t: e.timeStamp });
   };
   el.addEventListener('pointermove', e => {
     const s = p.stick, l = looks.get(e.pointerId);
@@ -493,7 +504,7 @@ export default function (ctx) {
     vx = vz = phase = sway = stuck = p.speed = 0; eyeY = p.y; if (ctx.heroFigure) ctx.heroFigure.root.visible = false; turnY = p.yaw; back = 0; face = null;
   }
   function update(dt) {
-    time += dt; edge(dt);
+    time += dt; edge(dt); keepTurning(dt);
     const bare = freeLook(); if (bare !== hidden) document.body.classList.toggle('bare', hidden = bare); // прячем курсор
     if (p.ride) drive(dt);
     if (p.ride) return;

@@ -7,7 +7,7 @@ const ICON = {
   plan: svg('M4 3h16v18H4zM4 12h7M15 12h5M11 3v4M11 10v11'),
   photo: svg('M3 7h4l2-3h6l2 3h4v13H3zM12 9.5a3.7 3.7 0 1 0 0 7.4a3.7 3.7 0 0 0 0-7.4'),
   view: svg('M12 3.2a2.9 2.9 0 1 0 0 5.8a2.9 2.9 0 0 0 0-5.8M5.5 20c0-5 2.6-8 6.5-8s6.5 3 6.5 8'),
-  jump: svg('M12 20V5M5.5 11.5L12 5l6.5 6.5'),
+  jump: svg('M13.6 2.6a1.9 1.9 0 1 0 0 3.8a1.9 1.9 0 0 0 0-3.8M5.5 6.5L11.500 9.500L17.500 7M11.500 9.500L11 14L15.500 15L14 19M11 14L7.500 15.500L6 12.500M5 22h14'),
   set: svg('M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 0 0 0-4.4M9 14.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 0 0 0-4.4'),
   menu: svg('M4 7h16M4 12h16M4 17h16'),
   close: svg('M5 5l14 14M19 5L5 19'),
@@ -22,18 +22,20 @@ export default function (ctx) {
 
   // ---------- сохранённые настройки ----------
   const PACE = { stop: 0, normal: 1 / 120, fast: 1 / 30 }; // игровых часов в секунду: обычно минута за 2 секунды, сутки за 48 минут
-  const opts = { pace: 'normal', quality: 'mid', sens: 1, bob: true, been: false, patrol: true, raids: true, hero: state.hero }; // been: уже был в квартире
+  const opts = { pace: 'normal', quality: 'mid', sens: 1, bob: true, turn: true, been: false, patrol: true, raids: true, hero: state.hero }; // been: уже был в квартире
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* хранилище закрыто */ }
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : undefined;
-  // На телефоне начинаем с Low: Medium не влезает в память многих телефонов. Выбор, сделанный руками, помним (picked).
-  const lean = !!ctx.lean; opts.picked = saved.picked === true; if (lean) opts.quality = 'low';
+  // На телефоне начинаем с Medium: лучи и свечение. Слабый телефон (мало памяти) получает Low. Выбор, сделанный руками, помним (picked).
+  const lean = !!ctx.lean; opts.picked = saved.picked === true; if (lean) opts.quality = navigator.deviceMemory < 4 || saved.weak ? 'low' : 'mid';
   if (['low', 'mid', 'high'].includes(saved.quality) && (!lean || opts.picked)) opts.quality = saved.quality;
   // Прошлый раз оборвался сам: вкладку убил браузер или пропала графика. Свежую запись предлагаем продолжить.
   // bg: оборвалось в фоне, это обычное дело; иначе не хватило памяти, поэтому дальше самая лёгкая картинка.
   let back = null; try { back = JSON.parse(localStorage.getItem(RUN)); localStorage.removeItem(RUN); } catch { /* закрыто */ }
   if (!back || ![back.x, back.y, back.z, back.yaw, back.pitch, back.t].every(Number.isFinite) || Date.now() - back.t > 18e5 || ctx.query.has('place')) back = null;
-  const frail = lean && !!back && !back.bg; if (frail) { opts.quality = 'low'; opts.picked = false; }
+  const frail = lean && !!back && !back.bg; if (frail) { opts.quality = 'low'; opts.picked = false; opts.weak = true; } else if (saved.weak === true) opts.weak = true;
+  opts.taught = saved.taught === true;
+  if (typeof saved.turn === 'boolean') opts.turn = saved.turn;
   opts.sens = num(saved.sens, 0.3, 2.5) ?? 1;
   if (typeof saved.bob === 'boolean') opts.bob = saved.bob;
   opts.been = saved.been === true;
@@ -61,7 +63,7 @@ export default function (ctx) {
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => {
     try { localStorage.setItem(KEY, JSON.stringify({ ...opts, sound: { v: 2, on: snd().on, ambience: snd().ambience, music: snd().music, effects: snd().effects }, hour: state.hour, warmth: state.warmth, brightness: state.brightness, clouds: state.clouds, haze: state.haze })); } catch { /* не страшно */ }
   }, 300); };
-  p.sens = opts.sens; p.bob = opts.bob;
+  p.sens = opts.sens; p.bob = opts.bob; p.turn = opts.turn;
 
   // ---------- разметка ----------
   document.body.insertAdjacentHTML('beforeend', `
@@ -75,10 +77,10 @@ export default function (ctx) {
       <button type="button" data-do="photo" title="Take a photo (P)" aria-label="Take a photo">${ICON.photo}</button>
       <button type="button" data-do="set" title="Settings (O)" aria-label="Settings">${ICON.set}</button>
     </div>
-    <button id="jump" type="button" class="for-touch" aria-label="Jump">${ICON.jump}</button>
+    <button id="jump" type="button" class="for-touch" aria-label="Jump">${ICON.jump}<span>Jump</span></button>
     <button id="brake" type="button" class="for-touch">Brake</button>
     <div id="stick" class="for-touch"><b></b></div>
-    <div id="tip" class="for-mouse">Move the mouse to look around. Near the screen edge you keep turning</div>
+    <div id="tip">Move the mouse to look around. Near the screen edge you keep turning</div>
     <button id="ask" type="button" hidden></button>
     <section id="talk" lang="ru" role="group" aria-live="polite" hidden><ol></ol><div></div></section>
   </div>
@@ -109,6 +111,7 @@ export default function (ctx) {
       <fieldset class="row"><legend>Picture quality</legend><div class="chips" id="quality">
         <button type="button" data-q="low">Low</button><button type="button" data-q="mid">Medium</button><button type="button" data-q="high">High</button></div></fieldset>
       <div class="row"><label for="sens">Look sensitivity</label><input id="sens" type="range" min="0.3" max="2.5" step="0.05"></div>
+      <label class="check for-touch"><input id="turn" type="checkbox">Keep turning while I hold</label>
       <label class="check"><input id="bob" type="checkbox">Head bob when walking</label>
       <label class="check"><input id="patrol" type="checkbox">Patrol</label>
       <label class="check"><input id="raids" type="checkbox">Air raid alerts</label>
@@ -144,7 +147,7 @@ export default function (ctx) {
   // (телефон в режиме экономии держит 30 кадров сам), возвращаем разрешение и ждём минуту.
   let preparing = false;
   const ease = async () => { preparing = true; const n = level - 1, q = opts.quality; try { await ctx.prepareQuality?.(LEVELS[n]); } catch {} preparing = false; if (q === opts.quality && level === n + 1) { scale = Math.max(scale, .82); setLevel(n); fitRatio(); } };
-  let last = 0;
+  let last = 0, crawl = 0;
   function watch(now) {
     const ms = now - last; last = now;
     if (ms > 250 || document.hidden || document.body.classList.contains('shooting')) { frames = []; return; }
@@ -153,6 +156,7 @@ export default function (ctx) {
     if (frames.length < 40 || frames.reduce((a, b) => a + b, 0) < 1800) return;
     const avg = [...frames].sort((a, b) => a - b)[frames.length >> 1]; frames = [];
     const canDrop = scale > 0.6 && ratio() > 0.6;
+    if (lean && level > 0 && avg > 42 && !canDrop && ++crawl === 2) ctx.hint?.('Running slowly? Menu, Settings, Low', 7);
     if (trial) {
       if (avg < trial.ms * 0.92) trial = null;
       else if (trial.n >= 3 || !canDrop) { scale = trial.scale; trial = null; calm = now + 60000; fitRatio(); return; }
@@ -169,7 +173,7 @@ export default function (ctx) {
   function sync() {
     for (const k of ['hour', 'warmth', 'brightness', 'haze']) if (document.activeElement !== $(k) || +$(k).value !== state[k]) $(k).value = state[k];
     $('hourOut').textContent = time(state.hour); $('hour').setAttribute('aria-valuetext', time(state.hour));
-    $('sens').value = opts.sens; $('bob').checked = opts.bob; $('patrol').checked = state.patrol !== false; $('raids').checked = state.raids !== false; $('snd').checked = snd().on; for (const k in LOUD) { $(k).value = snd()[k]; $(k).disabled = !snd().on; }
+    $('sens').value = opts.sens; $('bob').checked = opts.bob; $('turn').checked = opts.turn; $('patrol').checked = state.patrol !== false; $('raids').checked = state.raids !== false; $('snd').checked = snd().on; for (const k in LOUD) { $(k).value = snd()[k]; $(k).disabled = !snd().on; }
     for (const b of $('presets').children) b.setAttribute('aria-pressed', b.dataset.id === String(state.preset));
     for (const b of $('pace').children) b.setAttribute('aria-pressed', PACE[b.dataset.pace] === state.pace);
     for (const b of $('quality').children) b.setAttribute('aria-pressed', b.dataset.q === opts.quality);
@@ -179,6 +183,7 @@ export default function (ctx) {
   for (const k of ['hour', 'warmth', 'brightness', 'haze']) $(k).addEventListener('input', e => { state[k] = +e.target.value; $('hourOut').textContent = time(state.hour); changed(); });
   $('sens').addEventListener('input', e => { p.sens = opts.sens = +e.target.value; save(); });
   $('bob').addEventListener('change', e => { p.bob = opts.bob = e.target.checked; save(); });
+  $('turn').addEventListener('change', e => { p.turn = opts.turn = e.target.checked; save(); });
   $('raids').addEventListener('change', e => { state.raids = opts.raids = e.target.checked; save(); });
   $('patrol').addEventListener('change', e => { state.patrol = opts.patrol = e.target.checked; save(); });
   $('snd').addEventListener('change', e => { snd().on = e.target.checked; ctx.emit('sound'); });
@@ -186,7 +191,7 @@ export default function (ctx) {
   ctx.on('sound', () => { if (!setBox.hidden) sync(); save(); }); // сюда же приходит клавиша N из sound.js
   $('pace').addEventListener('click', e => { const k = e.target.dataset.pace; if (k) { state.pace = PACE[opts.pace = k]; sync(); save(); } });
   ctx.on('room', on => { if (!on) state.pace = PACE[opts.pace]; });   // в комнате ход времени общий, дома снова свой
-  $('quality').addEventListener('click', e => { const q = e.target.dataset.q; if (q) { opts.picked = true; setQuality(q); sync(); save(); } });
+  $('quality').addEventListener('click', e => { const q = e.target.dataset.q; if (q) { opts.picked = true; delete opts.weak; setQuality(q); sync(); save(); } });
   ctx.on('state', () => { if (!setBox.hidden) sync(); save(); });
 
   // пресеты света: массив [{id,name}] или словарь {id: {name}}
@@ -534,6 +539,7 @@ export default function (ctx) {
     p.active = true; p.touch = root.classList.contains('touch');
     if (to) { p.touch = true; p.warp(to.x, to.y, to.z, to.yaw, to.pitch); }
     p.tall(); cover.classList.add('gone'); hud.hidden = false; enter.blur(); p.lock();
+    if (p.touch && !opts.taught) { opts.taught = true; save(); setTimeout(() => p.active && hint('Left thumb walks, right thumb looks around. Hold it aside to keep turning', 7), 1600); }
     inT = [setTimeout(() => { cover.hidden = true; }, 950), setTimeout(() => { here = null; }, 900)];
   }
   function goOut() {                        // обратно на обложку: снова угол дома, путь с начала
