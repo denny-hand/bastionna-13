@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Пробный запуск: открывает игру в невидимом Chrome, входит, заходит во все локации друзей и смотрит, нет ли ошибок.
 python3 tools/smoke.py [путь к Chrome]"""
-import http.server, json, pathlib, shutil, subprocess, sys, tempfile, threading
+import http.server, json, os, pathlib, shutil, subprocess, sys, tempfile, threading
+if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf-8'); sys.stderr.reconfigure(encoding='utf-8')  # Windows
 root = pathlib.Path(__file__).resolve().parent.parent
 MAC = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-chrome = sys.argv[1] if len(sys.argv) > 1 else shutil.which('google-chrome') or shutil.which('chromium') or (MAC if pathlib.Path(MAC).exists() else None)
+chrome = sys.argv[1] if len(sys.argv) > 1 else shutil.which('google-chrome') or shutil.which('chromium') or next((p for p in [MAC, *(os.path.join(os.environ.get(v, ''), 'Google/Chrome/Application/chrome.exe') for v in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA'))] if pathlib.Path(p).is_file()), None)
 if not chrome: sys.exit('Chrome не найден: python3 tools/smoke.py "путь к Chrome"')
 # Python для Intel на новом Mac запускает и Chrome через эмуляцию, а это раз в десять медленнее
 ARM = ['arch', '-arm64'] if sys.platform == 'darwin' and subprocess.run(['sysctl', '-n', 'hw.optional.arm64'], capture_output=True, text=True).stdout.strip() == '1' else []
@@ -28,11 +29,12 @@ SPY = """<script>
 LIMIT = int(sys.argv[2]) if len(sys.argv) > 2 else 240  # секунд; на GitHub нет видеокарты, там медленнее
 result, done = {}, threading.Event()
 class H(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.js': 'text/javascript', '.webp': 'image/webp', '.svg': 'image/svg+xml'}
     def __init__(self, *a, **k): super().__init__(*a, directory=str(root), **k)
     def log_message(self, *a): pass
     def do_GET(self):
         if self.path.split('?')[0] != '/': return super().do_GET()
-        b = (root / 'index.html').read_text().replace('<head>', '<head>' + SPY, 1).encode()
+        b = (root / 'index.html').read_text(encoding='utf-8').replace('<head>', '<head>' + SPY, 1).encode()
         self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_POST(self):
         result.update(json.loads(self.rfile.read(int(self.headers['Content-Length'])))); self.send_response(204); self.end_headers()
