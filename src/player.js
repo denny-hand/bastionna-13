@@ -517,7 +517,7 @@ export default function (ctx) {
     const side = Math.cos(phase) * 0.009 * sway, lift = Math.sin(phase * 2) * 0.014 * sway;
     const n = Math.ceil(dt / 0.008); for (let i = 0; i < n; i++) { dipV += (-dip * (soft ? 160 : 260) - dipV * (soft ? 9 : 26)) * dt / n; dip += dipV * dt / n; }
     dip = Math.max(-0.22, Math.min(0.08, dip)); // мягкое приземление, на кровати покачнёмся
-    { const w = 9, to = Math.max(0, Math.min(1, p.crouch || 0)), e = Math.exp(-w * dt), d = duck - to, q = (duckV + w * d) * dt; duck = to + (d + q) * e; duckV = (duckV - w * q) * e; } // пружина без отскока: мягкие начало и конец
+    { const w = 9, to = Math.max(0, Math.min(p.sit?.seat.lie ? 2 : 1, p.crouch || 0)), e = Math.exp(-w * dt), d = duck - to, q = (duckV + w * d) * dt; duck = to + (d + q) * e; duckV = (duckV - w * q) * e; } // пружина без отскока: мягкие начало и конец
     const eye = Math.min(eyeY + EYE - (EYE - 0.85) * duck + lift + dip, roof(p.x, p.z) - 0.1); // на высокой мебели пригибаемся под потолком
     camera.position.set(p.x + side * cs, eye, p.z - side * sn);
     film = p.active ? Math.max(0, film - dt / 1.8) : 1;

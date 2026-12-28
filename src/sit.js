@@ -36,7 +36,9 @@ export default function sit(ctx) {
   const stand = { pos: V(), label: () => 'Stand up', act: () => p.sit?.up() };
   function down(s) { if (p.sit || busy(s)) return; const from = { x: p.x, y: p.y, z: p.z }, H = p.height ?? 1.75, eye = s.h + .79 * H / 1.75, E = ctx.heroes?.[ctx.state.hero]?.eye ?? H - .12;
     const q = p.sit = { seat: s, yaw: s.yaw, h: s.h, fz: s.fz, fy: s.fy, k: 0, to: 1, from, stand: null, up }; p.crouch = cl((E - eye) / (E - .85));
-    p.move({ x: s.x, y: s.y, z: s.z, duration: .85, hold: true, sit: true }).then(ok => { if (ok && p.sit === q) { q.stand = stand; if (!told) { told = true; ctx.hint?.(p.touch ? 'Move to stand up' : 'F light a cigarette, move to stand up', 5); } } }); ctx.sound?.play?.('cloth', { pos: [s.x, s.y + .4, s.z], gain: .12 }); }
+    if (s.lie) p.crouch = (E - .34) / (E - .85); p.move({ x: s.x, y: s.y, z: s.z, duration: s.lie ? 1.1 : .85, hold: true, sit: true }).then(ok => { if (ok && p.sit === q) { q.stand = stand; if (!told) { told = true; ctx.hint?.(p.touch ? 'Move to stand up' : 'F light a cigarette, move to stand up', 5); } } }); ctx.sound?.play?.('cloth', { pos: [s.x, s.y + .4, s.z], gain: .12 }); }
+  // прилечь там, где стоишь (комната, Тамара)
+  function nap() { if (p.sit || p.ride || !p.grounded || !p.active) return; down({ x: p.x, y: p.y, z: p.z, yaw: p.yaw + PI, h: .1, fz: .48, lie: 1 }); }
   let told = false;
   function up() { const q = p.sit; if (!q || !q.to || !q.stand) return; q.to = 0; q.stand = null; const s = q.seat; let t = null; for (const d of [.5, .62, .75, .88]) { const g = front(s, d); if (p.free(g.x, g.z, s.y)) { t = { ...g, y: s.y }; break; } } t ??= q.from; p.crouch = 0;
     p.move({ ...t, duration: .7, sit: true }).then(() => { if (p.sit === q) p.sit = null; }); }
@@ -54,13 +56,13 @@ export default function sit(ctx) {
   const map = new THREE.CanvasTexture(cv), puffs = Array.from({ length: 9 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: '#cfd2d6', transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; s.t = 9; s.v = V(); s.name = 'smoke:puff'; scene.add(s); return s; });
   const f = V(), r = V(), u = V(); let gardenT = 0, n = 0, gap = 0;
   ctx.updaters.push(dt => { if (dt <= 0) return; if ((gardenT -= dt) < 0) { gardenT = .4; garden(); for (const s of list) s.live?.(); }
-    const q = p.sit; if (q) { const to = q.to ? 1 : 0, was = q.k; q.k = cl(q.k + (to ? dt / .85 : -dt / .7)); if (q.k < 1 && to) { const e = 1 - exp(-dt * 5); p.yaw += wrap(q.yaw + PI - p.yaw) * e; p.pitch += (-.06 - p.pitch) * e; } if (q.stand) { camera.getWorldDirection(f); stand.pos.copy(camera.position).addScaledVector(f, .6); } if (was && !p.active) q.k = to; }
+    const q = p.sit; if (q) { const to = q.to ? 1 : 0, was = q.k; q.k = cl(q.k + (to ? dt / .85 : -dt / .7)); if (q.k < 1 && to) { const e = 1 - exp(-dt * 5); p.yaw += wrap(q.yaw + PI - p.yaw) * e; p.pitch += ((q.seat.lie ? .22 : -.06) - p.pitch) * e; } if (q.stand) { camera.getWorldDirection(f); stand.pos.copy(camera.position).addScaledVector(f, .6); } if (was && !p.active) q.k = to; }
     const show = p.active && !!q?.to || p.smoking; if (btn.hidden === show) btn.hidden = !show;
     if (p.smoking && ((burn -= dt) < 0 || !p.active)) smoke(false);
     const mine = p.smoking && p.active && !p.third && !p.ride && !p.pauses?.has('peephole') && !p.pauses?.has('patrol'); cig.visible = mine;
     if (mine) { camera.updateMatrixWorld(); camera.getWorldDirection(f); r.setFromMatrixColumn(camera.matrixWorld, 0); u.setFromMatrixColumn(camera.matrixWorld, 1); cig.position.copy(camera.position).addScaledVector(f, .075).addScaledVector(u, -.069).addScaledVector(r, .008); cig.quaternion.copy(camera.quaternion); const c = puffT; mats[2].color.setHSL(.045, 1, c < 1.1 && c > .3 ? .66 : .45);
       if ((puffT -= dt) < 0) { puffT = 5 + Math.random() * 3; n = 6; } if (n && puffT > 0) { const s = puffs.find(s => s.t > 2.6); if (s && (gap -= dt) < 0) { gap = .11; n--; s.t = 0; s.position.copy(camera.position).addScaledVector(f, .22).addScaledVector(u, -.075); s.v.copy(f).multiplyScalar(.55 + Math.random() * .25).addScaledVector(r, (Math.random() - .5) * .16).addScaledVector(u, .02 + Math.random() * .08); } } }
     for (const s of puffs) { if (s.t > 2.6) { s.visible = false; continue; } s.t += dt; s.v.multiplyScalar(exp(-dt * 1.5)); s.v.y += dt * .06; s.position.addScaledVector(s.v, dt); const k = s.t / 2.6; s.visible = !p.third; s.scale.setScalar(.03 + .30 * k); s.material.opacity = .30 * min(1, k * 12) * (1 - k) ** 1.4; } });
-  ctx.sit = { list, at, free, busy, front, down, smoke, add };
+  ctx.sit = { nap, list, at, free, busy, front, down, smoke, add };
   ctx.on('restart', () => { if (p.smoking) smoke(false); });
 }

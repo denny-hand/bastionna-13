@@ -121,7 +121,7 @@ export default async function (ctx) {
   const hero = () => ctx.player && Object.keys(ctx.player).length ? ctx.player : null;
 
   // ---------- комната: бус ведёт хост, идут за ближайшим, кого видно; гости рисуют присланное ----------
-  const HERO = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik'], MODES = ['away', 'drive', 'stop', 'chase', 'wait', 'back'];
+  const HERO = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara'], MODES = ['away', 'drive', 'stop', 'chase', 'wait', 'back'];
   const live = () => ctx.room?.on ? ctx.room : null, crew = () => { const l = [], q = hero(); if (q?.active) l.push(q); for (const o of live()?.others.values() ?? []) if (o.seen && !o.npc) l.push(o); return l; };
   const inCar = o => o === hero() ? !!ctx.drive?.on : o.pose < 0, away = o => inCar(o) || safe(o.x, o.z, o.y); let prey = null, preyT = 0;
   const mine = b => { if (me.mine !== b) { me.mine = b; ctx.emit('patrolMine', b); } };
