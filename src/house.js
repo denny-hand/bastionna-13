@@ -155,6 +155,7 @@ export default async function (ctx) {
   const poly = (a, k) => { let x = a[0], z = a[1]; const o = [[x / k, z / k]]; for (let i = 2; i < a.length; i += 2) o.push([(x += a[i]) / k, (z += a[i + 1]) / k]); return o; };
   const HOMES = DIST.BUILD.map(b => { const p = poly(b.slice(1), 1), X = p.map(q => q[0]), Z = p.map(q => q[1]); return { l: b[0], p, bb: [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)] }; });
   const WAYS = [...DIST.ROADS.map(r => ({ w: r[0] / 10, p: poly(r.slice(1), 10) })).filter(r => r.w !== 13.4), { w: 13.4, p: Array.from({ length: 65 }, (_, i) => [-490 + i * 10, streetZ(-490 + i * 10)]) }];
+  WAYS.push({ w: 3.6, p: [[-471.4, 36.6], [-468.1, 22.1]] }); // съезд в переулок
   const onRoad = (x, z, r) => WAYS.some(q => { for (let i = 1; i < q.p.length; i++) { const [a, b] = q.p[i - 1], dx = q.p[i][0] - a, dz = q.p[i][1] - b, t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - a - dx * t, z - b - dz * t) < q.w / 2 + r * .8) return true; } return false; });
   ctx.district = { homes: HOMES.map(b => b.p), ways: WAYS };
   // Двор у дома 0, за проездом склон вверх, улица спускается к кинотеатру (EU-DEM и контуры OSM, review/yard.md).
@@ -178,9 +179,10 @@ export default async function (ctx) {
   const span = (a, b, st, ...more) => { const o = [...more]; for (let i = 0, n = Math.round((b - a) / st); i <= n; i++) { const v = lerp(a, b, i / n); if (!more.some(m => Math.abs(m - v) < st * .3)) o.push(v); } return o.sort((p, q) => p - q); };
   const GX = [-560, -500, -460, -420, -385, -350, -320, -290, -260, -230, -200, -175, -150, -135, -120, -110, -100, -92, -85, -75, -66, -59, -53, -48, ...span(-44, 58, 2, BLD.x0, BLD.x1, -34, 0), 62, 68, 76, 86, 98, 110, 120, 130, 145, 160, 180, 200, 225, 250, 280, 320, 360, 400, 450, 500, 560];
   const GZ = [-560, -500, -440, -380, -320, -290, -260, -230, -205, -180, -165, -150, -130, -114, -102, -92, -84, -77, -71, -66, ...span(-62, 36, 2, 0, BLD.z1, -9.7, -5.5, -13.6, -13.9, -14.7, -15.7, -16.8, -17.8), 40, 46, 54, 64, 76, 84, 92, 102, 112, 126, 140, 160, 180, 205, 230, 260, 290, 320, 360, 400, 450, 500, 560];
-  ctx.landGrid = { GX, GZ }; ctx.shopOpen = true;
+  ctx.shopOpen = true;
   const GH = GZ.map(z => GX.map(x => landY(x, z)));
   const seek = (a, v) => { let l = 0, h = a.length - 1; while (h - l > 1) { const m = (l + h) >> 1; a[m] <= v ? l = m : h = m; } return l; };
+  ctx.landGrid = { GX, GZ, landY, seekIndex: seek, land: (x, z) => land(x, z) };
   // высота ровно по треугольникам сетки: ноги не тонут и не висят. Внутри дома 0
   // супермаркет: пристройка и зал за ней на первом этаже; y пола, z0 задняя стена, top верх проёмов в стене дома
   const inShop = (x, z) => x > SHOP.x0 && x < SHOP.x1 && z > SHOP.z0;

@@ -80,6 +80,10 @@ export default function (ctx) {
     for (const a of M?.areas || []) if (seen(a.p)) { c.fillStyle = /water|pond|lake/.test(a.kind) ? '#8fb9c9' : /wood|scrub|forest/.test(a.kind) ? '#64784a' : C.grass; trace(c, a.p, true); c.fill(); }
     fill('a', '#8fb9c9');
     const DS = ctx.district; for (const [e, s] of [[1, C.edge], [0, C.road]]) for (const q of DS?.ways || []) if (seen(q.p)) { c.strokeStyle = s; c.lineWidth = Math.max(q.w, 1.6 * m) + e * 2.4 * m; trace(c, q.p); c.stroke(); }
+    if (ctx.westRoute && seen(ctx.westRoute)) {
+      c.save(); c.strokeStyle = '#146799'; c.lineWidth = 2 * m;
+      c.setLineDash([5 * m, 3 * m]); trace(c, ctx.westRoute); c.stroke(); c.restore();
+    }
     all('l', l => { c.strokeStyle = '#55693b'; c.lineWidth = 4; c.setLineDash([.1, 7]); trace(c, l); c.stroke(); c.setLineDash([]); });
     for (const [k, w] of ROAD) if (k !== 'h') all(k, (l, own) => { c.strokeStyle = C.edge; c.lineWidth = (own || w) + 2.4 * m; trace(c, l); c.stroke(); });
     for (const [k, w] of ROAD) all(k, (l, own) => { c.strokeStyle = k === 'h' ? C.trail : k === 'f' ? C.walk : C.road; c.lineWidth = Math.max(own || w, 1.6 * m); if (k === 'h') c.setLineDash([2.2, 2.6]); trace(c, l); c.stroke(); c.setLineDash([]); });
