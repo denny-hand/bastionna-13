@@ -16,7 +16,7 @@
 // Кадр: ctx.renderFrame() (makePost). low: прямой рендер; medium и high: затенение, дымка с лучами, свечение.
 import * as THREE from 'three';
 import { ROOMS, LAMPS, YF, BLD, TOP, STAIR, BALCONY, SILL, HEAD, H, ceilH, floorY, FLOORS } from './plan.js';
-import { litRooms, roomIndex, windowsLit, PORTALS, PARTS, setLite, STAIR_LAMP, MAX_L, U, GRID, GUV, CEIL, updateSee } from './materials.js';
+import { litRooms, roomIndex, windowsLit, PORTALS, PARTS, LEAN, setLite, STAIR_LAMP, MAX_L, U, GRID, GUV, CEIL, updateSee } from './materials.js';
 
 const C = c => new THREE.Color(c), { clamp, lerp, smoothstep: sst, degToRad: rad } = THREE.MathUtils;
 
@@ -258,7 +258,7 @@ function makePost(ctx, P) {
   const free = () => { if (R) for (const t of [R.main, R.a0, R.a1, ...R.mip, ...R.mup]) t.dispose(); R = null; };
   const setAir = q => { if (airQ === q) return; airQ = q; air.defines.STEPS = q === 'high' ? 18 : 12; air.defines.AOS = q === 'high' ? 8 : 6; air.needsUpdate = true; };
   function build(w, h, q) { free(); const H = THREE.HalfFloatType, k = 3, o = { type: H, depthBuffer: false }, aw = Math.ceil(w / k), ah = Math.ceil(h / k);
-    const main = new THREE.WebGLRenderTarget(w, h, { type: H, samples: q === 'high' ? 4 : 2 }); main.depthTexture = new THREE.DepthTexture(w, h);
+    const main = new THREE.WebGLRenderTarget(w, h, { type: H, samples: q === 'high' && !LEAN ? 4 : 2 }); main.depthTexture = new THREE.DepthTexture(w, h);
     const mip = [], mup = []; for (let i = 0, x = w, y = h; i < 5; i++) { x = Math.max(x >> 1, 2); y = Math.max(y >> 1, 2); mip.push(new THREE.WebGLRenderTarget(x, y, o)); if (i < 4) mup.push(new THREE.WebGLRenderTarget(x, y, o)); }
     R = { main, a0: new THREE.WebGLRenderTarget(aw, ah, o), a1: new THREE.WebGLRenderTarget(aw, ah, o), mip, mup, aw, ah };
     setAir(q);
@@ -520,7 +520,7 @@ export default function (ctx) {
   };
   const inBox = (b, p, m) => p.x > b[0] - m && p.x < b[3] + m && p.y > b[1] - m && p.y < b[4] + m && p.z > b[2] - m && p.z < b[5] + m;
   const M = new THREE.Matrix4(), v = new THREE.Vector3(), O = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), cen = new THREE.Vector3();
-  const sizeA = () => ctx.quality === 'low' ? 1024 : 2048, sizeB = () => ctx.quality === 'low' ? 1024 : ctx.quality === 'medium' ? 2048 : 4096;
+  const sizeA = () => ctx.quality === 'low' || LEAN ? 1024 : 2048, sizeB = () => ctx.quality === 'low' ? 1024 : ctx.quality === 'medium' || LEAN ? 2048 : 4096;
   // деревья солнце квартиры не закрывают: внутри они в карту теней не идут
   const yard = [];
   // Две карты теней: A комнаты, B двор и дом. Обе стоят, пока ничего не изменилось. ctx.shadowsDirty() внутри обновляет A, снаружи B,

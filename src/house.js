@@ -1,7 +1,7 @@
 // ДОМ СНАРУЖИ, ПОДЪЕЗД, ДВОР, УЛИЦА, ДАЛЬНИЙ ФОН. Размеры только из plan.js.
 // Двор: z<0 (сюда выходит балкон), улица: z>12.62 (сюда выходит окно Дениса).
 import * as THREE from 'three';
-import { bakeShader, NOISE, indoor } from './materials.js';
+import { bakeShader, NOISE, indoor, fit, once } from './materials.js';
 import * as DIST from './district-data.js';
 import { BLD, SECTIONS, STAIR, STOREY, PLINTH, FLOORS, FLOOR, YF, H, TOP, SILL, HEAD, OPENINGS, floorY, SHOP } from './plan.js';
 
@@ -57,7 +57,7 @@ export default async function (ctx) {
 
   // ---------- свои материалы ----------
   const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+    const t = once(new THREE.CanvasTexture(fit(c))); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   // ---------- узоры на GLSL, запекаются один раз ----------
   const bake = async (glsl, w, h, mx, my, data) => { await tick(); return bakeShader(ctx.renderer, glsl, { w, h, mx, my, data }); };
   const BRICK = `vec3 brick(vec2 uv, vec2 n, vec2 sz, vec3 a, vec3 b, vec3 mort, float gap){ // n: кирпичей в тайле, sz: размер в метрах
@@ -521,10 +521,12 @@ export default async function (ctx) {
     mc.fillStyle = A; mc.beginPath(); for (const q of [[-41, -68], [-30, -56], [-14, -62], [-4, -66], [-22, -84]]) mc.lineTo(...q); mc.fill();    // стоянка на склоне
     box(A, X0 - 1, X1 + .5, -9.7, 0); box(A, 15.2, 34.4, -13.4, -9); box(G, 28, 34.4, -13.5, -11.7); box(A, MK.x, MK.x + MK.L, 20.6, 34); box(G, -13.4, -9.4, -1.5, -.1); box(G, 24.6, 30.4, -1.5, -.1); }
   await tick();
-  const maskD = mc.getImageData(0, 0, 2048, 2048).data, bare = (x, z) => { const i = Math.round((x - MK.x) / MK.L * 2048), j = Math.round((z - MK.z) / MK.L * 2048); if (i < 0 || j < 0 || i > 2047 || j > 2047) return false; const q = (j * 2048 + i) * 4; return maskD[q] + maskD[q + 1] + maskD[q + 2] > 150; };
+  // на точку один байт: 1 асфальт, 2 плитка, 4 земля, 8 любое покрытие. Все четыре канала занимали бы 17 МБ
+  const maskD = new Uint8Array(2048 * 2048); for (let y = 0; y < 2048; y += 256) { const d = mc.getImageData(0, y, 2048, 256).data; for (let i = 0, o = y * 2048; i < d.length; i += 4, o++) maskD[o] = (d[i] > 127) | (d[i + 1] > 127) << 1 | (d[i + 2] > 127) << 2 | (d[i] + d[i + 1] + d[i + 2] > 150) << 3; }
+  const bare = (x, z) => { const i = Math.round((x - MK.x) / MK.L * 2048), j = Math.round((z - MK.z) / MK.L * 2048); if (i < 0 || j < 0 || i > 2047 || j > 2047) return false; return (maskD[j * 2048 + i] & 8) > 0; };
   // покрытие под ногами для звука шагов: пороги и порядок те же, что в шейдере земли
-  ctx.groundKind = (x, z) => { const i = Math.round((x - MK.x) / MK.L * 2048), j = Math.round((z - MK.z) / MK.L * 2048), q = (j * 2048 + i) * 4; if (i >= 0 && j >= 0 && i < 2048 && j < 2048) { if (inShop(x, z) && z < BLD.z1 + 2.7) return 'pave'; if (maskD[q] > 127) return 'asphalt'; if (maskD[q + 1] > 127) return 'pave'; if (maskD[q + 2] > 127) return 'ground'; } return x > 15 && x < 42 && z > -25 && z < -14.2 ? 'ground' : 'grass'; };
-  { const t = new THREE.CanvasTexture(maskC); t.flipY = false; t.anisotropy = 4; uMask.value = t;
+  ctx.groundKind = (x, z) => { const i = Math.round((x - MK.x) / MK.L * 2048), j = Math.round((z - MK.z) / MK.L * 2048), m = maskD[j * 2048 + i]; if (i >= 0 && j >= 0 && i < 2048 && j < 2048) { if (inShop(x, z) && z < BLD.z1 + 2.7) return 'pave'; if (m & 1) return 'asphalt'; if (m & 2) return 'pave'; if (m & 4) return 'ground'; } return x > 15 && x < 42 && z > -25 && z < -14.2 ? 'ground' : 'grass'; };
+  { const t = once(new THREE.CanvasTexture(fit(maskC))); t.flipY = false; t.anisotropy = 4; uMask.value = t;
     // дороги района: одна карта 1120 м, около метра на точку; тротуары только у Бастионной
     const r = canvas(1024, 1024, c => { const k = 1024 / 1120; c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 1024); c.setTransform(k, 0, 0, k, 560 * k, 560 * k); c.lineCap = c.lineJoin = 'round'; const ln = (q, w, s) => { c.strokeStyle = s; c.lineWidth = w; c.beginPath(); q.p.forEach((a, i) => i ? c.lineTo(...a) : c.moveTo(...a)); c.stroke(); };
       for (const q of WAYS) if (q.w > 13) ln(q, q.w + 9, '#0f0'); for (const q of WAYS) if (q.w > 13) ln(q, q.w + 4, '#000'); for (const q of WAYS) ln(q, q.w, '#f00'); }); r.flipY = false; r.wrapS = r.wrapT = THREE.ClampToEdgeWrapping; r.colorSpace = THREE.NoColorSpace; r.anisotropy = 8; r.needsUpdate = true; uRoad.value = r; ctx.roadMap = r; }

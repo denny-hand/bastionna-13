@@ -302,7 +302,7 @@ export default function (ctx) {
     p.yaw -= push(mouse.x, innerWidth) * 2.6 * p.sens * dt;
     p.pitch = Math.max(-1.5, Math.min(1.5, p.pitch - push(mouse.y, innerHeight) * 1.3 * p.sens * dt));
   }
-  const tap = d => { if (!p.tap?.()) ctx.emit('click', d); }; // p.tap: реплика забирает щелчок себе
+  const tap = d => { if (!p.tap?.() && !(d.touch && poke(d.x, d.y))) ctx.emit('click', d); }; // p.tap: реплика забирает щелчок себе
   // щелчок мышью: если захват слетел, первый щелчок его возвращает, остальные выбирают предмет под прицелом
   el.addEventListener('click', e => {
     if (!p.active || p.paused || p.touch || e.button !== 0) return;
@@ -316,31 +316,38 @@ export default function (ctx) {
     const finger = e.pointerType !== 'mouse';
     if (finger !== p.touch) { p.touch = finger; ctx.emit('pointer'); }
     if (!finger) return;                   // перетаскивание только для пальцев
-    taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
+    taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp }); // время самого касания: на медленном телефоне обработка опаздывает
     try { el.setPointerCapture(e.pointerId); } catch { /* указатель уже отпущен */ }
     if (p.stick.id === null && e.clientX < innerWidth / 2) {
       Object.assign(p.stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 });
-    } else if (!looks.size) looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    } else if (!looks.size) looks.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
   });
+  // палец лёг на кнопку поверх картинки (прыжок): дальше им же можно осматриваться
+  p.grab = e => {
+    if (!p.active || p.paused || looks.size || e.pointerType === 'mouse') return;
+    try { el.setPointerCapture(e.pointerId); } catch { return; }
+    looks.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+  };
   el.addEventListener('pointermove', e => {
     const s = p.stick, l = looks.get(e.pointerId);
     if (s.id === e.pointerId) {
       let x = (e.clientX - s.x0) / STICK, y = (e.clientY - s.y0) / STICK; const d = Math.hypot(x, y);
-      if (d > 1) { x /= d; y /= d; }
+      if (d > 1) { x /= d; y /= d; s.x0 = e.clientX - x * STICK; s.y0 = e.clientY - y * STICK; } // палец ушёл дальше: джойстик едет за ним, развернуться можно сразу
       s.x = x; s.y = y;
     } else if (l && !p.paused) {
       const dx = e.clientX - l.x, dy = e.clientY - l.y; l.x = e.clientX; l.y = e.clientY;
-      look(dx, dy, 0.0052);
+      const t = e.timeStamp, v = Math.hypot(dx, dy) / Math.max(4, t - l.t); l.t = t; // px в мс: медленно ведём точно, быстрый взмах поворачивает дальше
+      look(dx, dy, 0.0046 * Math.min(1.7, 0.85 + v * 0.55));
     }
   });
   const up = e => {
     if (p.stick.id === e.pointerId) { p.stick.id = null; p.stick.x = p.stick.y = 0; }
     looks.delete(e.pointerId);
     const t = taps.get(e.pointerId); taps.delete(e.pointerId); // короткое касание на месте: выбор предмета
-    if (t && e.type === 'pointerup' && p.active && !p.paused && performance.now() - t.t < 350 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12)
+    if (t && e.type === 'pointerup' && p.active && !p.paused && e.timeStamp - t.t < 350 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12)
       tap({ x: e.clientX, y: e.clientY, touch: true });
   };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
   el.addEventListener('contextmenu', e => e.preventDefault());
 
   // ---------- взаимодействие ----------
@@ -376,6 +383,19 @@ export default function (ctx) {
     }
     found.sort((a, b) => a[0] - b[0]);
     return found.find(f => !blocked(eyeAt, f[1].pos))?.[1] ?? null;
+  }
+  // касание прямо по предмету: дверь, выключатель, чайник. Берём ближайший к пальцу из тех, до кого дотягиваемся
+  function poke(x, y) {
+    if (p.ride) return false;
+    let best = null, near = 38;
+    for (const it of ctx.interactables) {
+      if (it.off || v.copy(it.pos).sub(eyeAt).length() > (it.r ?? 1.8)) continue;
+      v.copy(it.pos).project(camera); if (v.z > 1) continue;
+      const d = Math.hypot((v.x + 1) / 2 * innerWidth - x, (1 - v.y) / 2 * innerHeight - y);
+      if (d < near && !blocked(eyeAt, it.pos)) { near = d; best = it; }
+    }
+    if (!best) return false;
+    p.target = best; act(); return true;
   }
   function act() {
     if (!p.active || p.paused) return;
@@ -478,17 +498,17 @@ export default function (ctx) {
     if (p.ride) drive(dt);
     if (p.ride) return;
     if (riding) onFoot();                  // и тогда, когда вышли прямо в этом кадре
-    let mx = 0, mz = 0, run = false;
+    let mx = 0, mz = 0, run = false, fast = 0; // fast: 0 шаг, 1 бег; на джойстике плавно, у самого края бег
     if (p.active && !p.paused && !scripted) {
       mx = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
       mz = down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp');
       const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
       run = down('ShiftLeft', 'ShiftRight');
       const s = p.stick, d = Math.hypot(s.x, s.y);
-      if (s.id !== null && d > 0.12) { const k = (d - 0.12) / 0.88 / d; mx = s.x * k; mz = s.y * k; run = d > 0.97; }
+      if (s.id !== null && d > 0.12) { const k = (d - 0.12) / 0.88 / d; const w = Math.min(1, k * d / .7); mx = s.x / d * w; mz = s.y / d * w; fast = clamp01((d - .8) / .18); }
     }
     if (p.sit && p.active && !p.paused && scripted?.held && (down('KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight') || p.stick.id !== null && Math.hypot(p.stick.x, p.stick.y) > .5)) p.sit.up();
-    const v0 = run ? RUN : WALK, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw);
+    const v0 = run ? RUN : WALK + (RUN - WALK) * fast, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw);
     const k = 1 - Math.exp(-dt * (mx || mz ? 9 : 12));
     vx += ((mx * cs + mz * sn) * v0 - vx) * k; vz += ((mz * cs - mx * sn) * v0 - vz) * k;
     if (Math.hypot(vx, vz) < 0.01) vx = vz = 0;

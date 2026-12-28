@@ -1,5 +1,5 @@
 // Интерфейс: обложка, настройки, план, подсказки, снимки, качество картинки.
-const KEY = 'kvartira.settings';
+const KEY = 'kvartira.settings', RUN = 'kvartira.run'; // RUN: где стоит игрок, на случай если браузер закроет вкладку
 const NAME = { denis: 'Denis', vlados: 'Vlados', romanych: 'Romanych', danych: 'Danych', natusha: 'Natusha', yarik: 'Yarik', tamara: 'Tamara' }, CAST = Object.keys(NAME);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -26,7 +26,14 @@ export default function (ctx) {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* хранилище закрыто */ }
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : undefined;
-  if (['low', 'mid', 'high'].includes(saved.quality)) opts.quality = saved.quality;
+  // На телефоне начинаем с Low: Medium не влезает в память многих телефонов. Выбор, сделанный руками, помним (picked).
+  const lean = !!ctx.lean; opts.picked = saved.picked === true; if (lean) opts.quality = 'low';
+  if (['low', 'mid', 'high'].includes(saved.quality) && (!lean || opts.picked)) opts.quality = saved.quality;
+  // Прошлый раз оборвался сам: вкладку убил браузер или пропала графика. Свежую запись предлагаем продолжить.
+  // bg: оборвалось в фоне, это обычное дело; иначе не хватило памяти, поэтому дальше самая лёгкая картинка.
+  let back = null; try { back = JSON.parse(localStorage.getItem(RUN)); localStorage.removeItem(RUN); } catch { /* закрыто */ }
+  if (!back || ![back.x, back.y, back.z, back.yaw, back.pitch, back.t].every(Number.isFinite) || Date.now() - back.t > 18e5 || ctx.query.has('place')) back = null;
+  const frail = lean && !!back && !back.bg; if (frail) { opts.quality = 'low'; opts.picked = false; }
   opts.sens = num(saved.sens, 0.3, 2.5) ?? 1;
   if (typeof saved.bob === 'boolean') opts.bob = saved.bob;
   opts.been = saved.been === true;
@@ -79,7 +86,7 @@ export default function (ctx) {
   <section id="menu" role="dialog" aria-label="Menu" hidden><h2>bastionna 13</h2><figure><canvas id="menumap"></canvas></figure><nav>
     <button type="button" data-go="resume">Continue</button><button type="button" data-go="plan">Map</button>
     <button type="button" data-go="light">Time &amp; light</button><button type="button" data-go="set">Settings</button>
-    <button type="button" data-go="help">Controls</button><button type="button" data-go="start">Back to the start</button>
+    <button type="button" data-go="help">Controls</button><button type="button" data-go="full" hidden>Full screen</button><button type="button" data-go="start">Back to the start</button>
     <button type="button" data-go="flat" hidden>Straight to the flat</button>
     <button type="button" data-go="hero">Change hero</button><button type="button" data-go="wear" hidden></button><button type="button" data-go="nap" hidden>Take a nap</button><button type="button" data-go="room" hidden>Leave the room</button>
     <button type="button" data-go="cover">Title screen</button></nav>
@@ -118,7 +125,7 @@ export default function (ctx) {
   helpBox.lastElementChild.append(...[...cover.querySelectorAll('.keys')].map(k => k.cloneNode(true)));
 
   // ---------- качество ----------
-  const QUALITY = { low: 1, mid: 1.25, high: 1.5 }; // плотность пикселей; размером теней управляет light.js
+  const QUALITY = lean ? { low: frail ? 1 : 1.4, mid: 1.4, high: 1.75 } : { low: 1, mid: 1.25, high: 1.5 }; // плотность пикселей; размером теней управляет light.js
   const LEVELS = ['low', 'medium', 'high'], LEVEL_OF = { low: 0, mid: 1, high: 2 };
   let level = 1, scale = 1, frames = [], trial = null, calm = 0; // level: лучи и затенение в light.js, scale: доля разрешения
   // Смена размера холста останавливает игру: браузер ждёт видеокарту (замер: 35–380 мс). Поэтому, если light.js умеет ctx.renderScale
@@ -153,7 +160,7 @@ export default function (ctx) {
     if (avg > 18 && canDrop) {
       trial = trial ? { ...trial, n: trial.n + 1 } : { ms: avg, scale, n: 1 };
       scale *= 0.82; fitRatio();
-    } else if (avg > 28 && level > 0) ease();
+    } else if (avg > 28 && level > 0 && !lean) ease(); // на телефоне второй набор шейдеров может не влезть в память
   }
   addEventListener('resize', () => { fitRatio(); layoutCover(); if (!planBox.hidden) drawPlan(); });
 
@@ -179,7 +186,7 @@ export default function (ctx) {
   ctx.on('sound', () => { if (!setBox.hidden) sync(); save(); }); // сюда же приходит клавиша N из sound.js
   $('pace').addEventListener('click', e => { const k = e.target.dataset.pace; if (k) { state.pace = PACE[opts.pace = k]; sync(); save(); } });
   ctx.on('room', on => { if (!on) state.pace = PACE[opts.pace]; });   // в комнате ход времени общий, дома снова свой
-  $('quality').addEventListener('click', e => { const q = e.target.dataset.q; if (q) { setQuality(q); sync(); save(); } });
+  $('quality').addEventListener('click', e => { const q = e.target.dataset.q; if (q) { opts.picked = true; setQuality(q); sync(); save(); } });
   ctx.on('state', () => { if (!setBox.hidden) sync(); save(); });
 
   // пресеты света: массив [{id,name}] или словарь {id: {name}}
@@ -236,13 +243,14 @@ export default function (ctx) {
     hero: () => { goOut(); $('who').querySelector(':checked')?.focus({ preventScroll: true }); },
     wear: () => { ctx.room?.extras()[0]?.act(); closeMenu(); }, nap: () => { closeMenu(); ctx.sit?.nap(); },
     room: () => { closeMenu(); ctx.room?.leave(); },
+    full: () => { closeMenu(); (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen({ navigationUI: 'hide' }))?.catch?.(() => {}); },
   };
   for (const b of all) {
     b.addEventListener('click', () => { item = items.indexOf(b); GO[b.dataset.go](); });
     b.addEventListener('pointermove', e => { const n = items.indexOf(b); if (e.pointerType === 'mouse' && item !== n) pickItem(n); });
   }
   // «Straight to the flat» появляется, когда человек один раз дошёл сам
-  const known = () => { const go = k => all.find(b => b.dataset.go === k), r = !!ctx.room?.on; go('hero').hidden = r; const x = ctx.room?.extras?.() ?? []; go('wear').hidden = !x.length; go('wear').textContent = x[0]?.menu ?? ''; go('nap').hidden = state.hero !== 'tamara'; go('room').hidden = !r; go('flat').hidden = !opts.been; items = all.filter(b => !b.hidden); };
+  const known = () => { const go = k => all.find(b => b.dataset.go === k), r = !!ctx.room?.on; go('hero').hidden = r; go('full').hidden = !lean || !document.fullscreenEnabled; go('full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; const x = ctx.room?.extras?.() ?? []; go('wear').hidden = !x.length; go('wear').textContent = x[0]?.menu ?? ''; go('nap').hidden = state.hero !== 'tamara'; go('room').hidden = !r; go('flat').hidden = !opts.been; items = all.filter(b => !b.hidden); };
   known();
   // ---------- за кого играем ----------
   const other = (d = 1) => CAST[(CAST.indexOf(state.hero) + d + CAST.length) % CAST.length];
@@ -336,7 +344,18 @@ export default function (ctx) {
   bigBox.querySelector('[data-map=plan]').addEventListener('click', () => { if (page === bigBox) page = planBox; show(planBox, true); shade.hidden = !page; });
   const DO = { phone: () => ctx.phone?.toggle(), plan: openMap, view: () => p.view(), set: () => show(setBox, setBox.hidden), photo: shoot };
   $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { b.blur(); DO[b.dataset.do](); } });
-  $('jump').addEventListener('pointerdown', e => { e.preventDefault(); p.jump(); });
+  // Второй палец. Пока один лежит на джойстике, браузер не присылает click от другого, и кнопки на ходу молчали.
+  // Поэтому на касании нажимаем сами, когда палец поднят над той же кнопкой, а запоздалый click гасим.
+  let held = null, fired = -1e9;
+  document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; const b = e.target.closest?.('#hud button, #hud #talk, #radar'); if (b && b.id !== 'jump' && b.id !== 'brake') held = { b, id: e.pointerId }; });
+  for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, e => {
+    if (held?.id !== e.pointerId) return; const { b } = held; held = null; if (k !== 'pointerup' || !b.isConnected || b.disabled) return;
+    const r = b.getBoundingClientRect(); if (e.clientX < r.left - 12 || e.clientX > r.right + 12 || e.clientY < r.top - 12 || e.clientY > r.bottom + 12) return;
+    fired = performance.now(); b.click();
+  });
+  document.addEventListener('click', e => { if (e.isTrusted && e.detail > 0 && performance.now() - fired < 450) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  if (lean) for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, e => e.preventDefault()); // щипок и двойное касание не увеличивают страницу
+  $('jump').addEventListener('pointerdown', e => { e.preventDefault(); p.jump(); p.grab?.(e); });
   $('brake').addEventListener('pointerdown', e => { e.preventDefault(); if (p.paused) return; p.brake = true; try { $('brake').setPointerCapture(e.pointerId); } catch { /* отпущен */ } });
   for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) $('brake').addEventListener(k, () => { p.brake = false; });
   $('brake').addEventListener('contextmenu', e => e.preventDefault());
@@ -510,21 +529,27 @@ export default function (ctx) {
   }
   let entering = null, inT = [];
   function goIn() {
-    if (p.active) return;
+    if (p.active) return; const to = back; resumed();
     const v = ctx.camera.view; entering = { t: 0, x: v?.offsetX ?? 0, y: v?.offsetY ?? 0 };
     p.active = true; p.touch = root.classList.contains('touch');
+    if (to) { p.touch = true; p.warp(to.x, to.y, to.z, to.yaw, to.pitch); }
     p.tall(); cover.classList.add('gone'); hud.hidden = false; enter.blur(); p.lock();
     inT = [setTimeout(() => { cover.hidden = true; }, 950), setTimeout(() => { here = null; }, 900)];
   }
   function goOut() {                        // обратно на обложку: снова угол дома, путь с начала
     inT.forEach(clearTimeout); entering = null; page = null;
-    talk.close(); p.active = false; showMenu(false); ctx.emit('restart'); p.resume('menu'); p.respawn('start');
+    talk.close(); p.active = false; forget(); showMenu(false); ctx.emit('restart'); p.resume('menu'); p.respawn('start');
     hud.hidden = true; ask.hidden = true; label = null; place.classList.remove('on');
     cover.hidden = false; cover.classList.add('still'); cover.classList.remove('gone'); layoutCover();
     requestAnimationFrame(() => cover.classList.remove('still'));
     if (!p.touch) enter.focus({ preventScroll: true, focusVisible: false });
   }
   enter.addEventListener('click', goIn);
+  // «Continue» после обрыва: кнопка входа возвращает на место, рядом можно начать сначала
+  const anew = document.createElement('button'); anew.id = 'anew'; anew.className = 'quiet'; anew.type = 'button'; anew.textContent = 'Start from the beginning'; anew.hidden = !back; enter.after(anew);
+  function resumed() { back = null; anew.hidden = true; enter.textContent = 'Start'; }
+  if (back) enter.textContent = 'Continue';
+  anew.addEventListener('click', () => { resumed(); goIn(); });
 
   let tipT, tipped = false, drove = false;
   const LOOK = tip.textContent, hint = (text, s) => { clearTimeout(tipT); tip.textContent = text; tip.classList.add('on'); tipT = setTimeout(() => tip.classList.remove('on'), s * 1000); }; ctx.hint = hint;
@@ -538,7 +563,23 @@ export default function (ctx) {
   };
   ctx.on('pointer', pointer);
 
-  renderer.domElement.addEventListener('webglcontextlost', () => window.coverFail?.('The browser stopped the graphics, most likely it ran out of memory. Close some tabs and try again.', true));
+  // ---------- если браузер закрыл вкладку или отобрал графику ----------
+  // Раз в две секунды пишем, где стоим. Вышли сами (меню, перезагрузка, закрыли страницу): запись убираем.
+  let lost = false, kept = null, shownAt = -1e9;
+  const note = () => { if (!kept || !p.active) return; try { localStorage.setItem(RUN, JSON.stringify({ ...kept, bg: document.hidden || performance.now() - shownAt < 4000, t: Date.now() })); } catch { /* закрыто */ } };
+  const forget = () => { kept = null; if (!lost) try { localStorage.removeItem(RUN); } catch { /* закрыто */ } };
+  if (lean) {
+    setInterval(() => { if (lost || document.hidden || !p.active) return;
+      if (!p.ride && !p.sit && p.grounded && !ctx.places?.here && !p.pauses.has('patrol') && !p.pauses.has('place') && p.free(p.x, p.z, p.y)) kept = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch };
+      note(); }, 2000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) shownAt = performance.now(); if (!lost) note(); });
+    addEventListener('pagehide', e => { if (!e.persisted) forget(); });
+  }
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    note(); lost = true; let again = 0; try { again = +sessionStorage.getItem('kvartira.lost') || 0; sessionStorage.setItem('kvartira.lost', Date.now()); } catch { again = Date.now(); }
+    if (lean && Date.now() - again > 60000) { location.reload(); return; } // один раз открываем заново сами, на обложке будет Continue
+    window.coverFail?.('The browser stopped the graphics, most likely it ran out of memory. Close some tabs and try again.', true);
+  });
 
   // ---------- кадр ----------
   let shown = 0, label = null, stickOn = null, riding = false;
@@ -568,8 +609,9 @@ export default function (ctx) {
     if (!entering) { const w = where(); if (w && w !== here) announce(w); }
     // джойстик рисуем там, где лёг палец
     const s = p.stick, on = s.id !== null;
-    if (on !== stickOn) { stickOn = on; stick.classList.toggle('on', on); stick.style.cssText = on ? `left:${s.x0 - 58}px;top:${s.y0 - 58}px;bottom:auto` : ''; if (!on) knob.style.transform = ''; }
-    if (on) knob.style.transform = `translate(${s.x * 40}px,${s.y * 40}px)`;
+    if (on !== stickOn) { stickOn = on; stick.classList.toggle('on', on); stick.style.cssText = on ? `left:${s.x0 - 58}px;top:${s.y0 - 58}px;bottom:auto` : ''; if (!on) { knob.style.transform = ''; stick.classList.remove('run'); } }
+    if (on) { stick.style.left = s.x0 - 58 + 'px'; stick.style.top = s.y0 - 58 + 'px'; stick.classList.toggle('run', Math.hypot(s.x, s.y) > .9); }
+    if (on) knob.style.transform = `translate(${s.x * 44}px,${s.y * 44}px)`;
     if (!planBox.hidden) drawMe();
   });
 

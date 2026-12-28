@@ -1,7 +1,7 @@
 // Сборка модулей. Файл прораба: модули друг друга не импортируют, общаются через ctx.
 import * as THREE from 'three';
 import * as PLAN from './plan.js';
-import { makeMaterials, Batch, U, windowsLit } from './materials.js';
+import { makeMaterials, Batch, U, windowsLit, LEAN, freeCanvases } from './materials.js';
 
 const q = new URLSearchParams(location.search);
 if (q.has('cold')) THREE.ShaderChunk.common = THREE.ShaderChunk.common.replace('3.141592653589793', '3.14159265' + (1e5 + Math.random() * 9e5 | 0)); // ?cold: первый запуск, без кеша шейдеров
@@ -14,7 +14,7 @@ scene.background = new THREE.Color('#bcd8ea');
 
 const handlers = {};
 export const ctx = {
-  THREE, PLAN, Batch, scene, camera, renderer, U, windowsLit, mats: makeMaterials(), query: q,
+  THREE, PLAN, Batch, scene, camera, renderer, U, windowsLit, lean: LEAN, mats: makeMaterials(), query: q,
   colliders: [], surfaces: [], interactables: [], updaters: [],
   state: { hour: +(q.get('t') ?? 17), warmth: 0.5, brightness: 1, lamps: Object.fromEntries(PLAN.LAMPS.map(l => [l.room, false])), magenta: false, garland: false, haze: 0.6 },
   on: (e, f) => (handlers[e] ??= []).push(f), emit: (e, d) => (handlers[e] || []).forEach(f => f(d)),
@@ -53,7 +53,7 @@ const resize = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect 
 addEventListener('resize', resize); resize(); ctx.shadowsDirty();
 // ПОДГОТОВКА ШЕЙДЕРОВ. Программа зависит от того, куда рисуем: high и medium рисуют в линейную текстуру light.js, low сразу на экран.
 // ctx.precompile(объект, low) собирает в фоне нужный вариант и ждёт готовности. renderer.compileAsync ведёт сюда же, иначе он готовит не тот вариант.
-const stage = () => { const t = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, samples: ctx.quality === 'high' ? 4 : 2 }); t.depthTexture = new THREE.DepthTexture(64, 64); return t; };
+const stage = () => { const t = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, samples: ctx.quality === 'high' && !LEAN ? 4 : 2 }); t.depthTexture = new THREE.DepthTexture(64, 64); return t; };
 ctx.precompile = async (root = scene, low = ctx.quality === 'low', tell) => {
   const rt = low ? null : stage(), was = renderer.getRenderTarget(); let mats = [];
   try { renderer.setRenderTarget(rt); mats = [...renderer.compile(root, camera, scene)]; } catch (e) { console.warn('[compile]', e.message); } finally { renderer.setRenderTarget(was); rt?.depthTexture.dispose(); rt?.dispose(); }
@@ -88,4 +88,5 @@ boot(.96, 'Almost there'); await breathe();
 const clock = new THREE.Clock(), said = new Set(), guard = (f, a) => { try { f(a); return true; } catch (e) { if (!said.has(e.message)) { said.add(e.message); console.error('[frame]', e); } } }; // сбой одного модуля не должен вешать всю игру
 let lost = 0;
 renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); for (const u of ctx.updaters) guard(u, dt); lost = guard(ctx.renderFrame) ? 0 : lost + 1; if (lost === 30) window.coverFail?.('The picture stopped drawing. Try again.', true); });
+if (LEAN) setInterval(() => freeCanvases(renderer), 3000);
 ctx.ready = true;

@@ -135,6 +135,7 @@ html:not(.touch) #talk { left: max(50%, calc(var(--map) + min(360px, (100vw - va
 #jump svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #stick { position: absolute; left: calc(26px + var(--l)); bottom: calc(26px + var(--b)); width: 116px; height: 116px; box-sizing: border-box; border: 2px solid rgb(255 255 255 / .6); border-radius: 50%; background: rgb(40 35 25 / .14); opacity: .6; }
 #stick.on { opacity: 1; }
+#stick.run { border-color: var(--sun, #f6b63c); } #stick.run b { background: var(--sun, #f6b63c); }
 #stick b { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: rgb(251 250 245 / .85); box-shadow: 0 1px 4px rgb(30 25 10 / .35); }
 
 @media (max-width: 480px) { #place { top: calc(78px + var(--t)); } }
@@ -231,6 +232,7 @@ html:not(.hudded) #menu figure { display: none; }
 [data-look="2"] .shot { left: 0; top: 0; width: 100%; height: 100%; }
 [data-look="2"] .shot :is(i, .deckle) { display: none; }
 [data-look="2"] .keys { display: none; }
+#cover #anew { display: block; margin-top: 10px; padding: 0; } #cover:is(.loading, .failed) #anew { display: none; }
 .ready[data-look="2"] .hint { display: block; }
 [data-look="2"] .photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(80deg, rgb(18 7 14 / .62), rgb(22 8 18 / .34) 32%, transparent 56%); }
 [data-look="2"] .leaf { left: calc(6vw + var(--l)); right: auto; width: min(440px, 80vw); }
