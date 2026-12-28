@@ -1,0 +1,14 @@
+# Проверяет каждое предложение изменений. Без зелёной галочки в main ничего не попадёт.
+name: Check
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/check.py
+      - run: python3 tools/smoke.py
