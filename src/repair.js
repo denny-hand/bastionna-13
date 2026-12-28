@@ -6,10 +6,10 @@ const { sin, cos, PI, min, max, hypot, atan2, abs } = Math, cl = v => min(1, max
 export default function repair(ctx) {
   const M = ctx.mini, p = ctx.player, F = ctx.friend; if (!M?.hood || !p || !F || ctx.query.has('cam')) return;
   const D = () => ctx.drive, local = (a, b) => ({ x: M.x + cos(M.yaw) * a + sin(M.yaw) * b, z: M.z - sin(M.yaw) * a + cos(M.yaw) * b }), sound = (n, o) => ctx.sound?.play?.(n, { pos: M.hoodAt, ...o });
-  const R = ctx.repair = { get on() { return !!J || shown.hood > 0; }, get ask() { return J?.ask ?? ''; }, start, step, stop, wire, remote };
-  let J = null, held = false; // J: идущий ремонт
+  const R = ctx.repair = { get on() { return !!J || !!me || shown.hood > 0; }, get ask() { return J?.ask ?? ''; }, start, step, stop, wire, remote, get mine() { return me?.work ?? 0; }, get theirs() { return far ? shown.work : 0; } };
+  let J = null, held = false, me = null; // J: ремонт, который ведёт друг из mates.js; me: чинит сам игрок за Наташу
   // то, что видят все: капот, фонарик, мотор, ящик с ключом
-  const OFF = { hood: 0, light: 0, run: 0, box: 0, x: 0, z: 0, yaw: 0 }, shown = { ...OFF }; let k = 0, t = 0, hum = null, far = 0, tail = 0;
+  const OFF = { hood: 0, light: 0, run: 0, box: 0, x: 0, z: 0, yaw: 0, work: 0 }, shown = { ...OFF }; let k = 0, t = 0, hum = null, far = 0, tail = 0;
 
   // ---------- вещи: ящик, ключ на тринадцать, свет фонарика ----------
   let kit = null, small = null, glow = null;
@@ -44,7 +44,7 @@ export default function repair(ctx) {
     if (J.m !== m) { stop(); return false; }
     const d = hypot(p.x - M.x, p.z - M.z); J.t += dt; m.till = max(m.till, 60); J.away = d > 28 ? (J.away ?? 0) + dt : 0;
     if (!parked() || moved() || m.bye || !m.vis || ctx.alarm?.inside || J.away > 12) { const k = !parked() || moved() ? 'fixDrive' : null; m.wish = null; end(m); if (k && m.vis && !m.bye) tell(m, k, 1); return false; }
-    if (J.say) { J.sayT += dt; if (tell(m, J.say, J.sayT > 6)) { J.say = ''; J.t = 0; } }
+    if (J.say && !(ctx.room?.on && performance.now() - (m.saidAt ?? 0) < 1900)) { /* в комнате реплики не ждут друг друга сами, а частые теряются */ J.sayT += dt; if (tell(m, J.say, J.sayT > 6)) { J.say = ''; J.t = 0; } }
     const s = J.s, S = shown, next = { go() { const w = m.fix.way; while (w.length && hypot(w[0][0] - m.x, w[0][1] - m.z) < (w.length > 1 ? .35 : .14)) { w.shift(); m.tt = 0; } if (J.t > 25 && w.length) { m.wish = null; end(m); return; } if (!w.length) { m.fix.face = s.face; Object.assign(S, crate(s)); if (J.say || J.t < .6) return; go('open'); } else J.t = max(J.t, .01); },
       open() { m.work = 1; if (J.t > .5) { if (!S.hood) sound('latch', { gain: .4 }); S.hood = 1; } if (J.t > 1.6) { m.work = 3; if (!J.saw) { J.saw = 1; say('fixLook'); } else if (!J.say && J.t > 2.6) { go('first'); } } },
       first() { m.work = 2; tick(dt); if (J.t > 5) { go('key'); say('fixKey'); } },
@@ -67,10 +67,17 @@ export default function repair(ctx) {
   spot(() => J?.ask !== 'key' || !held, 'Hand over the wrench', () => { held = false; go('second'); say('fixThanks'); }, v => v.set(J.m.x, J.m.y + 1.1, J.m.z));
   spot(() => J?.ask !== 'lamp', 'Hold the light', () => { shown.light = 1; go('third'); say('fixBright'); ctx.sound?.play?.('click', { gain: .4 }); }, v => v.copy(M.hoodAt).setY(M.hoodAt.y + .3));
 
+  // за Наташу играет человек: у капота одно действие, дальше всё само, отойти или поехать можно в любой момент
+  const mine = () => ctx.state.hero === 'natasha' && !J && !me && !far && !shown.hood && !F.fig?.wk && F.act !== 'mini' && parked() && !p.ride && !p.sit, robe = () => !!(ctx.myGear?.() & 4), over = v => v.copy(M.hoodAt).setY(M.hoodAt.y + .3);
+  spot(() => !mine() || robe(), 'Change into overalls', () => ctx.room?.extras?.()[0]?.act(), over);
+  spot(() => !mine() || !robe(), 'Fix the Mini', () => { me = { t: 0, work: 1, x: M.x, z: M.z }; }, over);
+  function myStep(dt) { const t = me.t += dt, quit = !parked() || p.ride || ctx.state.hero !== 'natasha' || !p.active || ctx.alarm?.inside || hypot(M.x - me.x, M.z - me.z) > .05 || hypot(p.x - M.hoodAt.x, p.z - M.hoodAt.z) > 3.2;
+    if (quit || t > 10) { me = null; Object.assign(shown, OFF); tail = 1.5; return; } if (t > .5 && t < 8 && !shown.hood) { shown.hood = 1; sound('latch', { gain: .4 }); } me.work = t < 1.6 ? 1 : t < 7.4 ? 2 : t < 9 ? 5 : 0; if (me.work === 2) tick(dt); if (t > 8 && shown.hood) shown.hood = 0; if (t > 8.8 && !me.shut) { me.shut = 1; sound('shut', { gain: .4 }); } shown.work = me.work; }
+
   // ---------- комната ----------
   const r2 = v => Math.round(v * 100) / 100;
-  function wire() { return J || tail > 0 ? [shown.hood, shown.light, shown.run, shown.box, r2(shown.x), r2(shown.z), r2(shown.yaw)] : null; }
-  function remote(d) { if (J) return; far = performance.now(); Object.assign(shown, { hood: d[0] ? 1 : 0, light: d[1] ? 1 : 0, run: d[2] ? 1 : 0, box: d[3] === 1 || d[3] === 2 ? d[3] : 0, x: d[4], z: d[5], yaw: d[6] }); }
-  ctx.updaters.push(dt => { if (dt <= 0) return; if (J && ctx.mates?.get('natasha') !== J.m) stop(); if (!J && tail > 0) tail -= dt; if (far && performance.now() - far > 5000) { far = 0; Object.assign(shown, OFF); } if (far && !parked()) shown.hood = shown.run = 0; show(min(dt, .05)); });
-  const reset = () => { stop(); far = 0; Object.assign(shown, OFF); }; ctx.on('restart', reset); ctx.on('room', reset);
+  function wire() { return J || me || tail > 0 ? [shown.hood, shown.light, shown.run, shown.box, r2(shown.x), r2(shown.z), r2(shown.yaw), shown.work] : null; }
+  function remote(d) { if (J || me) return; far = performance.now(); Object.assign(shown, { hood: d[0] ? 1 : 0, light: d[1] ? 1 : 0, run: d[2] ? 1 : 0, box: d[3] === 1 || d[3] === 2 ? d[3] : 0, x: d[4], z: d[5], yaw: d[6], work: d[7] }); }
+  ctx.updaters.push(dt => { if (dt <= 0) return; if (J && ctx.mates?.get('natasha') !== J.m) stop(); if (me) myStep(dt); else if (!J && tail > 0) tail -= dt; if (far && performance.now() - far > 5000) { far = 0; Object.assign(shown, OFF); } if (far && !parked()) shown.hood = shown.run = 0; show(min(dt, .05)); });
+  const reset = () => { stop(); me = null; far = 0; Object.assign(shown, OFF); }; ctx.on('restart', reset); ctx.on('room', reset);
 }

@@ -97,10 +97,12 @@ export default function room(ctx) {
     else if (m.t === 'got' && !c) ctx.patrol?.got?.();
     else if (m.t === 'knock' && !c) ctx.patrol?.visit?.();
     else if (m.t === 'a') { if (c) { if (m.on !== true || ctx.alarm?.on || now() - (c.drill ?? -1e9) < 8000) return; c.drill = now(); ctx.alarm?.start?.(true); } else if (m.on) ctx.alarm?.start?.(!!m.drill, true); else ctx.alarm?.stop?.(); }
+    // живая Наташа чинит Mini
+    else if (m.t === 'h') { const d = vec(m.d, 8); if (!d || h !== 'natasha' || h === me || d.some(v => Math.abs(v) > 1000)) return; if (c) all({ t: 'h', h, d }, c); ctx.repair?.remote(d); }
     // компьютерные друзья: ведёт тот, кто позвал; живого игрока подменить нельзя
     else if (/^n[pcofh]$/.test(m.t)) { const n = c ? m.h : m.n; if (!HEROES.includes(n) || taken.has(n) || ctx.mates?.get(n)?.on) return; const o = others.get(n); if (o && o.by !== (c ?? 0)) return;
       if (m.t === 'nf') { const d = m.d; if (n !== 'yarik' || !Array.isArray(d) || d.length !== 4 || !d.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1000)) return; if (c) { if (carBy !== c && now() - carHeard < 5000) return; carBy = c; carHeard = now(); all({ t: 'nf', n, d }, c); } ctx.ford?.remote?.(d); return; }
-      if (m.t === 'nh') { const d = vec(m.d, 7); if (n !== 'natasha' || !o || !d || d.some(v => Math.abs(v) > 1000)) return; if (c) all({ t: 'nh', n, d }, c); ctx.repair?.remote(d); return; }
+      if (m.t === 'nh') { const d = vec(m.d, 8); if (n !== 'natasha' || !o || !d || d.some(v => Math.abs(v) > 1000)) return; if (c) all({ t: 'nh', n, d }, c); ctx.repair?.remote(d); return; }
       if (m.t === 'np') { const d = m.d; if (!vec(d, 11)) return; place(n, d, c ?? 0); if (c) all({ t: 'np', n, d }, c); }
       else if (m.t === 'no') { if (o) drop(n); if (c) all({ t: 'no', n }, c); }
       else if (o && typeof m.x === 'string') { if (c) { if (now() - (c.nsaid ?? -1e9) < 400) return; c.nsaid = now(); } const x = clean(m.x); if (!x) return; heard(n, x); if (c) all({ t: 'nc', n, x }, c); } }
@@ -147,7 +149,7 @@ export default function room(ctx) {
     if (mode === 'host') { const d = ctx.patrol?.wire?.(); if (d) all({ t: 'b', d }); if (ctx.alarm?.on && t - aAt > 4000) { aAt = t; all({ t: 'a', on: true }); } }
     for (const m of ctx.mates?.list.values() ?? []) if (m.on && m.vis && p.active) { const d = [r2(m.x), r2(m.y), r2(m.z), r3(m.yaw), 0, r2(m.crouch ?? 0), 1 | m.gear << 1 | (m.cup ? 16 : 0) | (m.nap?.k > .01 ? 128 : 0)], z = m.nap?.k > .01 ? [0, r2(m.nap.k), r3(m.nap.yaw)] : m.sit ? [r2(m.sit.h), r2(m.sit.k), r3(m.sit.yaw)] : [0, (m.work ?? 0) / 10, 0], s = d.join() + z.join(); if (s !== m.sent || t - (m.sentAt ?? 0) > 900) { m.sent = s; m.sentAt = t; npc('np', m.h, { d: [...d, Math.round(t), ...z] }); } }
     { const d = ctx.ford?.wire(), s = d?.join() ?? ''; if (d && !taken.has('yarik') && (s !== carWas || t - carAt > 1500)) { carWas = s; carAt = t; npc('nf', 'yarik', { d }); } }
-    { const d = ctx.repair?.wire(), s = d?.join() ?? ''; if (d && ctx.mates?.get('natasha')?.on && (s !== fixWas || t - fixAt > 1500)) { fixWas = s; fixAt = t; npc('nh', 'natasha', { d }); } }
+    { const d = ctx.repair?.wire(), s = d?.join() ?? ''; if (d && (me === 'natasha' || ctx.mates?.get('natasha')?.on) && (s !== fixWas || t - fixAt > 1500)) { fixWas = s; fixAt = t; me !== 'natasha' ? npc('nh', 'natasha', { d }) : mode === 'host' ? all({ t: 'h', h: me, d }) : send(link, { t: 'h', d }); } }
     if (t - wAt > 240) { wAt = t; watch(); }
     if (mode === 'join' && t - link.last > 20000) stop('Lost the connection to the host', false, true); else if (mode === 'host') for (const c of [...guests]) if (c.hero && t - c.last > 20000) { c.close(); c.bye(); } }, 80);
 
@@ -163,7 +165,7 @@ export default function room(ctx) {
       const at = t - o.off - 160; while (q.length > 2 && q[1].t <= at) q.shift(); const a = q[0], b = q[1] ?? a, far = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 4, k = b === a ? 1 : b.t - a.t > 700 ? Math.max(0, Math.min(1, (at - b.t + 90) / 90)) : Math.max(0, Math.min(1, (at - a.t) / (b.t - a.t))), m = far ? (k >= 1 ? 1 : 0) : k, L = (u, v) => u + (v - u) * m; // стоял и пошёл: старый снимок не растягиваем
       o.x = L(a.x, b.x); o.y = L(a.y, b.y); o.z = L(a.z, b.z); const dy = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)); o.yaw = a.yaw + dy * m; o.talk -= dt; o.crouch = L(a.c, b.c); o.sipT = b.sip && !o.sipOn ? 0 : (o.sipT ?? 9) + dt; o.sipOn = b.sip; const u = o.sipT, cup = !b.cup ? undefined : u < 1.75 ? (u < .5 ? u / .5 : u < 1.2 ? 1 : Math.max(0, 1 - (u - 1.2) / .55)) : 0, i = -1 - b.pose, D = ctx.drive;
       const car = i >= 0 && D?.seatM ? { m: D.seatM(i, seatM[i]), wheel: !i, back: i > 1, steer: D.steer } : null, h = b.pose > 0 ? b.pose : a.pose, sit = !car && h > 0 ? { h, k: L(a.k, b.k), yaw: b.pose > 0 ? b.body : a.body, ...(h > .6 ? { fz: .24, fy: .29 } : null) } : null; const lie = !car && (a.lie || b.lie) ? { k: L(a.lie ? a.k : 0, b.lie ? b.k : 0), yaw: b.lie ? b.body : a.body } : null; if (car) { o.x = D.x; o.y = D.y + .1; o.z = D.z; }
-      o.fig?.update(dt, { car, sit, lie, visible: true, x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch: L(a.pitch, b.pitch), crouch: L(a.c, b.c), grounded: b.g, gear: b.gear, talk: o.talk > 0, cup, side: b.side, work: o.npc && o.h === 'natasha' && !b.lie && !b.pose ? Math.min(5, Math.round(b.k * 10)) : 0 });
+      o.fig?.update(dt, { car, sit, lie, visible: true, x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch: L(a.pitch, b.pitch), crouch: L(a.c, b.c), grounded: b.g, gear: b.gear, talk: o.talk > 0, cup, side: b.side, work: o.h !== 'natasha' || b.lie || b.pose ? 0 : o.npc ? Math.min(5, Math.round(b.k * 10)) : ctx.repair?.theirs });
       v3.set(o.x, o.y + (ctx.heroes[o.h]?.height ?? 1.8) * (1 - .35 * b.c) * (lie ? 1 - .75 * lie.k : 1) + .22, o.z); const d = v3.distanceTo(camera.position); v3.project(camera); const on = v3.z < 1 && d < 90 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1; o.el.hidden = !on; if (on) { o.el.style.transform = `translate(-50%,-100%) translate(${((v3.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v3.y) / 2 * innerHeight).toFixed(1)}px) scale(${Math.max(.62, 1 - d / 90).toFixed(2)})`; o.el.style.opacity = d > 60 ? (90 - d) / 30 : 1; } } });
 
   // ---------- чат: Enter, на телефоне кнопка ----------

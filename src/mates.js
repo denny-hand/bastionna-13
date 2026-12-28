@@ -94,7 +94,7 @@ export default function mates(ctx) {
   // ---------- реплики ----------
   const quiet = () => !ctx.talk?.open && !(F.conv >= 0) && !F.talking && !p.paused;
   function tell(m, k, force) { if (!force && !quiet()) return false; speak(m, line(k, m.h)); m.next = rr(60, 110); return true; }
-  function speak(m, x) { m.talk = min(4, .5 + x.length * .055); if (ctx.room?.on) { ctx.talk?.chat?.(ru(m.h), x); ctx.room.npcSay?.(m.h, x); } else ctx.talk?.say?.({ who: ru(m.h), text: x, time: 2 + x.length * .05 }); }
+  function speak(m, x) { m.saidAt = performance.now(); m.talk = min(4, .5 + x.length * .055); if (ctx.room?.on) { ctx.talk?.chat?.(ru(m.h), x); ctx.room.npcSay?.(m.h, x); } else ctx.talk?.say?.({ who: ru(m.h), text: x, time: 2 + x.length * .05 }); }
   const once = (m, k) => { if (m.said[k] || !tell(m, k)) return; m.said[k] = 1; };
   async function chat(m) { if (m.home) return homeChat(m); if (m.bye) return; m.face = 6; m.talk = 1.5; if (m.h === 'natasha') return ask(m); const k = await ctx.talk.say({ who: ru(m.h), text: line('hello', m.h), options: ['Как ты?', 'На кофеёк?', 'Пошли в ботсадик', 'Пошли в ионку', 'Ладно, давай, пока!'].filter((s, i) => i !== (F.inGarden(m) ? 2 : 3)) }); if (!list.has(m.h)) return; if (k === 0) tell(m, 'how', 1); else if (k === 1) { m.wish = 'coffee'; tell(m, 'now', 1); } else if (k === 2) { const w = F.inGarden(m) ? 'iona' : 'garden'; m.wish = w; tell(m, w, 1); } else if (k === 3) leave(m); }
   // Наташа: ещё и про машину
