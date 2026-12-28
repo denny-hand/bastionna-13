@@ -76,7 +76,7 @@ async function warm(tell) {
       const k = kids[i]; if (lit.has(k) && i) continue; k.visible = true; renderer.shadowMap.needsUpdate = true;
       try { renderer.setRenderTarget(rt); renderer.render(scene, camera); } catch (e) { console.warn('[warm]', k.name, e.message); }
       if (!lit.has(k)) k.visible = false;
-      if (performance.now() - t > 30) { tell(i / kids.length); await breathe(); t = performance.now(); }
+      if (performance.now() - t > 30) { tell(i / kids.length); if (LEAN) freeCanvases(renderer); await breathe(); t = performance.now(); }
     }
   } finally { back(); renderer.setRenderTarget(null); rt?.depthTexture.dispose(); rt?.dispose(); ctx.shadowsDirty(); }
 }

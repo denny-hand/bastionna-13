@@ -1,5 +1,5 @@
 // Интерфейс: обложка, настройки, план, подсказки, снимки, качество картинки.
-const KEY = 'kvartira.settings', RUN = 'kvartira.run'; // RUN: где стоит игрок, на случай если браузер закроет вкладку
+const KEY = 'kvartira.settings', RUN = 'kvartira.run', LOAD = 'kvartira.load'; // RUN: где стоит игрок, на случай если браузер закроет вкладку; LOAD: игра ещё грузится
 const NAME = { denis: 'Denis', vlados: 'Vlados', romanych: 'Romanych', danych: 'Danych', natusha: 'Natusha', yarik: 'Yarik', tamara: 'Tamara' }, CAST = Object.keys(NAME);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -32,7 +32,10 @@ export default function (ctx) {
   // bg: оборвалось в фоне, это обычное дело; иначе не хватило памяти, поэтому дальше самая лёгкая картинка.
   let back = null; try { back = JSON.parse(localStorage.getItem(RUN)); localStorage.removeItem(RUN); } catch { /* закрыто */ }
   if (!back || ![back.x, back.y, back.z, back.yaw, back.pitch, back.t].every(Number.isFinite) || Date.now() - back.t > 18e5 || ctx.query.has('place')) back = null;
-  const frail = lean && !!back && !back.bg; if (frail) { opts.quality = 'low'; opts.picked = false; opts.weak = true; } else if (saved.weak === true) opts.weak = true;
+  // Упала ещё на загрузке: отметка осталась, в этот раз грузимся на Low, иначе телефон падал бы по кругу. Ушли сами или свернули: отметку убираем.
+  let broke = false; const loaded = () => { try { localStorage.removeItem(LOAD); } catch { /* закрыто */ } };
+  if (lean) { try { broke = Date.now() - (+localStorage.getItem(LOAD) || 0) < 6e5; localStorage.setItem(LOAD, Date.now()); } catch { /* закрыто */ } addEventListener('pagehide', loaded); document.addEventListener('visibilitychange', () => document.hidden && loaded()); }
+  const frail = lean && (broke || !!back && !back.bg); if (frail) { opts.quality = 'low'; opts.picked = false; opts.weak = true; } else if (saved.weak === true) opts.weak = true;
   opts.taught = saved.taught === true;
   opts.spin = num(saved.spin, 0.4, 2) ?? 1;
   if (typeof saved.turn === 'boolean') opts.turn = saved.turn;
@@ -593,7 +596,7 @@ export default function (ctx) {
   let shown = 0, label = null, stickOn = null, riding = false;
   ctx.updaters.push(dt => {
     if (shown < 3 && ctx.ready && ++shown === 3) { // первые кадры отрисованы, шейдеры собраны
-      cover.className = 'ready'; enter.disabled = false; enter.focus({ preventScroll: true, focusVisible: false });
+      cover.className = 'ready'; setTimeout(loaded, 3000); enter.disabled = false; enter.focus({ preventScroll: true, focusVisible: false });
     }
     if (!p.active) return;
     watch(performance.now());

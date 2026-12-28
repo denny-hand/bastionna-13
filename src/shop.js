@@ -3,6 +3,7 @@
 // Настоящих названий и знаков нет: на упаковках просто «молоко», «чай», «гречка».
 // Соседям: ctx.shop (внизу файла), событие ctx.on('shop', { type }): brew, ready, take, scan, paid, sip, put, trash, give.
 import * as THREE from 'three';
+import { LEAN, once } from './materials.js';
 
 const { sin, cos, PI, abs, min, max, floor, hypot, exp, random } = Math;
 const cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -184,7 +185,7 @@ export default function (ctx) {
   const LV5 = [.15, .47, .79, 1.09, 1.38];
 
   const steps = [
-    () => { const s = ctx.quality === 'low' ? 1024 : 2048, t = new THREE.CanvasTexture(atlas(s)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; uni.tA.value = t; },
+    () => { const s = ctx.quality === 'low' || LEAN && ctx.quality !== 'high' ? 1024 : 2048, t = once(new THREE.CanvasTexture(atlas(s))); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; uni.tA.value = t; },
     () => { // пол, стены, потолок
       const n = [0, 1, 0], y = F + .004, wl = '#cdcec8', WL = { g: -1 }; G.quad([X0, y, S.z1], [X1, y, S.z1], [X1, y, ZB], [X0, y, ZB], n, '#a8a498', { g: 2 });
       G.quad([X0, C1, ZB], [X1, C1, ZB], [X1, C1, W.z0], [X0, C1, W.z0], [0, -1, 0], '#d9dcda'); G.quad([X0, C2, W.z1], [X1, C2, W.z1], [X1, C2, S.z1], [X0, C2, S.z1], [0, -1, 0], '#d9dcda');
