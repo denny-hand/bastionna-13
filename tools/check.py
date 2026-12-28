@@ -2,6 +2,7 @@
 """Быстрая проверка перед отправкой: python3 tools/check.py
 Ошибки в коде, потерянные файлы, тяжёлые картинки и личные данные внутри картинок. То же самое запускает GitHub."""
 import pathlib, re, shutil, subprocess, sys, tempfile
+if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf-8'); sys.stderr.reconfigure(encoding='utf-8')  # Windows
 root = pathlib.Path(__file__).resolve().parent.parent
 bad = []
 def oops(p, text): bad.append(f'{p.relative_to(root) if isinstance(p, pathlib.Path) else p}: {text}')
@@ -14,11 +15,11 @@ else:
     with tempfile.TemporaryDirectory() as t:
         for p in code:
             q = pathlib.Path(t) / (p.stem + '.mjs'); q.write_bytes(p.read_bytes())
-            r = subprocess.run([node, '--check', str(q)], capture_output=True, text=True)
+            r = subprocess.run([node, '--check', str(q)], capture_output=True, text=True, encoding='utf-8')
             if r.returncode: oops(p, 'ошибка в коде\n' + '\n'.join(r.stderr.replace(str(q), p.name).splitlines()[:5]))
 
 for p in code:
-    s = p.read_text()
+    s = p.read_text(encoding='utf-8')
     for m in re.findall(r"""^\s*(?:import|export)\b[^'"\n;]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", s, re.M):
         m = m[0] or m[1]
         if m.startswith('.'):
@@ -26,7 +27,7 @@ for p in code:
         elif m != 'three' and not m.startswith('three/addons/'): oops(p, f'сторонняя библиотека {m}: можно только three')
 
 PLACES = root / 'src/places'
-listed = re.sub(r'//.*', '', (PLACES / 'index.js').read_text())
+listed = re.sub(r'//.*', '', (PLACES / 'index.js').read_text(encoding='utf-8'))
 for n in re.findall(r"""['"]([^'"]+)['"]""", listed):
     if not re.fullmatch(r'[a-z0-9-]+', n): oops(PLACES / 'index.js', f'имя {n}: только маленькие латинские буквы, цифры и дефис')
     elif not (PLACES / f'{n}.js').is_file(): oops(PLACES / 'index.js', f'нет файла {n}.js')
