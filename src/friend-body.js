@@ -27,6 +27,9 @@ export const LOOKS = {
   tamara: { name: 'Tamara', ru: 'Тамара', height: 1.70, build: .92, slim: 1, soft: 1, skin: '#d8a888', eyes: '#46321f', lips: '#a85f58', hair: { color: '#2a1d16', bob: 1, curls: 1, fall: .41, flow: 1.15 }, smile: .15, grin: 5, ring: '#d3d6da',
     beard: { amount: 0, len: 0 }, mustache: { amount: 0, len: 0 }, shirt: '#eeedf2', bare: 1, crop: 1, watch: 1, pants: '#c6baa0', shorts: 1, boots: 1, shoes: '#1b1b1e', sole: '#141416', socks: '#ecebe8',
     alt: { bare: 0, crop: 0, shorts: 0, boots: 0, bib: 1, pants: '#33548c', loose: .012, shoes: '#e9e7e1', sole: '#f2f0ea' } },
+  // гостья, не герой: приходит полежать. Юбка, длинная футболка, пучок и рисунки в maneshka.js
+  maneshka: { name: 'Maneshka', ru: 'Манешка', height: 1.64, build: .9, soft: 1, skin: '#deb092', eyes: '#33241b', lips: '#a8605a', hair: { color: '#1c1512', top: .012, side: .006, back: .010, line: .05, wave: .08 }, smile: .3, grin: 5, ring: '#cfd2d6',
+    beard: { amount: 0, len: 0 }, mustache: { amount: 0, len: 0 }, shirt: '#26262b', pants: '#17171a', shoes: '#141416', sole: '#1d1d20', socks: '#17171a' },
   // Наташа (не Натушка!), механик и художница. Своя вылепленная фигура в natasha.js, скачивается, только когда нужна (mod).
   // Второй наряд (gear, бит 4) рабочий: комбинезон, ботинки, ключ в руке
   natasha: { name: 'Natasha', ru: 'Наташа', height: 1.75, mod: './natasha.js', hair: {}, smile: .3 },
