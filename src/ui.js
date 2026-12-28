@@ -1,6 +1,6 @@
 // Интерфейс: обложка, настройки, план, подсказки, снимки, качество картинки.
 const KEY = 'kvartira.settings', RUN = 'kvartira.run', LOAD = 'kvartira.load'; // RUN: где стоит игрок, на случай если браузер закроет вкладку; LOAD: игра ещё грузится
-const NAME = { denis: 'Denis', vlados: 'Vlados', romanych: 'Romanych', danych: 'Danych', natusha: 'Natusha', yarik: 'Yarik', tamara: 'Tamara' }, CAST = Object.keys(NAME);
+const NAME = { denis: 'Denis', vlados: 'Vlados', romanych: 'Romanych', danych: 'Danych', natusha: 'Natusha', yarik: 'Yarik', tamara: 'Tamara', natasha: 'Natasha' }, CAST = Object.keys(NAME);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICON = {
@@ -292,12 +292,12 @@ export default function (ctx) {
   // ---------- реплики ----------
   // ctx.talk.say({ who, text, options, time }) -> Promise<номер варианта | 0, реплика закрыта | -1, прервана>.
   // options (до 4): вопрос, игрок стоит. time: слова на ходу, уходят сами. Без обоих: закрывается по E, щелчку, касанию.
-  const talkBox = $('talk'), answers = talkBox.querySelector('div'), log = talkBox.querySelector('ol'), RU = Object.fromEntries(['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara'].map((k, i) => [k, ['Денис', 'Владос', 'Романыч', 'Даныч', 'Натушка', 'Ярик', 'Тамара'][i]]));
+  const talkBox = $('talk'), answers = talkBox.querySelector('div'), log = talkBox.querySelector('ol'), RU = Object.fromEntries(['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara', 'natasha'].map((k, i) => [k, ['Денис', 'Владос', 'Романыч', 'Даныч', 'Натушка', 'Ярик', 'Тамара', 'Наташа'][i]]));
   // переписка облачками: герой игрока справа, остальные слева; остаются последние реплики
   let fadeT; const wipe = () => { clearTimeout(fadeT); talkBox.hidden = true; log.replaceChildren(); };
   function bubble(who, text) { ctx.voice?.(who, text); const li = document.createElement('li'), was = log.lastElementChild; li.dataset.who = who; if (who === RU[state.hero]) li.className = 'me'; if (who && was?.dataset.who !== who) { const b = document.createElement('b'); b.textContent = who; li.append(b); } li.append(text); log.append(li); while (log.children.length > 4) log.firstElementChild.remove(); }
   // слова в мужском роде, когда играют за Натушку или Тамару: и свои, и обращённые к ним
-  const HER = [['Выспался!', 'Выспалась!'], ['Поспал.', 'Поспала.'], ['за кофе шёл', 'за кофе шла'], ['Я думал, это', 'Я думала, это'], ['Ты первый,', 'Ты первая,'], ['дорогой гость', 'дорогая гостья'], ['Живой!', 'Живая!'], ['гонщик', 'гонщица'], ['Молодой человек', 'Девушка'], ['Ушёл. Ну', 'Ушла. Ну'], ['Рендер подождёт', 'Работа подождёт']], her = s => /^(natusha|tamara)$/.test(state.hero) ? HER.reduce((q, [a, b]) => q.replace(a, b), s) : s;
+  const HER = [['Выспался!', 'Выспалась!'], ['Поспал.', 'Поспала.'], ['за кофе шёл', 'за кофе шла'], ['Я думал, это', 'Я думала, это'], ['Ты первый,', 'Ты первая,'], ['дорогой гость', 'дорогая гостья'], ['Живой!', 'Живая!'], ['гонщик', 'гонщица'], ['Молодой человек', 'Девушка'], ['Ушёл. Ну', 'Ушла. Ну'], ['Рендер подождёт', 'Работа подождёт']], her = s => /^(natusha|tamara|natasha)$/.test(state.hero) ? HER.reduce((q, [a, b]) => q.replace(a, b), s) : s;
   let line = null, freeT;                  // { done, n, left, at }: n вариантов, left секунд осталось
   function endLine(v) {
     if (!line) return;

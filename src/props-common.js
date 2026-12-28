@@ -663,7 +663,7 @@ export default function (ctx) {
     put(db, new RoundedBoxGeometry(2 * w, dH, .055, 1, .008), -w, dH / 2, .0275, c, undefined, 1, { cell: CELL.w2 }); pic('fridge', -w, dH / 2, .0553, 2 * w - .012, dH - .012, undefined, db); put(db, new THREE.BoxGeometry(2 * w - .012, dH - .012, .006), -w, dH / 2, -.002, '#cdbb86', undefined, 1, { cell: CELL.w2 }); // пожелтевший уплотнитель
     for (const y of [.18, .52, .82]) { put(db, new THREE.BoxGeometry(.48, .07, .004), -w, y, -.085, '#dfe9ea', undefined, 1, { cell: CELL.w2 }); put(db, new THREE.BoxGeometry(.48, .004, .085), -w, y - .035, -.042, '#dfe9ea', undefined, 1, { cell: CELL.w2 }); }
     put(db, new THREE.CylinderGeometry(.036, .036, .2, 12), -w - .12, .27, -.045, '#f3f1ea', undefined, 1, { cell: CELL.w2 }); put(db, new THREE.CylinderGeometry(.018, .018, .03, 10), -w - .12, .385, -.045, '#2457b8', undefined, 1, { cell: CELL.w2 }); put(db, new THREE.CylinderGeometry(.036, .036, .08, 12), -w + .06, .21, -.045, '#b3201f', undefined, 1, { cell: CELL.w2 }); top = keep;
-    fr = one(db, M.big, true); fr.matrixAutoUpdate = true; fr.position.copy(wp(w, .655, D + .004)); fr.rotation.set(0, PI, 0);
+    fr = one(db, M.big, true); fr.matrixAutoUpdate = true; ctx.fridge = fr; /* дверца: на неё вешает рисунки comics.js */ fr.position.copy(wp(w, .655, D + .004)); fr.rotation.set(0, PI, 0);
     { const fb = new SB(); pic('frz', 0, .325, D + .0604, 2 * w - .012, .568, undefined, fb); one(fb, M.big).name = 'common:freezer'; }
     // бумага и магниты: всё висит на дверце и едет вместе с ней
     { const { t, cell } = paperTex(), U = .0005, k2 = top; top = new THREE.Matrix4(); const pb = new SB(), mb = new SB(), gb = new SB(), vb = new SB(), lay = [], Z = .0557;

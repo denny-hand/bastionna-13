@@ -140,7 +140,7 @@ export default function (ctx) {
   // ---------- сел, вышел ----------
   const world = (a, b, o = V()) => o.set(D.x + cos(D.yaw) * a + sin(D.yaw) * b, 0, D.z - sin(D.yaw) * a + cos(D.yaw) * b);
   let shutD = false; // занята
-  const seatM = new THREE.Matrix4(), off = V(), door = { pos: V(), r: 1.9, aim: 1.1, get off() { return shutD || !!room() && (abs(D.speed) > .6 || place() < 0); }, set off(v) { shutD = v; }, label: () => room() && place() > 0 ? 'Get in with friends' : ctx.friend?.out && close(ctx.friend) ? 'Get in the Mini together' : 'Get in the Mini', act: () => getIn() };
+  const seatM = new THREE.Matrix4(), off = V(), door = { pos: V(), r: 1.9, aim: 1.1, get off() { return shutD || !!room() && (abs(D.speed) > .6 || place() < 0); }, set off(v) { shutD = v; }, label: () => ctx.repair?.ask === 'start' ? 'Start the engine' : room() && place() > 0 ? 'Get in with friends' : ctx.friend?.out && close(ctx.friend) ? 'Get in the Mini together' : 'Get in the Mini', act: () => ctx.repair?.ask === 'start' ? ctx.repair.start() : getIn() };
   const close = f => f?.pos && hypot(f.pos.x - D.x, f.pos.z - D.z) < 7 && abs(f.pos.y - D.y) < 2;
   function parkDoor() { world(HW, .15, door.pos).y = D.y + .95; }
   parkDoor(); ctx.interactables.push(door);
