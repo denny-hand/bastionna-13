@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { YF, SILL, LAMPS, ceilH } from './plan.js';
-import { metal, indoor, asCloth, Batch, bakeShader, NOISE } from './materials.js';
+import { metal, indoor, asCloth, Batch, bakeShader, NOISE, LEAN, fit, once } from './materials.js';
 
 const PI = Math.PI, HP = PI / 2;
 let seed = 4242; const R = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const v = seed / 2147483647; return b === undefined ? v * a : a + v * (b - a); };
@@ -34,7 +34,7 @@ class SB extends Batch {
 
 // ---------- canvas ----------
 const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const t = once(new THREE.CanvasTexture(fit(c))); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const blob = (g, pts, fill, stroke, lw = 3) => { g.beginPath(); const n = pts.length; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; i ? g.quadraticCurveTo(a[0], a[1], mx, my) : g.moveTo(mx, my); }
   { const a = pts[0], b = pts[1]; g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); } };
 const DRAW = {
@@ -663,7 +663,7 @@ export default function (ctx) {
     put(db, new RoundedBoxGeometry(2 * w, dH, .055, 1, .008), -w, dH / 2, .0275, c, undefined, 1, { cell: CELL.w2 }); pic('fridge', -w, dH / 2, .0553, 2 * w - .012, dH - .012, undefined, db); put(db, new THREE.BoxGeometry(2 * w - .012, dH - .012, .006), -w, dH / 2, -.002, '#cdbb86', undefined, 1, { cell: CELL.w2 }); // пожелтевший уплотнитель
     for (const y of [.18, .52, .82]) { put(db, new THREE.BoxGeometry(.48, .07, .004), -w, y, -.085, '#dfe9ea', undefined, 1, { cell: CELL.w2 }); put(db, new THREE.BoxGeometry(.48, .004, .085), -w, y - .035, -.042, '#dfe9ea', undefined, 1, { cell: CELL.w2 }); }
     put(db, new THREE.CylinderGeometry(.036, .036, .2, 12), -w - .12, .27, -.045, '#f3f1ea', undefined, 1, { cell: CELL.w2 }); put(db, new THREE.CylinderGeometry(.018, .018, .03, 10), -w - .12, .385, -.045, '#2457b8', undefined, 1, { cell: CELL.w2 }); put(db, new THREE.CylinderGeometry(.036, .036, .08, 12), -w + .06, .21, -.045, '#b3201f', undefined, 1, { cell: CELL.w2 }); top = keep;
-    fr = one(db, M.big, true); fr.matrixAutoUpdate = true; fr.position.copy(wp(w, .655, D + .004)); fr.rotation.set(0, PI, 0);
+    fr = one(db, M.big, true); fr.matrixAutoUpdate = true; ctx.fridge = fr; /* дверца: на неё вешает рисунки comics.js */ fr.position.copy(wp(w, .655, D + .004)); fr.rotation.set(0, PI, 0);
     { const fb = new SB(); pic('frz', 0, .325, D + .0604, 2 * w - .012, .568, undefined, fb); one(fb, M.big).name = 'common:freezer'; }
     // бумага и магниты: всё висит на дверце и едет вместе с ней
     { const { t, cell } = paperTex(), U = .0005, k2 = top; top = new THREE.Matrix4(); const pb = new SB(), mb = new SB(), gb = new SB(), vb = new SB(), lay = [], Z = .0557;
@@ -728,7 +728,7 @@ export default function (ctx) {
   // ---------- фото в светлой рамке: своя маленькая текстура, пока её нет, видна рисованная ----------
   new THREE.TextureLoader().load(new URL('../memories/frame-shelf.webp', import.meta.url).href, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; one(photo, indoor(std({ map: t, roughness: .4 }))).name = 'common:photo'; }, undefined, () => {});
   // ---------- зеркало в нише стенки: один кадр комнаты, обновляется, когда рядом и что-то поменялось ----------
-  const mirT = new THREE.WebGLRenderTarget(768, 576, { type: THREE.HalfFloatType, samples: 4 }), mirC = new THREE.PerspectiveCamera(88, 512 / 384, .05, 60), th = Math.tan(44 * PI / 180);
+  const mirT = new THREE.WebGLRenderTarget(LEAN ? 512 : 768, LEAN ? 384 : 576, { type: THREE.HalfFloatType, samples: LEAN ? 2 : 4 }), mirC = new THREE.PerspectiveCamera(88, 512 / 384, .05, 60), th = Math.tan(44 * PI / 180);
   mirC.position.set(mirAt.x, mirAt.y, 6.02); mirC.updateMatrixWorld(); // камера смотрит на -z, в комнату
   const mirror = new THREE.Mesh(new THREE.PlaneGeometry(.90, .40), new THREE.ShaderMaterial({ uniforms: { m: { value: mirT.texture }, o: { value: mirC.position }, k: { value: new THREE.Vector2(th * 512 / 384, th) } }, vertexShader: 'varying vec3 w; void main(){ vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',
     fragmentShader: `varying vec3 w; uniform sampler2D m; uniform vec3 o; uniform vec2 k; void main(){ vec3 v=normalize(w-cameraPosition), d=(w-o)+vec3(v.xy,-v.z)*4.; vec2 u=d.xy/max(-d.z,.2)/k*.5+.5; gl_FragColor=vec4(texture2D(m,clamp(u,.004,.996)).rgb*vec3(.72,.78,.76),1.);

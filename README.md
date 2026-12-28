@@ -17,6 +17,8 @@ python3 tools/serve.py
 - `index.html`: заставка и загрузка
 - `src/main.js`: порядок загрузки и кадр
 - `src/`: по модулю на каждую часть (дом, свет, мебель, машина, друг, магазин, сад, звук)
+- `src/natasha.js`, `src/repair.js`: Наташа и ремонт Mini
+- `src/comics.js`: рисунки на холодильнике и комиксы, пока временные; как заменить, написано вверху файла
 - `src/places/`: локации друзей
 - `memories/index.js`: предметы и подписи альбома
 - `memories/*.webp`: уменьшенные снимки альбома, без метаданных
@@ -39,3 +41,5 @@ python3 tools/smoke.py
 ## Источники
 
 Карта ботанического сада, улицы и дома района: © OpenStreetMap contributors, лицензия ODbL. Высоты земли: Copernicus DEM GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, предоставлены по программе COPERNICUS Европейским союзом и ESA) и GEDTM30 (CC BY 4.0).
+
+Фигура Наташи (`src/natasha-model.js`) сделана из Human Base Meshes, Blender Studio, лицензия CC0: https://www.blender.org/download/demo-files/. Форма переделана, одежда и волосы свои, сетка упрощена и сжата.

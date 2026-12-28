@@ -30,6 +30,9 @@ export const LOOKS = {
   // гостья, не герой: приходит полежать. Юбка, длинная футболка, пучок и рисунки в maneshka.js
   maneshka: { name: 'Maneshka', ru: 'Манешка', height: 1.64, build: .9, soft: 1, skin: '#deb092', eyes: '#33241b', lips: '#a8605a', hair: { color: '#1c1512', top: .012, side: .006, back: .010, line: .05, wave: .08 }, smile: .3, grin: 5, ring: '#cfd2d6',
     beard: { amount: 0, len: 0 }, mustache: { amount: 0, len: 0 }, shirt: '#26262b', pants: '#17171a', shoes: '#141416', sole: '#1d1d20', socks: '#17171a' },
+  // Наташа (не Натушка!), механик и художница. Своя вылепленная фигура в natasha.js, скачивается, только когда нужна (mod).
+  // Второй наряд (gear, бит 4) рабочий: комбинезон, ботинки, ключ в руке
+  natasha: { name: 'Natasha', ru: 'Наташа', height: 1.75, mod: './natasha.js', hair: {}, smile: .3 },
 };
 
 // безымянный прохожий: от него собираются кассир и патруль, сам он никого не изображает
