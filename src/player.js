@@ -355,7 +355,7 @@ export default function (ctx) {
     glide.x = glide.y = 0;                 // новое касание останавливает докат
     taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp }); // время самого касания: на медленном телефоне обработка опаздывает
     try { el.setPointerCapture(e.pointerId); } catch { /* указатель уже отпущен */ }
-    if (p.stick.id === null && e.clientX < innerWidth / 2) {
+    if (p.stick.id === null && e.clientX < innerWidth / 2 && e.clientY > innerHeight * (innerHeight > innerWidth ? .45 : .35)) { // ходим слева внизу, выше осматриваемся
       Object.assign(p.stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, cx: e.clientX, cy: e.clientY, top: 0, x: 0, y: 0, run: 0 });
     } else if (!looks.size) looks.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, t: e.timeStamp, v: 0, vx: 0, vy: 0 });
   });

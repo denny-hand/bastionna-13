@@ -310,3 +310,14 @@ html:not(.room) #tools .chat, #say[hidden] { display: none !important; }
 .touch #menu { padding-left: calc(7vw + var(--l) - 12px); } .touch #menu h2 { padding-left: 12px; } .touch #menu button { padding-left: 12px; }
 .touch #menu [data-go=resume] { color: var(--sun); }
 @media (max-width: 480px) { .touch #bigmap button { padding: 0 11px; font-size: 17px; } .touch #bigmap .close { padding: 0; } .mapkeys { left: calc(14px + var(--l)); right: calc(14px + var(--r)) !important; } .mapkeys [data-map=me], .mapkeys [data-map=plan] { flex: 1; } }
+.touch #stick { width: 100px; height: 100px; left: calc(20px + var(--l)); bottom: calc(22px + var(--b)); opacity: .4; } .touch #stick.on { opacity: .85; } .touch #stick b { width: 42px; height: 42px; margin: -21px; }
+/* разговор: маленькие облачка внизу, ответы в ряд; за ними видно улицу */
+.touch #talk { width: calc(100vw - 24px - var(--l) - var(--r)); font-size: 16px; line-height: 1.28; } .touch #talk:not([data-kind=ask]) { bottom: calc(184px + var(--b)); }
+.touch #talk[data-kind=ask] { bottom: calc(12px + var(--b)); }
+.touch #talk ol { gap: 4px; } .touch #talk li { padding: 6px 13px 7px; max-width: 80%; border-radius: 15px 15px 15px 4px; background: rgb(255 254 250 / .92); } .touch #talk li.me { border-radius: 15px 15px 4px 15px; background: rgb(223 242 196 / .92); }
+.touch #talk b { font-size: 13px; } .touch #talk li:not(:last-child) { display: none; }
+.touch #talk div { display: flex; flex-flow: row wrap; justify-content: flex-end; gap: 6px; margin-top: 7px; }
+.touch #talk button { min-height: 44px; max-width: 100%; padding: 5px 14px; font-size: 16px; border-width: 1.5px; border-radius: 22px; background: rgb(247 252 238 / .92); }
+/* настройки и свет: нижняя половина экрана, сверху сразу видно, что меняется */
+@media (orientation: portrait) { .touch #set { top: auto; max-height: 56%; } .touch #set .row { margin-bottom: 8px; } .touch #set .check { margin-bottom: 0; } }
+@media (max-height: 480px) { .touch.hudded #talk:not([data-kind=ask]) { bottom: auto; } }

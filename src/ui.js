@@ -616,11 +616,11 @@ export default function (ctx) {
       if (t) { ask.textContent = t; if (!p.touch) ask.insertAdjacentHTML('afterbegin', '<kbd>E</kbd>: '); }
     }
     if (!entering) { const w = where(); if (w && w !== here) announce(w); }
-    // джойстик рисуем там, где лёг палец
+    // кружок джойстика стоит на месте в углу, двигается только ручка: направление считается от точки, где лёг палец
     const s = p.stick, on = s.id !== null;
-    if (on !== stickOn) { stickOn = on; stick.classList.toggle('on', on); stick.style.cssText = on ? `left:${s.x0 - 58}px;top:${s.y0 - 58}px;bottom:auto` : ''; if (!on) { knob.style.transform = ''; stick.classList.remove('run'); } }
-    if (on) { stick.style.left = s.x0 - 58 + 'px'; stick.style.top = s.y0 - 58 + 'px'; stick.classList.toggle('run', s.run > .3); }
-    if (on) knob.style.transform = `translate(${s.x * (46 + s.run * 24)}px,${s.y * (46 + s.run * 24)}px)`;
+    if (on !== stickOn) { stickOn = on; stick.classList.toggle('on', on); if (!on) { knob.style.transform = ''; stick.classList.remove('run'); } }
+    if (on) stick.classList.toggle('run', s.run > .3);
+    if (on) knob.style.transform = `translate(${s.x * (36 + s.run * 16)}px,${s.y * (36 + s.run * 16)}px)`;
     if (!planBox.hidden) drawMe();
   });
 
