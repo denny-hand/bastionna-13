@@ -2,7 +2,7 @@
 // Звонит phone.js, в комнате положение рассылает room.js. Идёт по следам игрока, поэтому пройдёт везде, где прошёл он.
 // Владоса (или Дениса) в одиночной игре ведёт friend.js, здесь остальные; в комнате здесь все, кого нет в сети.
 // Если играют не за Дениса и не за Владоса, Денис ждёт дома за своим компьютером (m.home), Владоса ведёт friend.js.
-const HERO = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara'], COLOR = { denis: '#ffd27a', vlados: '#7db7ff', romanych: '#b9e07a', danych: '#ff9fb0', natusha: '#c9a2ff', yarik: '#7fe0d0', tamara: '#ff8a5c' };
+const HERO = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara', 'natasha'], COLOR = { denis: '#ffd27a', vlados: '#7db7ff', romanych: '#b9e07a', danych: '#ff9fb0', natusha: '#c9a2ff', yarik: '#7fe0d0', tamara: '#ff8a5c', natasha: '#f2dc9b' };
 // реплики: ключ.герой, иначе общая. Свои слова Даныча от Дениса, остальное сочинено, можно править
 export const LINES = {
   hello: ['Алло?', 'Да, слушаю!', 'О, привет!'], 'hello.danych': ['Шо, дядька?', 'Шо ты, дядька?', 'Да, дядька, слушаю.'], 'hello.vlados': ['Кофейку?', 'Алё, на связи!', 'О, привет! Чего?'],

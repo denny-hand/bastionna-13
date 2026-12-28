@@ -27,6 +27,9 @@ export const LOOKS = {
   tamara: { name: 'Tamara', ru: 'Тамара', height: 1.70, build: .92, slim: 1, soft: 1, skin: '#d8a888', eyes: '#46321f', lips: '#a85f58', hair: { color: '#2a1d16', bob: 1, curls: 1, fall: .41, flow: 1.15 }, smile: .15, grin: 5, ring: '#d3d6da',
     beard: { amount: 0, len: 0 }, mustache: { amount: 0, len: 0 }, shirt: '#eeedf2', bare: 1, crop: 1, watch: 1, pants: '#c6baa0', shorts: 1, boots: 1, shoes: '#1b1b1e', sole: '#141416', socks: '#ecebe8',
     alt: { bare: 0, crop: 0, shorts: 0, boots: 0, bib: 1, pants: '#33548c', loose: .012, shoes: '#e9e7e1', sole: '#f2f0ea' } },
+  // Наташа (не Натушка!), механик и художница. Своя вылепленная фигура в natasha.js, скачивается, только когда нужна (mod).
+  // Второй наряд (gear, бит 4) рабочий: комбинезон, ботинки, ключ в руке
+  natasha: { name: 'Natasha', ru: 'Наташа', height: 1.75, mod: './natasha.js', hair: {}, smile: .3 },
 };
 
 // безымянный прохожий: от него собираются кассир и патруль, сам он никого не изображает
