@@ -516,7 +516,7 @@ export default function (ctx) {
   enter.addEventListener('click', goIn);
 
   let tipT, tipped = false, drove = false;
-  const LOOK = tip.textContent, hint = (text, s) => { clearTimeout(tipT); tip.textContent = text; tip.classList.add('on'); tipT = setTimeout(() => tip.classList.remove('on'), s * 1000); };
+  const LOOK = tip.textContent, hint = (text, s) => { clearTimeout(tipT); tip.textContent = text; tip.classList.add('on'); tipT = setTimeout(() => tip.classList.remove('on'), s * 1000); }; ctx.hint = hint;
   const pointer = () => {
     root.classList.toggle('touch', p.touch);
     clearTimeout(tipT); tip.classList.remove('on');
@@ -544,7 +544,7 @@ export default function (ctx) {
     }
     if (riding !== !!p.ride) {
       riding = !!p.ride; root.classList.toggle('riding', riding);
-      if (!riding) { if (tip.textContent !== LOOK) tip.classList.remove('on'); } else if (!drove && !p.touch) { drove = true; hint('W S drive, A D steer, Space handbrake, V view, E get out', 8); }
+      if (!riding) { if (tip.textContent !== LOOK) tip.classList.remove('on'); } else if (!drove && !p.touch) { drove = !ctx.drive?.seat; hint(drove ? 'W S drive, A D steer, Space handbrake, V view, E get out' : 'V view, E get out', drove ? 8 : 4); }
     }
     // подсказка
     if (line?.left && !halted() && (line.left -= dt) <= 0) endLine(0);

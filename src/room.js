@@ -1,9 +1,10 @@
 // КОМНАТА: игра вшестером. Хост это вкладка одного из игроков, остальные соединяются с ней напрямую (WebRTC).
 // Чтобы браузеры нашли друг друга, нужен посредник PeerJS; он подгружается только по кнопке Host или Join.
 // Слово-пароль никуда не уходит: из него считаются адрес комнаты и ответ на загадку хоста.
-// Общее для всех: где кто стоит и куда смотрит, чат, время суток, лампы и двери. Кофе, Mini, бус и тревога пока у каждого свои или выключены.
+// Общее для всех: где кто стоит, сидит и куда смотрит, кофе и сигарета в руке, чат, время суток, лампы, двери, Mini, белый бус и тревога.
+// Mini: положение шлёт тот, кто за рулём. Бус и тревогу ведёт хост. Квесты друга и касса магазина у каждого свои.
 const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const VER = 2, HEROES = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik'], COLOR = { denis: '#ffd27a', vlados: '#7db7ff', romanych: '#b9e07a', danych: '#ff9fb0', natusha: '#c9a2ff', yarik: '#7fe0d0' }, MIN = 5, SAYMAX = 160;
+const VER = 3, HEROES = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik'], COLOR = { denis: '#ffd27a', vlados: '#7db7ff', romanych: '#b9e07a', danych: '#ff9fb0', natusha: '#c9a2ff', yarik: '#7fe0d0' }, MIN = 5, SAYMAX = 160;
 const num = (v, a, b) => typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(a, v)) : null;
 const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
@@ -15,8 +16,19 @@ export default function room(ctx) {
   const R = ctx.room = { get on() { return mode === 'host' || mode === 'join'; }, get mode() { return mode; }, get me() { return me; }, get slot() { return R.on ? [0, 1.3, -1.3, 2.6, -2.6, 3.9][HEROES.indexOf(me)] ?? 0 : 0; }, taken: () => [...taken.keys()], pick, leave: () => stop(''), host: w => open(w, true), join: w => open(w, false), others,
     marks: () => [...others.values()].filter(o => o.seen).map(o => ({ x: o.x, z: o.z, icon: 'dot', color: COLOR[o.h], text: o.h === 'danych' ? 'Dn' : name(o.h)[0], far: true, name: name(o.h) })) };
 
-  // ---------- патруль и тревога в комнате молчат ----------
-  for (const k of ['patrol', 'raids']) { let v = state[k]; Object.defineProperty(state, k, { get: () => R.on ? false : v, set: x => { v = x; }, enumerable: true, configurable: true }); }
+  // ---------- Mini на всех ----------
+  // поза в пакете p: 0 идёт, больше нуля сидит (высота сиденья), -1 за рулём, -2..-4 пассажир
+  const V = { q: [], off: null, by: null, parked: true }, idx = h => HEROES.indexOf(h), ridersOf = () => [...others.values()].filter(o => o.seen && o.pose < 0);
+  R.car = { at: i => ridersOf().filter(o => o.pose === -1 - i).sort((a, b) => idx(a.h) - idx(b.h))[0]?.h ?? null, driver: () => R.car.at(0), seats: () => new Set(ridersOf().map(o => -1 - o.pose)), first: h => idx(h) < idx(me), sync };
+  function wheel(h, d) { const t = d[5], lag = now() - t; if (V.by !== h) { V.by = h; V.off = null; V.q.length = 0; } if (V.off === null || lag < V.off || lag > V.off + 3000) V.off = lag; else V.off += Math.min(.5, (lag - V.off) * .01); const b = V.q.at(-1); if (b && t <= b.t) return; V.q.push({ t, x: d[0], z: d[1], yaw: d[2], speed: d[3], steer: d[4], end: !!d[6] }); if (V.q.length > 30) V.q.shift(); V.parked = false; V.at = now(); }
+  function sync(dt) { const D = ctx.drive, q = V.q; if (!D || V.parked || D.on && !D.seat) return; const t = now(), at = t - V.off - 160; while (q.length > 1 && q[1].t <= at) q.shift(); const a = q[0]; if (!a) return; const b = q[1] ?? a, k = b === a ? 1 : Math.max(0, Math.min(1, (at - a.t) / (b.t - a.t)));
+    if (a.end && q.length < 2 || t - V.at > 2500 && !(V.by && others.get(V.by)?.seen && others.get(V.by).pose === -1)) { const l = q.at(-1); V.parked = true; q.length = 0; D.rest(l.x, l.z, l.yaw); return; }
+    const L = (u, v) => u + (v - u) * k, ahead = b === a ? Math.min(.25, Math.max(0, (at - a.t) / 1000)) * a.speed : 0; D.follow({ x: L(a.x, b.x) + Math.sin(a.yaw) * ahead, z: L(a.z, b.z) + Math.cos(a.yaw) * ahead, yaw: a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)) * k, speed: L(a.speed, b.speed), steer: L(a.steer, b.steer) }, dt); }
+  const vec = (d, n) => Array.isArray(d) && d.length === n && d.every(v => typeof v === 'number' && isFinite(v)) && d;
+  const carNow = () => { const D = ctx.drive; return D ? [r2(D.x), r2(D.z), r3(D.yaw)] : null; };
+  // бус и тревога: говорит хост
+  R.got = h => { if (mode === 'host') send(taken.get(h), { t: 'got' }); }; R.knock = () => { if (mode === 'host') all({ t: 'knock' }); };
+  R.alarm = (on, drill) => { if (mode === 'host') all({ t: 'a', on: !!on, drill: !!drill }); else if (mode === 'join' && on) { if (!ctx.alarm?.on) send(link, { t: 'a', on: true, drill: true }); } };
 
   // ---------- обложка ----------
   const enter = $('enter');
@@ -57,7 +69,7 @@ export default function room(ctx) {
     c.on('data', async m => { if (my !== turn || !m || typeof m !== 'object') return; c.last = now();
       if (m.t === 'nonce' && typeof m.n === 'string') { if (m.v !== VER) return stop('The host has another version of the game. Both should reload the page', false, true); const h = await hex(`bastionna13/key/${word}/${m.n}`); if (my === turn) send(c, { t: 'key', h, hero: HEROES.includes(state.hero) ? state.hero : 'denis' }); }
       else if (m.t === 'full') stop('The room is full', false, true);
-      else if (m.t === 'you' && HEROES.includes(m.h)) { const first = mode === 'wait'; me = m.h; if (first) { clearTimeout(t); mode = 'join'; } roster(m.r); if (first) { meet(m.w); start(); } else { ctx.setHero(me, true); seat(); paint(); } }
+      else if (m.t === 'you' && HEROES.includes(m.h)) { const first = mode === 'wait'; me = m.h; if (first) { clearTimeout(t); mode = 'join'; } roster(m.r); if (first) { meet(m.w); start(); const v = vec(m.v, 3); if (v && Math.abs(v[0]) < 1000 && Math.abs(v[1]) < 1000) ctx.drive?.rest(v[0], v[1], v[2], true); } else { ctx.setHero(me, true); seat(); paint(); } }
       else if (R.on) hear(m, null); });
     c.on('close', () => { if (my === turn) stop(R.on ? 'The room is closed' : 'The room did not let you in. Check the password', false, true); });
   }
@@ -70,7 +82,7 @@ export default function room(ctx) {
     c.on('data', async m => { if (!m || typeof m !== 'object' || !guests.has(c)) return; c.last = now(); if (now() - c.t0 > 1000) { c.t0 = now(); c.n = 0; } if (++c.n > 80) return void c.close();
       if (c.hero) return hear(m, c); if (m.t !== 'key' || c.busy) return; c.busy = true; const h = await hex(`bastionna13/key/${word}/${n}`); if (m.h !== h || !guests.has(c)) return void c.close();
       const want = HEROES.includes(m.hero) && !taken.has(m.hero) ? m.hero : HEROES.find(q => !taken.has(q)); if (!want) { send(c, { t: 'full' }); return void setTimeout(() => c.close(), 500); }
-      clearTimeout(c.wait); claim(c, want); send(c, { t: 'you', h: want, r: R.taken(), w: world() }); note(`${name(want)} is here`); tellAll(c); }); }
+      clearTimeout(c.wait); claim(c, want); send(c, { t: 'you', h: want, r: R.taken(), w: world(), v: carNow() }); note(`${name(want)} is here`); tellAll(c); }); }
   function claim(c, h) { if (!HEROES.includes(h) || taken.has(h)) return false; const old = c ? c.hero : me; if (old) { taken.delete(old); drop(old); } if (others.get(h)?.npc) drop(h); taken.set(h, c); if (c) c.hero = h; else me = h; cull(); return true; }
   const cull = () => { for (const h of [...ctx.mates?.list.keys() ?? []]) if (taken.has(h)) ctx.mates.drop(h); }; // пришёл живой человек, компьютерный уходит
   function tellAll(but) { all({ t: 'r', r: R.taken() }, but); paint(); }
@@ -78,12 +90,17 @@ export default function room(ctx) {
 
   // ---------- сообщения: чужому не верим, берём только знакомые поля ----------
   function hear(m, c) { const h = c ? c.hero : m.h;
-    if (m.t === 'p') { const d = m.d; if (!HEROES.includes(h) || h === me || !Array.isArray(d) || d.length !== 8 || !d.every(v => typeof v === 'number' && isFinite(v))) return; place(h, d); if (c) all({ t: 'p', h, d }, c); }
+    if (m.t === 'p') { const d = m.d; if (!HEROES.includes(h) || h === me || !vec(d, 11)) return; place(h, d); if (c) all({ t: 'p', h, d }, c); }
     else if (m.t === 'c') { if (typeof m.x !== 'string' || !HEROES.includes(h) || h === me) return; if (c) { if (now() - (c.said ?? -1e9) < 400) return; c.said = now(); } const x = clean(m.x); if (!x) return; heard(h, x); if (c) all({ t: 'c', h, x }, c); }
+    else if (m.t === 'v') { const d = vec(m.d, 7); if (!d || !HEROES.includes(h) || h === me || Math.abs(d[0]) > 1000 || Math.abs(d[1]) > 1000 || Math.abs(d[3]) > 40) return; if (c && !(others.get(h)?.pose === -1 || d[6] && V.by === h)) return; const D = ctx.drive; if (D?.on && !D.seat && idx(me) < idx(h)) return; if (c) { const o = R.car.driver(); if (o && o !== h && idx(o) < idx(h)) return; } wheel(h, d); if (c) all({ t: 'v', h, d }, c); }
+    else if (m.t === 'b' && !c) { const d = vec(m.d, 18); if (d && d[0] >= 1 && d[0] <= 5 && Math.abs(d[2]) < 1000 && Math.abs(d[3]) < 1000) { d[0] |= 0; ctx.patrol?.remote?.(d); } }
+    else if (m.t === 'got' && !c) ctx.patrol?.got?.();
+    else if (m.t === 'knock' && !c) ctx.patrol?.visit?.();
+    else if (m.t === 'a') { if (c) { if (m.on !== true || ctx.alarm?.on || now() - (c.drill ?? -1e9) < 8000) return; c.drill = now(); ctx.alarm?.start?.(true); } else if (m.on) ctx.alarm?.start?.(!!m.drill, true); else ctx.alarm?.stop?.(); }
     // компьютерные друзья: ведёт тот, кто позвал; живого игрока подменить нельзя
     else if (/^n[pcof]$/.test(m.t)) { const n = c ? m.h : m.n; if (!HEROES.includes(n) || taken.has(n) || ctx.mates?.get(n)?.on) return; const o = others.get(n); if (o && o.by !== (c ?? 0)) return;
       if (m.t === 'nf') { const d = m.d; if (n !== 'yarik' || !Array.isArray(d) || d.length !== 4 || !d.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1000)) return; if (c) { if (carBy !== c && now() - carHeard < 5000) return; carBy = c; carHeard = now(); all({ t: 'nf', n, d }, c); } ctx.ford?.remote?.(d); return; }
-      if (m.t === 'np') { const d = m.d; if (!Array.isArray(d) || d.length !== 8 || !d.every(v => typeof v === 'number' && isFinite(v))) return; place(n, d, c ?? 0); if (c) all({ t: 'np', n, d }, c); }
+      if (m.t === 'np') { const d = m.d; if (!vec(d, 11)) return; place(n, d, c ?? 0); if (c) all({ t: 'np', n, d }, c); }
       else if (m.t === 'no') { if (o) drop(n); if (c) all({ t: 'no', n }, c); }
       else if (o && typeof m.x === 'string') { if (c) { if (now() - (c.nsaid ?? -1e9) < 400) return; c.nsaid = now(); } const x = clean(m.x); if (!x) return; heard(n, x); if (c) all({ t: 'nc', n, x }, c); } }
     else if (m.t === 'call') { if (!CALLS.includes(m.k)) return; const w = WISHES.includes(m.w) ? m.w : undefined; if (!c) { if (HEROES.includes(m.from)) ctx.phone?.signal?.(m.from, m.k, w); return; } if (m.k === 'ring') { if (now() - (c.rang ?? -1e9) < 1500) return; c.rang = now(); } if (m.to === me) ctx.phone?.signal?.(c.hero, m.k, w); else send(taken.get(m.to), { t: 'call', from: c.hero, k: m.k, w }); }
@@ -99,8 +116,8 @@ export default function room(ctx) {
 
   // ---------- вошли, вышли ----------
   const seat = () => { if (!p.active) p.respawn('start'); };
-  function start() { known = world(); ctx.friend?.bench?.(true); ctx.setHero(me, true); seat(); ctx.emit('room', true); paint(); enter.focus({ preventScroll: true }); }
-  function stop(msg, quiet, bad) { const was = R.on, inside = p.active; turn++; clearTimeout(retry); const P = peer; peer = null; link = null; mode = ''; for (const c of guests) clearTimeout(c.wait); guests.clear(); taken.clear(); for (const h of [...others.keys()]) drop(h); me = ''; known = null; shut();
+  function start() { if (ctx.drive?.on) ctx.drive.getOut(true); known = world(); V.q.length = 0; V.by = null; V.parked = true; ctx.friend?.bench?.(true); ctx.setHero(me, true); seat(); ctx.emit('room', true); paint(); enter.focus({ preventScroll: true }); }
+  function stop(msg, quiet, bad) { const was = R.on, inside = p.active; turn++; clearTimeout(retry); const P = peer; peer = null; link = null; mode = ''; for (const c of guests) clearTimeout(c.wait); guests.clear(); taken.clear(); for (const h of [...others.keys()]) drop(h); me = ''; known = null; V.q.length = 0; V.parked = true; shut();
     try { P?.destroy(); } catch { /* уже закрыт */ }
     if (was) { ctx.setHero(null, true); ctx.friend?.bench?.(false); ctx.emit('room', false); if (inside && msg) note(msg, 6); } if (!quiet) paint(msg, bad); }
   addEventListener('pagehide', () => { try { peer?.destroy(); } catch { /* закрывается */ } });
@@ -115,11 +132,15 @@ export default function room(ctx) {
   function watch() { const w = world(), d = {}; let n = 0; for (const k in w) if (w[k] !== known[k]) { d[k] = w[k]; n++; } known = w; if (n) mode === 'host' ? all({ t: 'w', w: d }) : send(link, { t: 'w', w: d }); }
 
   // ---------- где я: 12 раз в секунду; стою, раз в секунду ----------
+  let drove = false, carSent = '', carSentAt = 0, aAt = 0, sipAt = -1e9; ctx.on('shop', e => { if (e?.type === 'sip') sipAt = now(); });
+  const cupBits = t => { const c = ctx.shop?.cups?.find(c => c.where === 'hand'); return c ? 16 | (t - sipAt < 1700 ? 32 : 0) | (c.hand ? 64 : 0) : 0; };
   let last = '', sentAt = 0, wAt = 0, live = false; const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
   setInterval(() => { if (!R.on) return; const t = now();
-    if (p.active) { const d = [r2(p.x), r2(p.y), r2(p.z), r3(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw))), r2(p.pitch), r2(p.crouch ?? 0), (p.grounded ? 1 : 0) | (me === 'danych' ? gear << 1 : 0)], s = d.join(); if (s !== last || t - sentAt > 900) { last = s; sentAt = t; const m = { t: 'p', d: [...d, Math.round(t)] }; if (mode === 'host') all({ ...m, h: me }); else send(link, m); } live = true; }
+    if (p.active) { const d = [r2(p.x), r2(p.y), r2(p.z), r3(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw))), r2(p.pitch), p.sit ? 0 : r2(p.crouch ?? 0), (p.grounded || p.sit ? 1 : 0) | ctx.myGear() << 1 | cupBits(t)], z = ctx.drive?.on ? [-1 - ctx.drive.seat, 1, 0] : p.sit?.k > .01 ? [r2(p.sit.h), r2(p.sit.k), r3(p.sit.yaw)] : [0, 0, 0], s = d.join() + z.join(); if (s !== last || t - sentAt > 900) { last = s; sentAt = t; const m = { t: 'p', d: [...d, Math.round(t), ...z] }; if (mode === 'host') all({ ...m, h: me }); else send(link, m); } live = true; }
     else if (live || t - sentAt > 900) { live = false; sentAt = t; mode === 'host' ? all({ t: 'off', h: me }) : send(link, { t: 'off' }); }
-    for (const m of ctx.mates?.list.values() ?? []) if (m.on && m.vis && p.active) { const d = [r2(m.x), r2(m.y), r2(m.z), r3(m.yaw), 0, r2(m.crouch ?? 0), 1 | m.gear << 1 | (m.cup ? 16 : 0)], s = d.join(); if (s !== m.sent || t - (m.sentAt ?? 0) > 900) { m.sent = s; m.sentAt = t; npc('np', m.h, { d: [...d, Math.round(t)] }); } }
+    { const D = ctx.drive, own = !!D?.on && !D.seat; if (own || drove) { const d = [r2(D.x), r2(D.z), r3(D.yaw), own && !p.paused ? r2(D.speed) : 0, r2(D.steer ?? 0), Math.round(t), own ? 0 : 1], s = d.slice(0, 5).join(); if (s !== carSent || !own || t - carSentAt > 700) { carSent = s; carSentAt = t; mode === 'host' ? all({ t: 'v', h: me, d }) : send(link, { t: 'v', d }); } drove = own; } }
+    if (mode === 'host') { const d = ctx.patrol?.wire?.(); if (d) all({ t: 'b', d }); if (ctx.alarm?.on && t - aAt > 4000) { aAt = t; all({ t: 'a', on: true }); } }
+    for (const m of ctx.mates?.list.values() ?? []) if (m.on && m.vis && p.active) { const d = [r2(m.x), r2(m.y), r2(m.z), r3(m.yaw), 0, r2(m.crouch ?? 0), 1 | m.gear << 1 | (m.cup ? 16 : 0)], z = m.sit ? [r2(m.sit.h), r2(m.sit.k), r3(m.sit.yaw)] : [0, 0, 0], s = d.join() + z.join(); if (s !== m.sent || t - (m.sentAt ?? 0) > 900) { m.sent = s; m.sentAt = t; npc('np', m.h, { d: [...d, Math.round(t), ...z] }); } }
     { const d = ctx.ford?.wire(), s = d?.join() ?? ''; if (d && !taken.has('yarik') && (s !== carWas || t - carAt > 1500)) { carWas = s; carAt = t; npc('nf', 'yarik', { d }); } }
     if (t - wAt > 240) { wAt = t; watch(); }
     if (mode === 'join' && t - link.last > 20000) stop('Lost the connection to the host', false, true); else if (mode === 'host') for (const c of [...guests]) if (c.hero && t - c.last > 20000) { c.close(); c.bye(); } }, 80);
@@ -127,23 +148,26 @@ export default function room(ctx) {
   // ---------- остальные игроки ----------
   const tags = document.createElement('div'); tags.id = 'tags'; $('hud').prepend(tags); const v3 = new THREE.Vector3();
   function place(h, d, by) { let o = others.get(h); if (!o) { const el = document.createElement('span'); el.textContent = name(h); el.style.color = COLOR[h]; el.hidden = true; tags.append(el); others.set(h, o = { h, el, q: [], off: null, fig: ctx.friend?.guest?.(h), x: 0, y: 0, z: 0, seen: false, talk: 0, npc: by !== undefined, by }); }
-    const at = now(), sent = d[7], lag = at - sent; if (o.off === null || lag < o.off || lag > o.off + 3000) o.off = lag; else o.off += Math.min(.5, (lag - o.off) * .01); const s = { t: sent, x: num(d[0], -2000, 2000), y: num(d[1], -100, 200), z: num(d[2], -2000, 2000), yaw: d[3], pitch: num(d[4], -1.6, 1.6), c: num(d[5], 0, 1), g: !!(d[6] & 1), gear: h === 'danych' ? d[6] >> 1 & 7 : 0, cup: o.npc && !!(d[6] & 16) }; const b = o.q.at(-1); if (b && s.t <= b.t) { if (b.t - s.t > 3000) o.q.length = 0; else return; } o.q.push(s); if (o.q.length > 30) o.q.shift(); o.seen = true; o.at = at; }
+    const at = now(), sent = d[7], lag = at - sent; if (o.off === null || lag < o.off || lag > o.off + 3000) o.off = lag; else o.off += Math.min(.5, (lag - o.off) * .01); const s = { t: sent, x: num(d[0], -2000, 2000), y: num(d[1], -100, 200), z: num(d[2], -2000, 2000), yaw: d[3], pitch: num(d[4], -1.6, 1.6), c: num(d[5], 0, 1), g: !!(d[6] & 1), gear: d[6] >> 1 & (h === 'danych' ? 7 : 2), cup: !!(d[6] & 16), sip: !!(d[6] & 32), side: d[6] & 64 ? 0 : 1, pose: d[8] < 0 ? Math.max(-4, Math.round(d[8])) : num(d[8], 0, 1.2), k: num(d[9], 0, 1), body: d[10] }; o.pose = s.pose; const b = o.q.at(-1); if (b && s.t <= b.t) { if (b.t - s.t > 3000) o.q.length = 0; else return; } o.q.push(s); if (o.q.length > 30) o.q.shift(); o.seen = true; o.at = at; }
   function hide(h) { const o = others.get(h); if (o) { o.seen = false; o.q.length = 0; } }
   function drop(h) { const o = others.get(h); if (!o) return; o.el.remove(); o.fig?.dispose(); others.delete(h); }
-  ctx.updaters.push(dt => { if (!R.on) return; const t = now(); if (me === 'danych') ctx.heroFigure?.fig?.gear(gear, ctx);
+  const seatM = [0, 1, 2, 3].map(() => new THREE.Matrix4());
+  ctx.updaters.push(dt => { if (!R.on) return; const t = now(); if (!(ctx.drive?.on && !p.paused)) sync(dt);
     for (const o of others.values()) { if (o.seen && t - o.at > 6000) { o.seen = false; if (o.npc) { drop(o.h); continue; } } const q = o.q; if (!o.seen || !q.length) { o.fig?.update(dt, { visible: false }); o.el.hidden = true; continue; }
       const at = t - o.off - 160; while (q.length > 2 && q[1].t <= at) q.shift(); const a = q[0], b = q[1] ?? a, far = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 4, k = b === a ? 1 : b.t - a.t > 700 ? Math.max(0, Math.min(1, (at - b.t + 90) / 90)) : Math.max(0, Math.min(1, (at - a.t) / (b.t - a.t))), m = far ? (k >= 1 ? 1 : 0) : k, L = (u, v) => u + (v - u) * m; // стоял и пошёл: старый снимок не растягиваем
-      o.x = L(a.x, b.x); o.y = L(a.y, b.y); o.z = L(a.z, b.z); const dy = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)); o.yaw = a.yaw + dy * m; o.talk -= dt; o.fig?.update(dt, { visible: true, x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch: L(a.pitch, b.pitch), crouch: L(a.c, b.c), grounded: b.g, gear: b.gear, talk: o.talk > 0, cup: b.cup ? 0 : undefined });
+      o.x = L(a.x, b.x); o.y = L(a.y, b.y); o.z = L(a.z, b.z); const dy = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)); o.yaw = a.yaw + dy * m; o.talk -= dt; o.crouch = L(a.c, b.c); o.sipT = b.sip && !o.sipOn ? 0 : (o.sipT ?? 9) + dt; o.sipOn = b.sip; const u = o.sipT, cup = !b.cup ? undefined : u < 1.75 ? (u < .5 ? u / .5 : u < 1.2 ? 1 : Math.max(0, 1 - (u - 1.2) / .55)) : 0, i = -1 - b.pose, D = ctx.drive;
+      const car = i >= 0 && D?.seatM ? { m: D.seatM(i, seatM[i]), wheel: !i, back: i > 1, steer: D.steer } : null, h = b.pose > 0 ? b.pose : a.pose, sit = !car && h > 0 ? { h, k: L(a.k, b.k), yaw: b.pose > 0 ? b.body : a.body, ...(h > .6 ? { fz: .24, fy: .29 } : null) } : null; if (car) { o.x = D.x; o.y = D.y + .1; o.z = D.z; }
+      o.fig?.update(dt, { car, sit, visible: true, x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch: L(a.pitch, b.pitch), crouch: L(a.c, b.c), grounded: b.g, gear: b.gear, talk: o.talk > 0, cup, side: b.side });
       v3.set(o.x, o.y + (ctx.heroes[o.h]?.height ?? 1.8) * (1 - .35 * b.c) + .22, o.z); const d = v3.distanceTo(camera.position); v3.project(camera); const on = v3.z < 1 && d < 90 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1; o.el.hidden = !on; if (on) { o.el.style.transform = `translate(-50%,-100%) translate(${((v3.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v3.y) / 2 * innerHeight).toFixed(1)}px) scale(${Math.max(.62, 1 - d / 90).toFixed(2)})`; o.el.style.opacity = d > 60 ? (90 - d) / 30 : 1; } } });
 
   // ---------- чат: Enter, на телефоне кнопка ----------
   $('hud').insertAdjacentHTML('beforeend', `<form id="say" lang="ru" hidden autocomplete="off"><input type="text" maxlength="${SAYMAX}" aria-label="Message" enterkeyhint="send"><button type="submit">Send</button></form><div id="notes" role="status"></div>`);
   $('tools').insertAdjacentHTML('afterbegin', '<button type="button" class="chat" title="Chat (Enter)" aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg></button>');
   // быстрые фразы и вещи героя: над строкой чата
-  const PHRASES = { danych: ['Шо ты, дядька, кофейку?', 'Шо, дядька?', 'Шо, дядьки, я погнал домой'], natusha: ['Привет!', 'Кофейку?', 'Пошли в ионку!'] }; let gear = 1;
+  const PHRASES = { danych: ['Шо ты, дядька, кофейку?', 'Шо, дядька?', 'Шо, дядьки, я погнал домой'], natusha: ['Привет!', 'Кофейку?', 'Пошли в ионку!'] }; let gear = 1; Object.defineProperty(R, 'gear', { get: () => R.on && me === 'danych' ? gear : 0 });
   const quick = document.createElement('div'); quick.className = 'quick'; $('say').append(quick);
   function chips() { quick.replaceChildren(); const add = (s, f, on) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s; if (on !== undefined) { b.lang = 'en'; b.setAttribute('aria-pressed', on); } b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('click', f); quick.append(b); };
-    for (const s of PHRASES[me] ?? ['Кофейку!']) add(s, () => { shut(); speak(s); }); if (me === 'danych') [['Glasses', 1], ['Cigarette', 2], ['Beanie', 4]].forEach(([s, bit]) => add(s, () => { gear ^= bit; shut(); }, !!(gear & bit))); }
+    for (const s of PHRASES[me] ?? ['Кофейку!']) add(s, () => { shut(); speak(s); }); if (me === 'danych') [['Glasses', 1], ['Beanie', 4]].forEach(([s, bit]) => add(s, () => { gear ^= bit; shut(); }, !!(gear & bit))); add('Cigarette', () => { shut(); ctx.sit?.smoke(); }, !!p.smoking); }
   const say = $('say'), box = say.firstElementChild, notes = $('notes');
   function write() { if (!R.on || !p.active || p.paused || !say.hidden) return; chips(); say.hidden = false; p.pause('chat'); box.value = ''; box.focus(); }
   function shut() { if (say.hidden) return; say.hidden = true; box.blur(); p.resume('chat'); }

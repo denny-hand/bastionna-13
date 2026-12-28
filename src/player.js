@@ -30,6 +30,7 @@ export default function (ctx) {
     stick: { id: null, x0: 0, y0: 0, x: 0, y: 0 },
     // За рулём (drive.js): { step(dt, { x, y, brake }), act(), view(), leave(), target, figure }; null: идём пешком.
     // step ставит p.x, y, z и камеру; act: E; view: V; leave: выйти немедленно; figure: фигуру героя показывает сам.
+    sit: null, get free() { return free; },   // sit: сидит (sit.js) { yaw, h, k, fz, fy, up() }
     ride: null, brake: false,             // brake: держат кнопку на экране
     respawn, warp: put, act, leave, lock, pause, resume, jump, move: script, tall, get height() { return BODY; }, tap: null, locked: () => document.pointerLockElement === el,
   };
@@ -149,6 +150,7 @@ export default function (ctx) {
   function tryJump(dt) {
     if (wish <= 0) return;
     wish -= dt;
+    if (p.sit) { p.sit.up?.(); return; }
     if (scripted) { if (scripted.held) scripted = null; return; } // пробел отпускает турник
     if (!(p.grounded || hop || (since < 0.1 && p.vy <= 0))) return;
     p.vy = JUMP * (under?.bouncy ? 1.1 : 1); p.grounded = false; hop = false; since = 1; wish = 0;
@@ -158,6 +160,7 @@ export default function (ctx) {
   // y: мировая высота ступней. hold: остаться висеть до следующего move, пробела или move(null). Ходьба на это время выключена.
   let scripted = null;
   function script(o) {
+    if (p.sit && !o?.sit) { p.sit = null; p.crouch = 0; }
     scripted?.done(false); scripted = null;
     if (!o) return Promise.resolve(false);
     return new Promise(done => { scripted = { from: [p.x, p.y, p.z], to: [o.x ?? p.x, o.y ?? p.y, o.z ?? p.z], t: 0, dur: Math.max(o.duration ?? 0.6, 0.001), hold: !!o.hold, held: false, done }; });
@@ -439,11 +442,11 @@ export default function (ctx) {
     const reach = room(eyeAt, behind, far * len);
     back = reach < back ? reach : back + (reach - back) * (1 - Math.exp(-dt * 5)); // к стене прижимаемся сразу, отъезжаем плавно
     camera.position.copy(eyeAt).addScaledVector(behind, back);
-    if (Math.hypot(vx, vz) > .25) face = null;
+    if (Math.hypot(vx, vz) > .25) face = null; if (p.sit) face = p.sit.yaw - Math.PI;
     if (face !== null || Math.hypot(vx, vz) > .25) { const want = face ?? Math.atan2(-vx, -vz); let a = (want - turnY) % 6.28319; if (a > Math.PI) a -= 6.28319; if (a < -Math.PI) a += 6.28319; turnY += a * (1 - Math.exp(-dt * 11)); }
     shownFig = fig.root; shownFig.visible = back > .55; // камера почти в голове: фигуру не рисуем
     shownFig.position.set(p.x, eyeWas, p.z); shownFig.rotation.y = turnY;
-    fig.update?.(dt, { speed: p.speed, grounded: p.grounded, crouch: duck });
+    fig.update?.(dt, { speed: p.speed, grounded: p.grounded, crouch: p.sit ? 0 : duck, sit: p.sit });
   }
   const view = (on = !p.third) => { if (p.ride) { p.ride.view?.(); return; } if (!ctx.heroFigure) return; p.third = on; turnY = p.yaw; face = null; back = 0; try { sessionStorage.setItem('kvartira.view', on ? '1' : ''); } catch { /* закрыто */ } };
   p.view = view; try { p.third = sessionStorage.getItem('kvartira.view') === '1'; } catch { /* закрыто */ }
@@ -484,6 +487,7 @@ export default function (ctx) {
       const s = p.stick, d = Math.hypot(s.x, s.y);
       if (s.id !== null && d > 0.12) { const k = (d - 0.12) / 0.88 / d; mx = s.x * k; mz = s.y * k; run = d > 0.97; }
     }
+    if (p.sit && p.active && !p.paused && scripted?.held && (down('KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight') || p.stick.id !== null && Math.hypot(p.stick.x, p.stick.y) > .5)) p.sit.up();
     const v0 = run ? RUN : WALK, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw);
     const k = 1 - Math.exp(-dt * (mx || mz ? 9 : 12));
     vx += ((mx * cs + mz * sn) * v0 - vx) * k; vz += ((mz * cs - mx * sn) * v0 - vz) * k;
@@ -521,7 +525,7 @@ export default function (ctx) {
     camera.position.x += slide * cs; camera.position.z -= slide * sn; camera.position.y += (0.35 + Math.sin(time * 0.19) * 0.25) * w;
     camera.rotation.set(p.pitch, p.yaw + Math.sin(time * 0.13) * 0.03 * w, 0);
     eyeAt.copy(camera.position); if (!film) follow(dt, eyeY); else if (shownFig) { shownFig.visible = false; shownFig = null; }
-    p.target = p.active && !p.paused ? pick() : null;
+    p.target = p.active && !p.paused ? pick() ?? p.sit?.stand ?? null : null;
   }
   ctx.updaters.push(update);
   update(0);

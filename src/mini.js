@@ -374,7 +374,7 @@ export default function (ctx) {
     O.position.set(x,y,z);O.rotation.set(tilt,r,0,'YXZ');O.scale.setScalar(b.fly>=PATH?0:1);O.updateMatrix();birds.setMatrixAt(i,O.matrix);aF.array[i]=f;};
   flock.forEach(put);birds.instanceColor.needsUpdate=true;
   function flyTick(dt,dist) {
-    const go=!!ctx.drive?.on;if (moved&&flock.every(b=>b.fly>=PATH)) {moved=false;birds.matrix.copy(root.matrix);birds.matrixWorldNeedsUpdate=true;}
+    const go=!!(ctx.drive?.on||ctx.drive?.busy);if (moved&&flock.every(b=>b.fly>=PATH)) {moved=false;birds.matrix.copy(root.matrix);birds.matrixWorldNeedsUpdate=true;}
     if (dist>42&&!go&&!moved) return;T+=dt;const scared=go||moved||dist<3.6;away=dist>11&&!go?away+dt:0;
     if (scared) for (const b of flock) if (b.back) {b.back=false;b.fly=max(0,PATH-b.fly);}
     flock.forEach((b,i)=>{

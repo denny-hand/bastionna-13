@@ -381,7 +381,7 @@ export default function (ctx) {
 
  // голуби: взлёт
  let birds = null; function flocks() { if (birds) return birds; const l = []; if (ctx.mini?.box) { l.push({ mini: true, up: 0, get p() { const b = ctx.mini.box; return [(b.x0 + b.x1) / 2, b.y1, (b.z0 + b.z1) / 2]; }, r: 3.6, n: 'flapFew', day: () => 1 }); } let m = null; ctx.scene?.traverse?.(o => { if (o.name === 'house:pigeons') m = o; }); if (m?.boundingSphere) { const c = m.boundingSphere.center; l.push({ p: [c.x, .2, c.z], r: 3, n: 'flap', day: () => st.hour > 5.5 && st.hour < 20.5 }); } return ctx.ready ? birds = l : l; }
- function pigeons(dt) { for (const f of flocks()) { if (f.mini && ctx.drive?.on) { f.up = 24; continue; } const d = far(f.p); if (!f.up && d < f.r + .6 && f.day()) { f.up = 24; voice(f.n, { pos: f.p, to: [f.p[0] + rr(-6, 6), f.p[1] + 7, f.p[2] - 9], time: 2, node: 'out', gain: .34, ref: 2.4 }); } else if (f.up && d > 6) f.up = max(0, f.up - dt); } }
+ function pigeons(dt) { for (const f of flocks()) { if (f.mini && (ctx.drive?.on || ctx.drive?.busy)) { f.up = 24; continue; } const d = far(f.p); if (!f.up && d < f.r + .6 && f.day()) { f.up = 24; voice(f.n, { pos: f.p, to: [f.p[0] + rr(-6, 6), f.p[1] + 7, f.p[2] - 9], time: 2, node: 'out', gain: .34, ref: 2.4 }); } else if (f.up && d > 6) f.up = max(0, f.up - dt); } }
 
  // музыка: редко и ненавязчиво
  const M = { v: null, busy: false, last: -1e9, seen: {}, count: 0, idle: 0 };

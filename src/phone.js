@@ -10,7 +10,7 @@ export default function phone(ctx) {
   function tone(f, t0, d, v = .05) { const a = ctx.audioCtx, o = ctx.sound?.out; if (!a || !o) return; const t = a.currentTime + t0, s = a.createOscillator(), g = a.createGain(); s.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .02); g.gain.setValueAtTime(v, t + d - .03); g.gain.linearRampToValueAtTime(0, t + d); s.connect(g).connect(o); s.start(t); s.stop(t + d + .02); }
   const draw = {
     home() { body.className = ''; const on = ctx.alarm?.on; main.innerHTML = `<p class="clock">${time()}</p><p class="date" lang="ru">${on ? 'Воздушная тревога' : 'Тихо. Можно кофейку'}</p><div class="apps"><button data-go="alarm" class="app-alarm ${on ? 'on' : ''}">${BELL}Тривога</button><button data-go="call" lang="ru">${CALL}Звонки</button></div>`; },
-    alarm() { const on = ctx.alarm?.on; body.className = `app-alarm ${on ? 'on' : ''}`; main.innerHTML = `<div class="ring">${BELL}</div><h3>${on ? 'Повітряна тривога' : 'Тривоги немає'}</h3><p>${on ? 'Пройдіть в укриття. Підвал: кут будинку, з боку двору.' : 'м. Київ. Стежимо за небом.'}</p>${on || ctx.room?.on ? '' : `<button class="wide" data-go="drill">Навчальна тривога</button>`}`; },
+    alarm() { const on = ctx.alarm?.on; body.className = `app-alarm ${on ? 'on' : ''}`; main.innerHTML = `<div class="ring">${BELL}</div><h3>${on ? 'Повітряна тривога' : 'Тривоги немає'}</h3><p>${on ? 'Пройдіть в укриття. Підвал: кут будинку, з боку двору.' : 'м. Київ. Стежимо за небом.'}</p>${on ? '' : `<button class="wide" data-go="drill">Навчальна тривога</button>`}`; },
     // список: кто в сети, кто уже идёт
     call() { body.className = 'app-call'; main.lang = 'ru'; const say = h => live(h) ? ['в сети', 1] : ctx.room?.others?.get(h)?.npc ? ['гуляет с вами'] : (m => m ? [m.on ? 'рядом с тобой' : 'собирается'] : ['позвать'])(ctx.mates?.get(h));
       main.innerHTML = `<h3 class="who">Кому звоним?</h3><ul class="people">${Object.keys(RU).filter(h => h !== state.hero).map(h => { const [s, on] = say(h); return `<li><button data-call="${h}"><i>${RU[h][0]}</i><span>${RU[h]}<small class="${on ? 'on' : ''}">${s}</small></span></button></li>`; }).join('')}</ul>`; },
@@ -20,7 +20,7 @@ export default function phone(ctx) {
         const M = ctx.mates, k = M?.can(h) ? M.call(h) : null; if (!k) return hang('Не берёт трубку'); const L = M.line(k, h); face(n, '0:01', L, k === 'hello' ? WISH(h) : null); ctx.voice?.(n, L); if (k !== 'hello') later(close, 2.6); }, 2.3); },
     // звонят нам: живой игрок из комнаты
     ring() { const n = RU[C.h]; face(n, 'Звонит тебе', '', [['Ответить', 'up'], ['Сбросить', 'no', 1]]); },
-    drill() { if (!ctx.room?.on) ctx.alarm?.start?.(true); close(); },
+    drill() { ctx.alarm?.start?.(true); close(); },
   };
   let C = {}; // звонок: h кто на том конце, live живой, inn звонят нам
   const WISH = h => (h === 'danych' && state.hero !== 'natusha' ? ['Шо ты, дядька, на кофеёк?', 'Дядька, пошли в ботсадик!', 'Дядька, пошли в ионку!'] : ['Ну что, на кофеёк?', 'Пошли в ботсадик!', 'Пошли в ионку!']).concat('Просто приходи').map((s, i) => [s, 'w:' + ['coffee', 'garden', 'iona', 'come'][i]]);

@@ -338,7 +338,7 @@ export default function (ctx) {
   ctx.interactables.push(aimAt, sipIt, binIt, giveIt);
   function give(fig, c = held().filter(q => q.paid).pop()) { if (!fig || !c) return null; c.where = 'figure'; c.fig = fig; c.pick.off = true; if (c.mesh.geometry !== geoLid) { c.mesh.geometry = geoLid; c.foam.visible = false; } tell('give', c); return c; }
   // куда смотрит игрок: верх стола, лавки, прилавка
-  function findSpot(p) { let best = null, bt = 1.75; if (cf.y > -.12) return null; for (const c of ctx.colliders) { if (c.off || c.y1 < p.y + .3 || c.y1 > p.y + 1.2 || c.x0 > camP.x + 2 || c.x1 < camP.x - 2 || c.z0 > camP.z + 2 || c.z1 < camP.z - 2) continue; const t = (c.y1 - camP.y) / cf.y, x = camP.x + cf.x * t, z = camP.z + cf.z * t; if (t > .3 && t < bt && x > c.x0 + .05 && x < c.x1 - .05 && z > c.z0 + .05 && z < c.z1 - .05) { bt = t; best = V(x, c.y1 + .002, z); } } return best; }
+  function findSpot(p) { let best = null, bt = 1.75; if (cf.y > -.12) return null; for (const c of ctx.colliders) { if (c.off || c.y1 < p.y + .3 || c.y1 > p.y + 1.2 || c.x0 > camP.x + 2 || c.x1 < camP.x - 2 || c.z0 > camP.z + 2 || c.z1 < camP.z - 2) continue; const t = (c.y1 - camP.y) / cf.y, x = camP.x + cf.x * t, z = camP.z + cf.z * t; if (t > .3 && t < bt && x > c.x0 + .05 && x < c.x1 - .05 && z > c.z0 + .05 && z < c.z1 - .05) { bt = t; best = V(x, c.y1 + .002, z); } } return best && ctx.sit?.at(best) ? null : best; }
 
   function hands(dt) { const p = ctx.player, H = held(), cam = ctx.camera; camP.copy(cam.position); cam.getWorldDirection(cf); cr.crossVectors(cf, UP).normalize(); cu.crossVectors(cr, cf);
     if (sip) { sip.t += dt; if (sip.t > 1.7 || sip.c.where !== 'hand') { if (sip.c.where === 'hand') sip.c.sips--; sip = null; } }

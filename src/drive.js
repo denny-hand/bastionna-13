@@ -14,6 +14,8 @@ export default function (ctx) {
   const land = (x, z) => ctx.groundAt?.(x, z) ?? 0, kindAt = (x, z) => ctx.groundKind?.(x, z) ?? 'asphalt', root = M.root;
   const D = ctx.drive = { on: false, x: M.x ?? root.position.x, y: root.position.y, z: M.z ?? root.position.z, yaw: M.yaw ?? root.rotation.y, speed: 0, rpm: 0, gas: 0, brake: 0, slip: 0, hit: 0, kind: 'asphalt', inside: false, pass: null };
   const tell = e => ctx.emit('drive', e), SEAT = M.seat ?? { driver: [.36, 1.17, -.12], pass: [-.36, .50, -.12] };
+  // места: 0 руль, 1 рядом, 2 и 3 сзади. hip: таз, eye: глаза. В комнате садятся вчетвером, положение машины рассылает room.js
+  const HIPS = [[.36, .50, -.12], [-.36, .50, -.12], [.30, .52, -.93], [-.30, .52, -.93]], EYES = [SEAT.driver, [-.36, 1.17, -.12], [.30, 1.14, -.90], [-.30, 1.14, -.90]], room = () => ctx.room?.on ? ctx.room : null; D.seat = 0; D.busy = false;
 
   // ---------- мир вокруг машины ----------
   const open = (x, z) => { for (const r of ROOMS) if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return true;
@@ -33,7 +35,8 @@ export default function (ctx) {
   const discs = [], disc = (x, z, r, who) => discs.push({ x, z, r, who });
   function crowd() { discs.length = 0; const f = ctx.friend, t = ctx.patrol;
     if (f?.pos && !D.pass && f.out && abs(f.pos.y - D.y) < 1.5) disc(f.pos.x, f.pos.z, .4, f);
-    if (t?.near && t.pos) { for (const k of [-1.7, 0, 1.7]) disc(t.pos.x + sin(t.pos.yaw) * k, t.pos.z + cos(t.pos.yaw) * k, 1.05); for (const m of t.team ?? []) if (m.out) disc(m.x, m.z, .4); } }
+    if (t?.near && t.pos) { for (const k of [-1.7, 0, 1.7]) disc(t.pos.x + sin(t.pos.yaw) * k, t.pos.z + cos(t.pos.yaw) * k, 1.05); for (const m of t.team ?? []) if (m.out) disc(m.x, m.z, .4); }
+    if (room()) for (const o of room().others.values()) if (o.seen && !(o.pose < 0) && abs(o.y - D.y) < 1.5) disc(o.x, o.z, .4); }
   const blockedAt = (x, z, r = .3) => { const g = land(x, z); return near.some(c => !c.off && c.y1 > g + .25 && c.y0 < g + 1.6 && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r); };
 
   // ---------- езда ----------
@@ -87,7 +90,9 @@ export default function (ctx) {
     const acc = cl((v - was) / max(dt, .004), -9, 6); was = v; const lat = cl(w * v, -7, 7);
     lpV += (-acc * .0062 - leanP) * 90 * dt; lpV -= lpV * ease(11, dt); leanP = cl(leanP + lpV * dt, -.09, .09); lrV += (lat * .0105 - leanR) * 70 * dt; lrV -= lrV * ease(9, dt); leanR = cl(leanR + lrV * dt, -.09, .09);
     spin = (spin + v / WR * dt) % (2 * PI); D.speed = v; D.gas = abs(gas); D.brake = max(brk, hand ? 1 : 0);
-    const q = abs(v); let n = 1; while (n < 4 && q > GEARS[n]) n++; const r = q < .2 ? .12 + D.gas * .2 : .28 + .62 * (q - GEARS[n - 1] * .55) / (GEARS[n] - GEARS[n - 1] * .55); D.rpm += (cl(r + D.gas * .06) - D.rpm) * ease(9, dt);
+    revs(dt);
+  }
+  function revs(dt) { const q = abs(v); let n = 1; while (n < 4 && q > GEARS[n]) n++; const r = q < .2 ? .12 + D.gas * .2 : .28 + .62 * (q - GEARS[n - 1] * .55) / (GEARS[n] - GEARS[n - 1] * .55); D.rpm += (cl(r + D.gas * .06) - D.rpm) * ease(9, dt);
   }
 
   // ---------- тень на ходу: общая карта теней неподвижна, поэтому тень едущей машины считаем формулой ----------
@@ -113,7 +118,7 @@ export default function (ctx) {
   function shadow() { sun ??= scene.children.find(o => o.isDirectionalLight); const d = (ctx.U?.uSunR ?? ctx.U?.uSunD)?.value, H = ctx.state.hour; if (!d || !sun) return;
     su.uK.value = H > 5.5 && H < 20.5 ? .52 * cl(d.y * 6) * (1 - .8 * cl(((ctx.state.clouds ?? 0) - .4) / .5)) : 0; const l = max(d.y, .26); su.uS.value.set(d.x, l, d.z).normalize().applyQuaternion(mInv.copy(root.quaternion).invert());
     const t = sun.shadow?.map?.texture; su.uH.value = t && sun.castShadow ? 1 : 0; if (t) { su.uM.value = t; su.uX.value.copy(sun.shadow.matrix); } }
-  const casts = []; function cast(on) { if (!on) { casts.length = 0; root.traverse(o => { if (o.castShadow) { casts.push(o); o.castShadow = false; } }); } else for (const o of casts) o.castShadow = true; shade.visible = !on; ctx.shadowsDirty(); }
+  const casts = []; let casting = true; function cast(on) { if (casting === on) return; casting = on; if (!on) { casts.length = 0; root.traverse(o => { if (o.castShadow) { casts.push(o); o.castShadow = false; } }); } else for (const o of casts) o.castShadow = true; shade.visible = !on; ctx.shadowsDirty(); }
 
   // ---------- камера ----------
   const eye = V(), from = V(), at = V(), dirV = V(); let glide = 0, dist = 5, idle = 9, lastYaw = 0, lastPitch = 0, offYaw = 0, back = false;
@@ -125,7 +130,7 @@ export default function (ctx) {
     if (D.inside) offYaw = cl(offYaw, -2.5, 2.5);
     p.yaw = wrap(D.yaw + PI + offYaw); p.pitch = cl(p.pitch, D.inside ? -.9 : -1.1, D.inside ? .7 : .35); lastYaw = p.yaw; lastPitch = p.pitch;
     dirV.set(-sin(p.yaw) * cos(p.pitch), sin(p.pitch), -cos(p.yaw) * cos(p.pitch));
-    if (D.inside) { root.updateMatrixWorld(); eye.set(...SEAT.driver).applyMatrix4(root.matrixWorld); }
+    if (D.inside) { root.updateMatrixWorld(); eye.set(...EYES[D.seat]).applyMatrix4(root.matrixWorld); }
     else { at.set(D.x, y + 1.35, D.z); const far = 5.1 + abs(v) * .055; let r = far; for (let d = 1.6; d < far; d += .3) { const x = at.x - dirV.x * d, z = at.z - dirV.z * d, h = at.y + .35 - dirV.y * d; if (h < land(x, z) + .3 || near.some(c => !c.off && h > c.y0 - .2 && h < c.y1 + .2 && x > c.x0 - .25 && x < c.x1 + .25 && z > c.z0 - .25 && z < c.z1 + .25)) { r = max(1.6, d - .35); break; } }
       dist = r < dist ? r : dist + (r - dist) * ease(3, dt); eye.copy(at).addScaledVector(dirV, -dist); eye.y += .35; }
     if (glide < 1) { glide = min(1, glide + dt / .7); const q = glide * glide * (3 - 2 * glide); camera.position.lerpVectors(from, eye, q); } else camera.position.copy(eye);
@@ -134,38 +139,63 @@ export default function (ctx) {
 
   // ---------- сел, вышел ----------
   const world = (a, b, o = V()) => o.set(D.x + cos(D.yaw) * a + sin(D.yaw) * b, 0, D.z - sin(D.yaw) * a + cos(D.yaw) * b);
-  let shutD = false; // в комнате с друзьями Mini стоит: её движение ещё не общее
-  const seatM = new THREE.Matrix4(), off = V(), door = { pos: V(), r: 1.9, aim: 1.1, get off() { return shutD || !!ctx.room?.on; }, set off(v) { shutD = v; }, label: () => ctx.friend?.out && close(ctx.friend) ? 'Get in the Mini together' : 'Get in the Mini', act: () => getIn() };
+  let shutD = false; // занята
+  const seatM = new THREE.Matrix4(), off = V(), door = { pos: V(), r: 1.9, aim: 1.1, get off() { return shutD || !!room() && (abs(D.speed) > .6 || place() < 0); }, set off(v) { shutD = v; }, label: () => room() && place() > 0 ? 'Get in with friends' : ctx.friend?.out && close(ctx.friend) ? 'Get in the Mini together' : 'Get in the Mini', act: () => getIn() };
   const close = f => f?.pos && hypot(f.pos.x - D.x, f.pos.z - D.z) < 7 && abs(f.pos.y - D.y) < 2;
   function parkDoor() { world(HW, .15, door.pos).y = D.y + .95; }
   parkDoor(); ctx.interactables.push(door);
   function pose(dt) { root.visible = true; M.set?.(D.x, y, D.z, D.yaw, pitch, roll); if (!M.set) { root.position.set(D.x, y, D.z); root.rotation.set(pitch, D.yaw, roll, 'YXZ'); } D.y = y; M.wheels?.(steer, spin); M.lean?.(leanP, leanR);
     if (D.pass) { root.updateMatrixWorld(); seatM.makeTranslation(...SEAT.pass).premultiply(root.matrixWorld); } }
+  // свободное место: руль, иначе первое пассажирское; -1: мест нет
+  function place(but) { const t = room()?.car.seats(); return t ? [0, 1, 2, 3].find(i => i !== but && !t.has(i)) ?? -1 : 0; }
+  D.seatM = (i, m) => m.makeTranslation(...HIPS[i]).premultiply(root.matrixWorld);
   function getIn() {
-    const p = ctx.player; if (D.on || ctx.room?.on) return; D.on = true; door.off = true; v = side = steer = was = leanP = leanR = lpV = lrV = 0; u = null; glide = 0; nx = 1e9; edgeT = 0; from.copy(camera.position);
+    const p = ctx.player; if (D.on) return; const n = place(); if (n < 0 || n && abs(D.speed) > .6) return; D.seat = n; D.on = true; if (n) return ridePass(p); D.busy = false; door.off = true; v = side = steer = was = leanP = leanR = lpV = lrV = 0; u = null; glide = 0; nx = 1e9; edgeT = 0; from.copy(camera.position);
     for (const c of M.colliders ?? []) c.off = true; lastYaw = p.yaw; lastPitch = p.pitch; offYaw = wrap(p.yaw - D.yaw - PI); idle = 1; dist = 3; y = D.y;
     const f = ctx.friend; if (f?.ride && f.out && close(f)) { D.pass = f; if (f.ride({ m: seatM, x: D.x, y: D.y, z: D.z }) === false) D.pass = null; }
     M.inside?.(D.inside); cast(false); p.ride = ride; pose(0); tell('in'); }
+  // пассажир: машину ведёт друг, мы только смотрим
+  function ridePass(p) { door.off = true; glide = 0; edgeT = 0; u = hm = null; from.copy(camera.position); lastYaw = p.yaw; lastPitch = p.pitch; offYaw = wrap(p.yaw - D.yaw - PI); idle = 1; dist = 3; nx = 1e9; M.inside?.(D.inside); p.ride = ride; tell('in'); }
+  // чужая машина: положение на этот кадр, s { x, z, yaw, speed, steer }
+  D.follow = (s, dt) => { if (!D.busy) { D.busy = true; nx = 1e9; for (const c of M.colliders ?? []) c.off = true; cast(false); } dt = min(dt, .1); const g = s.speed - v; D.x = s.x; D.z = s.z; D.yaw = s.yaw; v = D.speed = s.speed; steer = s.steer; side = leanP = leanR = 0; spin = (spin + v / WR * dt) % (2 * PI); level(dt); D.kind = kindAt(D.x, D.z); D.gas = cl(D.gas + (g > .02 ? 4 : -2) * dt); D.brake = g < -.05 ? 1 : 0; D.slip = 0; revs(dt); pose(dt); shadow(); parkDoor();
+    const H = ctx.state.hour, dark = H < 6.2 || H > 19.6; M.lights?.({ brake: D.brake > .05, head: dark }); beam.visible = dark; if (dark) { beam.material.uniforms.uK.value = .2; root.updateMatrixWorld(); drape(); } };
+  // чужая машина встала
+  D.rest = (x, z, yaw, quiet) => { D.busy = false; D.x = x; D.z = z; D.yaw = yaw; v = side = steer = leanP = leanR = 0; level(0); pose(0); beam.visible = false; D.speed = D.gas = D.rpm = D.slip = D.brake = 0; M.lights?.({ brake: false, head: false }); for (const c of M.colliders ?? []) c.off = false; M.park?.(); if (casting) ctx.shadowsDirty(); else cast(true); parkDoor(); if (!quiet) ctx.sound?.play?.('shut', { pos: [D.x, D.y + 1, D.z], gain: .3 }); };
+  // руль освободился: пассажир спереди или сзади может взять его сам
+  function take() { D.seat = 0; D.busy = false; for (const c of M.colliders ?? []) c.off = true; cast(false); nx = 1e9; v = side = 0; y = D.y; glide = 0; from.copy(camera.position); }
+  function passOut(force) { const p = ctx.player; gather(); crowd(); const q = spot(D.seat % 2 ? [...RIGHT, ...AROUND] : AROUND); if (!q && !force) return false; D.on = false; D.seat = 0; M.inside?.(false); land1(p, q); door.off = false; tell('out'); return true; }
+  const land1 = (p, q) => { p.ride = null; if (q) { p.x = q.x; p.z = q.z; p.y = land(q.x, q.z); p.vy = 0; p.yaw = atan2(-(D.x - q.x), -(D.z - q.z)) + (q.x === D.x ? 0 : .5); p.pitch = -.05; } };
   // свободное место рядом с машиной, где можно встать ногами
   const W = ctx.worldWalls, inWorld = (x, z) => !W?.some(c => x > c.x0 - .6 && x < c.x1 + .6 && z > c.z0 - .6 && z < c.z1 + .6) && x > -43 && x < 56.4 && z > -61 && z < 34.4;
   function spot(list) { for (const [a, b] of list) { world(a, b, off); if (inWorld(off.x, off.z) && abs(land(off.x, off.z) - y) < .7 && !blockedAt(off.x, off.z) && !discs.some(q => hypot(q.x - off.x, q.z - off.z) < q.r + .3)) return { x: off.x, z: off.z }; } return null; }
   const LEFT = [[1.35, .1], [1.35, -.7], [1.35, .9]], RIGHT = [[-1.35, .1], [-1.35, -.7], [-1.35, .9]], ENDS = [[0, -2.35], [0, 2.35]], AROUND = [...LEFT, ...RIGHT, ...ENDS, [2, 0], [-2, 0], [1.4, 2.4], [-1.4, 2.4], [1.4, -2.4], [-1.4, -2.4], [0, -3.2], [0, 3.2]];
   function getOut(force) {
-    const p = ctx.player, q = spot(AROUND); if (!q && !force) return false;
+    if (D.seat) return passOut(force); const p = ctx.player, q = spot(AROUND); if (!q && !force) return false;
     if (force && beyond()) { D.x = D.x < 0 ? -38 : 50; D.z = 27.5; D.yaw = sign(sin(D.yaw) || 1) * PI / 2; } hm = null; idleT = 0; // героя унесло, машина не должна остаться там, куда не дойти
     v = side = 0; level(0); leanP = leanR = steer = 0; pose(0); beam.visible = false; D.on = false; D.speed = D.gas = D.rpm = D.slip = D.brake = 0; M.lights?.({ brake: false, head: false }); M.inside?.(false); for (const c of M.colliders ?? []) c.off = false; M.park?.(); cast(true);
     if (D.pass) { const f = D.pass, s = spot([...RIGHT, ...ENDS, ...LEFT.slice(1)].filter(s => { world(...s, off); return !q || hypot(off.x - q.x, off.z - q.z) > .8; })) ?? q; D.pass = null; f.ride(null, s ?? { x: D.x, z: D.z }); }
-    p.ride = null; if (q) { p.x = q.x; p.z = q.z; p.y = land(q.x, q.z); p.vy = 0; p.yaw = atan2(-(D.x - q.x), -(D.z - q.z)) + (q.x === D.x ? 0 : .5); p.pitch = -.05; }
+    land1(p, q);
     door.off = false; parkDoor(); tell('out'); return true; }
 
   // ---------- кадр за рулём ----------
-  const exit = { pos: V(), label: () => 'Get out', act: () => getOut() }; let look = 0, can = false;
+  const exit = { pos: V(), label: () => 'Get out', act: () => getOut() }; let look = 0, can = false, dual = 0; const mySeat = new THREE.Matrix4();
   const ride = { figure: false, target: null, act: () => { if (abs(v) < .8) getOut(); }, view: () => { D.inside = !D.inside; glide = 0; from.copy(camera.position); idle = 1; if (D.inside) offYaw = 0; M.inside?.(D.inside); try { sessionStorage.setItem('kvartira.car', D.inside ? '1' : ''); } catch { /* закрыто */ } }, leave: () => { if (D.on) getOut(true); },
     step(dt, i) {
-      dt = min(dt, .05); const p = ctx.player; if (dt > 0) { gather(); crowd(); const n = Math.ceil(dt / .017); for (let j = 0; j < n; j++) physics(dt / n, i); if (abs(v) < .02 && !i.y) v = 0; level(dt); D.kind = kindAt(D.x, D.z); }
+      dt = min(dt, .05); const p = ctx.player, R = room(); if (D.seat) { if (R?.car.driver() == null && !D.busy && abs(i.y) > .3 && !R?.car.seats().has(0)) take(); else return passenger(dt, p, R); }
+      if (R && (dual -= dt) < 0) { dual = .3; const h = R.car.driver(); if (h != null && R.car.first(h)) { const n = place(0); D.seat = max(0, n); if (n > 0) { D.speed = v = 0; return passenger(dt, p, R); } getOut(true); return; } }
+      if (dt > 0) { gather(); crowd(); const n = Math.ceil(dt / .017); for (let j = 0; j < n; j++) physics(dt / n, i); if (abs(v) < .02 && !i.y) v = 0; level(dt); D.kind = kindAt(D.x, D.z); }
       pose(dt); shadow(); const H = ctx.state.hour; const dark = H < 6.2 || H > 19.6; M.lights?.({ brake: D.brake > .05, head: dark }); beam.visible = dark; if (dark) { beam.material.uniforms.uK.value = .2; root.updateMatrixWorld(); drape(); }
-      p.x = D.x; p.y = y; p.z = D.z; view(dt); // p.speed не трогаем: 0, шаги молчат
+      p.x = D.x; p.y = y; p.z = D.z; view(dt); body(dt); // p.speed не трогаем: 0, шаги молчат
       if ((look -= dt) < 0) { look = .25; can = abs(v) < .8 && !u && !hm && !!spot(AROUND); } ride.target = can && abs(v) < .8 ? exit : null; exit.pos.copy(root.position);
     } };
+  // своё тело за стеклом, когда камера снаружи
+  function body(dt) { const H = ctx.heroFigure; ride.figure = !D.inside && !!H?.car; if (!ride.figure) return; root.updateMatrixWorld(); H.car(dt, { m: D.seatM(D.seat, mySeat), wheel: !D.seat, back: D.seat > 1, steer }); }
+  function passenger(dt, p, R) { if (!R) { getOut(true); return; } R.car.sync(dt); if ((dual -= dt) < 0) { dual = .3; const o = R.car.at(D.seat); if (o && R.car.first(o)) { const n = place(D.seat); if (n < 0) { getOut(true); return; } D.seat = n; if (!n) return take(); } }
+    p.x = D.x; p.y = y; p.z = D.z; view(dt); body(dt); if ((look -= dt) < 0) { look = .25; gather(); crowd(); can = abs(v) < .8 && !!spot(AROUND); } ride.target = can && abs(v) < .8 ? exit : null; exit.pos.copy(root.position); }
+  // пассажир пишет в чат или ему звонят: машина едет дальше
+  ctx.updaters.push(dt => { const p = ctx.player; if (D.on && D.seat && p.active && p.paused && !p.pauses.has('menu') && dt > 0) passenger(min(dt, .05), p, room()); });
+  let hum = null; ctx.updaters.push(() => { const on = D.busy && !D.on && hypot(camera.position.x - D.x, camera.position.z - D.z) < 60; if (on && !hum) hum = ctx.sound?.loop?.('engLow', { pos: D, gain: .3 }) ?? null; else if (!on && hum) { hum(); hum = null; } });
+  ctx.on('room', on => { if (on) return; if (D.on && D.seat) getOut(true); if (D.busy) D.rest(D.x, D.z, D.yaw, true); });
+  Object.defineProperty(D, 'steer', { get: () => steer });
   Object.assign(D, { getIn, getOut, put(x, z, yaw) { D.x = x; D.z = z; D.yaw = yaw; v = 0; nx = 1e9; level(0); pose(0); } }); // put: только для проверок
 }

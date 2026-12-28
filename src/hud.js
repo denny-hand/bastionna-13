@@ -22,7 +22,7 @@ const CSS = `
 .hudded #place.on { transform: none; }
 .touch.hudded #radar { left: calc(12px + var(--l)); top: calc(12px + var(--t)); bottom: auto; width: 112px; height: 112px; pointer-events: auto; }
 .touch.hudded #menubtn { left: calc(134px + var(--l)); height: 48px; width: 48px; padding: 0; justify-content: center; font-size: 0; -webkit-text-stroke: 0; color: var(--ink); background: rgb(251 250 245 / .86); box-shadow: 0 1px 4px rgb(30 25 10 / .3); }
-.touch.hudded #tools { display: flex; right: auto; left: calc(134px + var(--l)); top: calc(70px + var(--t)); } .touch.hudded #tools button { width: 48px; height: 48px; } html:not(.figure):not(.riding).hudded #tools [data-do=view], .touch.hudded #tools button:not([data-do=photo]):not([data-do=view]) { display: none; }
+.touch.hudded #tools { display: flex; right: auto; left: calc(134px + var(--l)); top: calc(70px + var(--t)); } .touch.hudded #tools button { width: 48px; height: 48px; } html:not(.figure):not(.riding).hudded #tools [data-do=view], .touch.hudded #tools button:not([data-do=photo]):not([data-do=view]):not(.smoke):not(.chat) { display: none; }
 .touch.hudded #score { right: calc(14px + var(--r)); } .touch.hudded #clock { font-size: 36px; }
 .touch.hudded #place { right: calc(14px + var(--r)); bottom: auto; top: calc(128px + var(--t)); font-size: 25px; }
 @media (orientation: portrait) { .touch.hudded #place { top: calc(136px + var(--t)); } }
@@ -186,8 +186,8 @@ export default function (ctx) {
   function done(text) { setTask(null); doneBox.textContent = text; doneBox.classList.add('on'); clearTimeout(doneT); doneT = setTimeout(() => doneBox.classList.remove('on'), 4200); }
   // белый бус (patrol.js): что делать прямо сейчас
   const ALARM = { stop: 'They spotted you. Run to the yard!', chase: 'They spotted you. Run to the yard!', wait: 'Safe here' }, alarmBox = $('#alarm'), speedBox = $('#speed');
-  const alarm = s => { const t = ALARM[s] ?? ''; if (alarmBox.textContent !== t) alarmBox.textContent = t; alarmBox.classList.toggle('safe', s === 'wait'); alarmBox.hidden = !t; };
-  ctx.on('patrol', alarm); alarm(ctx.patrol?.state);
+  const alarm = s => { const t = ctx.patrol?.mine === false ? '' : ALARM[s] ?? ''; if (alarmBox.textContent !== t) alarmBox.textContent = t; alarmBox.classList.toggle('safe', s === 'wait'); alarmBox.hidden = !t; };
+  ctx.on('patrol', alarm); ctx.on('patrolMine', () => alarm(ctx.patrol?.state)); alarm(ctx.patrol?.state);
   // метка в самом мире: янтарная стрелка вниз над целью и над своей меткой
   const T = ctx.THREE, cone = new T.Mesh(new T.ConeGeometry(.24, .5, 4).rotateX(Math.PI), new T.MeshBasicMaterial({ color: C.sun, fog: false })); cone.name = 'hud:goal'; cone.visible = false; ctx.scene.add(cone);
   ctx.on('shoot', () => { cone.visible = false; }); // в снимок по P метка не попадает

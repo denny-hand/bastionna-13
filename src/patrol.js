@@ -106,7 +106,7 @@ export default async function (ctx) {
   const V = { x: 0, z: 0, v: 0, dir: -1, yaw: 0, spin: 0, pitch: 0, brake: 0 }, pos = { x: 0, y: 0, z: 0, yaw: 0 };
   const box = { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0, off: true }; ctx.colliders.push(box);
   let mode = 'away', T = 0, wait = query.has('patrol') ? 1 : rr(...FIRST), seen = 0, blind = false, unseen = 0, slide = 0, doorTo = 0, quiet = 0, scan = 0, sees = false, scene3 = null, saidAt = -99, clock = 0;
-  const me = ctx.patrol = { get state() { return mode; }, pos, speed: 0, near: false, team, safe, go: (from = FAR, dir = random() < .6 ? -1 : 1) => launch(from, dir) };
+  const me = ctx.patrol = { get state() { return mode; }, pos, speed: 0, near: false, mine: true, team, safe, go: (from = FAR, dir = random() < .6 ? -1 : 1) => launch(from, dir) };
   const set = s => { if (mode === s) return; mode = s; T = 0; ctx.emit('patrol', s); };
   const local = (lx, lz) => { const c = cos(V.yaw), s = sin(V.yaw); return [V.x + lx * c + lz * s, V.z - lx * s + lz * c]; };
   const lines = k => ctx.friend?.patrolSay?.[k], names = { one: 'Старший', two: 'Второй' }, heroName = () => ctx.heroes?.[state.hero]?.ru ?? 'Денис';
@@ -116,9 +116,27 @@ export default async function (ctx) {
   const road = (x, d) => d < 0 ? 25.1 + 2.2 * (1 - ss(5, 17, abs(x + 41))) : 28.9 - 2.8 * (1 - ss(5, 17, abs(x - 72)));
   // Mini, оставленную на дороге, объезжаем с той стороны, где ближе и есть место
   const bend = x => abs(x) > 120 ? (ctx.streetZ?.(x) ?? 27.3) - 27.3 : 0; // за домом улица поворачивает
-  const lane = (x, d) => { const z = road(x, d) + bend(x), m = ctx.mini; if (!m || ctx.drive?.on || !(m.z > 22 && m.z < 33)) return z; const k = 1 - ss(6, 18, abs(x - m.x)); const w = (m.box.z1 - m.box.z0) / 2 + 1.55; if (!k || abs(m.z - z) > w) return z; const c = [m.z - w, m.z + w].filter(q => q > 24.5 && q < 31).sort((a, b) => abs(a - z) - abs(b - z))[0]; return c === undefined ? z : lerp(z, c, k); };
-  function launch(from, dir) { if (mode !== 'away') return false; survey(); const hx = cl(hero()?.x ?? 0, -120, 120); V.dir = dir; V.x = hx - dir * from; V.z = lane(V.x, dir); V.v = CRUISE; V.yaw = dir * PI / 2; seen = unseen = slide = doorTo = 0; blind = false; for (const m of team) stow(m); set('drive'); return true; }
+  const lane = (x, d) => { const z = road(x, d) + bend(x), m = ctx.mini; if (!m || ctx.drive?.on || ctx.drive?.busy || !(m.z > 22 && m.z < 33)) return z; const k = 1 - ss(6, 18, abs(x - m.x)); const w = (m.box.z1 - m.box.z0) / 2 + 1.55; if (!k || abs(m.z - z) > w) return z; const c = [m.z - w, m.z + w].filter(q => q > 24.5 && q < 31).sort((a, b) => abs(a - z) - abs(b - z))[0]; return c === undefined ? z : lerp(z, c, k); };
+  function launch(from, dir) { if (mode !== 'away') return false; survey(); const hx = cl((live() ? pick(crew())?.x : hero()?.x) ?? 0, -120, 120); V.dir = dir; V.x = hx - dir * from; V.z = lane(V.x, dir); V.v = CRUISE; V.yaw = dir * PI / 2; seen = unseen = slide = doorTo = 0; blind = false; for (const m of team) stow(m); set('drive'); return true; }
   const hero = () => ctx.player && Object.keys(ctx.player).length ? ctx.player : null;
+
+  // ---------- комната: бус ведёт хост, идут за ближайшим, кого видно; гости рисуют присланное ----------
+  const HERO = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik'], MODES = ['away', 'drive', 'stop', 'chase', 'wait', 'back'];
+  const live = () => ctx.room?.on ? ctx.room : null, crew = () => { const l = [], q = hero(); if (q?.active) l.push(q); for (const o of live()?.others.values() ?? []) if (o.seen && !o.npc) l.push(o); return l; };
+  const inCar = o => o === hero() ? !!ctx.drive?.on : o.pose < 0, away = o => inCar(o) || safe(o.x, o.z, o.y); let prey = null, preyT = 0;
+  const mine = b => { if (me.mine !== b) { me.mine = b; ctx.emit('patrolMine', b); } };
+  const spots1 = o => !o.paused && !away(o) && (fromVan(o) || team.some(m => m.out && !m.step && hypot(o.x - m.x, o.z - m.z) < SEE && sight([m.x, m.y + 1.6, m.z], chest(o))));
+  function aim(dt) { const l = crew(); if (!l.includes(prey)) prey = null; if ((preyT -= dt) > 0 && prey) return prey; preyT = .25; const near = a => a.sort((p, q) => hypot(p.x - V.x, p.z - V.z) - hypot(q.x - V.x, q.z - V.z))[0]; if ((mode === 'chase' || mode === 'stop') && prey && !away(prey) && unseen < 2) return prey; if (mode === 'back' && prey) return prey; return prey = near(l.filter(spots1)) ?? (mode === 'wait' && prey || near(l.filter(o => !away(o))) || prey || near(l) || null); }
+  const R2 = v => round(v * 100) / 100, BLANK = [0, 0, 0, 0, 0]; let far1 = null, farAt = 0, farYaw = 0;
+  me.wire = () => { const k = mode === 'caught' ? scene3?.step === 'back' || scene3?.step === 'out' ? 0 : 1 : max(0, MODES.indexOf(mode)); return k ? [k, HERO.indexOf(prey && prey !== hero() ? prey.h : ctx.room?.me), R2(V.x), R2(V.z), R2(V.yaw), R2(V.v), R2(slide), V.brake, ...team.flatMap(m => m.out && mode !== 'caught' ? [1, R2(m.x), R2(m.y), R2(m.z), R2(m.yaw)] : BLANK)] : null; };
+  me.remote = d => { far1 = d; farAt = performance.now(); };
+  me.got = () => { const p = hero(); if (p?.active && !p.ride && mode !== 'caught' && mode !== 'door' && team.length === 2) { V.dir = sin(V.yaw) < 0 ? -1 : 1; caught(p); } };
+  function boxAt() { box.off = V.v > .3; if (!box.off) { const c = abs(sin(V.yaw)), s = abs(cos(V.yaw)); Object.assign(box, { x0: V.x - 2.65 * c - s, x1: V.x + 2.65 * c + s, z0: V.z - 2.65 * s - c, z1: V.z + 2.65 * s + c, y0: pos.y, y1: pos.y + 2.3 }); } }
+  function shown(dt, p) { const age = (performance.now() - farAt) / 1000; if (!far1 || age > 3 || team.length < 2) { far1 = null; if (root.visible) quit(); me.near = false; set('away'); mine(true); return; }
+    const [k, h, x, z, yaw, v, sl, br] = far1, tx = x + sin(yaw) * v * min(age + .06, .4), tz = z + cos(yaw) * v * min(age + .06, .4), q = min(1, dt * 9), jump = !root.visible || hypot(tx - V.x, tz - V.z) > 20, was = mode; if (jump) { V.x = tx; V.z = tz; V.yaw = yaw; V.pitch = 0; } V.x += (tx - V.x) * q; V.z += (tz - V.z) * q; V.yaw += wrap(yaw - V.yaw) * q; V.dir = sin(V.yaw) < 0 ? -1 : 1; V.v = v; V.brake = br; V.spin += v * dt / .35; slide += (sl - slide) * min(1, dt * 12);
+    mine(h === HERO.indexOf(ctx.room.me)); if (MODES[k] !== was) { set(MODES[k]); if (hypot(p.x - V.x, p.z - V.z) < 55 && !p.paused) { if (mode === 'chase' && was !== 'wait') say('one', pick(lines('halt'))); else if (mode === 'wait') say('one', pick(lines('border'))); else if (mode === 'back') say('two', pick(lines('back'))); } if (mode === 'stop' || mode === 'back') ctx.emit('patrolDoor', { open: mode === 'stop', pos: { ...pos } }); }
+    const w = h === HERO.indexOf(ctx.room.me) ? p : ctx.room.others.get(HERO[h]); team.forEach((m, i) => { const [on, mx, my, mz, my2] = far1.slice(8 + i * 5, 13 + i * 5); if (!on) { if (m.out) stow(m); return; } if (!m.out) { Object.assign(m, { x: mx, y: my, z: mz, yaw: my2, vx: 0, vz: 0, out: true, inside: false, step: 0 }); m.fig.S.sit = 0; m.fig.S.feet = null; m.fig.place(mx, my, mz, my2); m.fig.root.visible = true; } const ox = m.x, oz = m.z, e = min(1, dt * 10); m.x += (mx - m.x) * e; m.z += (mz - m.z) * e; m.y += (my - m.y) * e; m.yaw += wrap(my2 - m.yaw) * e; const c = min(1, dt * 8); m.vx += ((m.x - ox) / dt - m.vx) * c; m.vz += ((m.z - oz) / dt - m.vz) * c; show(m, dt, w && mode !== 'back' ? eyeV.set(w.x, w.y + 1.55, w.z) : null); });
+    root.visible = true; me.near = hypot(camera.position.x - V.x, camera.position.z - V.z) < 260; place(); boxAt(); }
 
   // ---------- что мешает видеть и идти ----------
   let solids = [], bushes = null;
@@ -193,23 +211,28 @@ export default async function (ctx) {
     uCab.value = .42; // светит плафон площадки
     for (const m of team) { m.y = YL; m.fig.S.talk = clock - saidAt < 1.6 && !m.i ? 1 : 0; show(m, dt, eyeV.set(1.2, YL + 1.5, 5.95)); m.fig.mesh.geometry = m.fig.geo[0]; }
     const E = entry(); if (E?.to && p && hypot(p.x - 1.3, p.z - 5.95) < 3.2) { V.dir = -1; V.x = -20; V.z = lane(V.x, -1); V.v = 8; V.yaw = -PI / 2; survey(); caught(p); scene3.l = pick(lines('opened')) ?? scene3.l; scene3.over = true; return; }
+    if (E?.to && live()) { for (const m of team) stow(m); return set('away'); } // дверь открыл другой, забирают его
     if (T > 34 || !inFlat(p)) { if (inFlat(p)) say('two', pick(lines('leave')), 2.4); for (const m of team) stow(m); nextKnock = rr(480, 840); set('away'); } }
 
   // ================= КАЖДЫЙ КАДР =================
   function frame(dt) { if (dt <= 0) return; const p = hero(); clock += dt;
     if (mode === 'door') { if (p?.pauses?.has('menu')) return; T += dt; return atDoor(dt, p); }
-    if (mode === 'away' && ctx.ready && state.patrol !== false && p?.active && !p.paused && inFlat(p) && (nextKnock -= dt) <= 0) { nextKnock = 30; if (visit()) return; }
-    if (mode === 'away') { if (!ctx.ready || state.patrol === false || (p && !p.active)) return; if ((wait -= dt) > 0) return; const hz = p?.z ?? 20, hx = p?.x ?? 0; if (abs(hx) > 130 || hz < -70 || (p?.paused)) { wait = 12; return; } launch(query.has('patrol') ? 170 : FAR, query.has('patrol') ? -1 : random() < .65 ? -1 : 1); }
-    T += dt; const frozen = p?.paused && mode !== 'caught' && mode !== 'drive'; if (frozen) return; // меню и разговор погоню останавливают
+    if (ctx.room?.mode === 'join' && mode !== 'caught') return void (p && shown(dt, p));
+    if (live() && mode === 'away' && ctx.ready && state.patrol !== false && crew().some(inFlat) && !entry()?.to && !ctx.alarm?.on && (nextKnock -= dt) <= 0) { nextKnock = rr(480, 840); ctx.room.knock(); if (visit()) return; }
+    if (!live() && mode === 'away' && ctx.ready && state.patrol !== false && p?.active && !p.paused && inFlat(p) && (nextKnock -= dt) <= 0) { nextKnock = 30; if (visit()) return; }
+    if (mode === 'away') { if (!ctx.ready || state.patrol === false || (live() ? !crew().length : p && !p.active)) return; if ((wait -= dt) > 0) return; const far0 = q => abs(q?.x ?? 0) > 130 || (q?.z ?? 20) < -70 || !!q?.paused; if (live() ? crew().every(far0) : far0(p)) { wait = 12; return; } launch(query.has('patrol') ? 170 : FAR, query.has('patrol') ? -1 : random() < .65 ? -1 : 1); }
+    T += dt; const frozen = !live() && p?.paused && mode !== 'caught' && mode !== 'drive'; if (frozen) return; // меню и разговор погоню останавливают
     if (mode === 'caught') { if (p?.pauses?.has('menu')) return; film(dt); if (mode !== 'caught' || !scene3 || scene3.step === 'back') return; root.visible = true; slide = max(0, slide - dt); place(); seatCamera(dt); return; }
-    if (p && !p.active) { quit(); set('away'); return; } // вышли на обложку
-    const D = p ? hypot(p.x - V.x, p.z - V.z) : 99, car = !!ctx.drive?.on, hid = !p || car || safe(p.x, p.z, p.y), way = car ? ctx.drive : p;
-    if ((scan -= dt) <= 0) { scan = .12; sees = !!p && !p.paused && !hid && (fromVan(p) || team.some(m => m.out && !m.step && hypot(p.x - m.x, p.z - m.z) < SEE && sight([m.x, m.y + 1.6, m.z], chest(p)))); }
-    if (mode === 'drive') { let want = lerp(SLOW, CRUISE, ss(45, 110, D)); if (blind) want = max(want, 9); const [ax, az] = local(0, 6.5); if (way && hypot(way.x - ax, way.z - az) < (car ? 5 : 4) + V.v * .5) want = 0; // перед бусом кто-то стоит
+    if (live() ? !crew().length : p && !p.active) { quit(); set('away'); return; } // вышли на обложку
+    hunt(dt, live() ? aim(dt) : p, p); }
+  function hunt(dt, p, self) { if (live()) mine(p === self); else if (!me.mine) mine(true);
+    const D = p ? hypot(p.x - V.x, p.z - V.z) : 99, car = !!p && inCar(p), hid = !p || car || safe(p.x, p.z, p.y), way = ctx.drive?.on || ctx.drive?.busy ? ctx.drive : p;
+    if ((scan -= dt) <= 0) { scan = .12; sees = !!p && spots1(p); }
+    if (mode === 'drive') { let want = lerp(SLOW, CRUISE, ss(45, 110, D)); if (blind) want = max(want, 9); const [ax, az] = local(0, 6.5); if (way && hypot(way.x - ax, way.z - az) < (way === p ? 4 : 5) + V.v * .5 || live() && crew().some(o => !inCar(o) && hypot(o.x - ax, o.z - az) < 4 + V.v * .5)) want = 0; // перед бусом кто-то стоит
       drive(dt, want); if (state.patrol !== false && team.length === 2 && !blind && sees) { if ((seen += dt) > NOTICE) { seen = 0; set('stop'); } } else seen = max(0, seen - dt); if (V.dir * (V.x - camera.position.x) > FAR - 20 || abs(V.x) > 560) { quit(); set('away'); return; } }
     else { if (V.v > 0) drive(dt, 0); if (T > REACT - 1 && (flowT -= dt) <= 0 && team.some(m => m.out)) { flowT = .25; if (mode === 'back') flow(...local(-1.6, .35)); else if (p) flow(p.x, p.z); } }
     if (mode === 'stop') { if (V.v < .3 && !doorTo) { openDoor(true); wall[0] = 2; } if (slide > .8) team.forEach((m, i) => { if (!m.out && T > REACT - .9 + i * .35) leave(m); }); if (wall[0] === 2 && !box.off) grid(); if (T > REACT && team.every(m => m.out && !m.step)) { unseen = 0; set('chase'); say('one', pick(lines('halt'))); } }
-    else if (mode === 'chase') { unseen = sees ? 0 : unseen + dt; for (const m of team) seek(m, p, dt); const c = team.find(m => hypot(m.x - p.x, m.z - p.z) < .95 && abs(m.y - p.y) < 1.3); if (c && !hid) { caught(p); return; } if (clock - saidAt > 7 && sees && D < 60) say(random() < .5 ? 'one' : 'two', pick(lines('chase')), 2);
+    else if (mode === 'chase') { unseen = sees ? 0 : unseen + dt; for (const m of team) seek(m, p, dt); const c = team.find(m => hypot(m.x - p.x, m.z - p.z) < .95 && abs(m.y - p.y) < 1.3); if (c && !hid) { if (p === self) { caught(p); return; } ctx.room.got(p.h); prey = null; unseen = 0; set('back'); return; } if (clock - saidAt > 7 && sees && D < 60) say(random() < .5 ? 'one' : 'two', pick(lines('chase')), 2);
       if (hid) { quiet += dt; if (quiet > .25) { quiet = 0; set(car ? 'back' : 'wait'); say('one', pick(lines(car ? 'lost' : 'border'))); } } else { quiet = 0; if (unseen > 7 || T > 60 || D > 48 || state.patrol === false) { set('back'); say('two', pick(lines('lost'))); } } }
     else if (mode === 'wait') { for (const m of team) { const d = hypot(p.x - m.x, p.z - m.z); if (T < 2.5 && d > 3.5) seek(m, p, dt); else walk(m, dt, m.x, m.z, 0); if (T > 2.6) m.yaw += wrap(atan2(p.x - m.x, p.z - m.z) - m.yaw) * min(1, dt * 3); } if (!hid && sees) { unseen = 0; set('chase'); } else if (T > 5.5) { set('back'); say('two', pick(lines('back'))); } }
     else if (mode === 'back') { for (const m of team) if (m.out && !m.step && (home(m, dt) || T > 45)) { m.step = -1; m.t = 0; m.from = [m.x, m.y, m.z]; m.yaw = V.yaw + PI / 2; } if (team.every(m => !m.out)) { openDoor(false); if (slide < .05) { blind = true; set('drive'); } } }
@@ -217,7 +240,8 @@ export default async function (ctx) {
     for (const m of team) if (m.out) { if (m.step) { m.t = min(1, m.t + dt / .65); const k = m.step > 0 ? m.t : 1 - m.t, e = k * k * (3 - 2 * k), a = local(-.75, .35 + (m.i ? -.3 : .2)), b = m.step > 0 ? local(-1.6, .35 + (m.i ? -.45 : .35)) : [m.from[0], m.from[2]], ox = m.x, oz = m.z; m.x = lerp(a[0], b[0], e); m.z = lerp(a[1], b[1], e); m.y = lerp(pos.y + .6, ground(b[0], b[1]) + .02, ss(.25, .9, k)); m.vx = (m.x - ox) / dt; m.vz = (m.z - oz) / dt; if (m.t >= 1) { if (m.step > 0) { m.step = 0; m.inside = false; } else { m.step = 0; stow(m); continue; } } } else m.y = ground(m.x, m.z) + .02;
       show(m, dt, p && mode !== 'back' ? eyeV.set(p.x, p.y + 1.55, p.z) : null); } else m.fig.root.visible = false;
     slide = cl(slide + sign(doorTo - slide) * min(abs(doorTo - slide), dt / .75)); root.visible = true; me.near = hypot(camera.position.x - V.x, camera.position.z - V.z) < 260; place();
-    box.off = V.v > .3; if (!box.off) { const c = abs(sin(V.yaw)), s = abs(cos(V.yaw)); Object.assign(box, { x0: V.x - 2.65 * c - s, x1: V.x + 2.65 * c + s, z0: V.z - 2.65 * s - c, z1: V.z + 2.65 * s + c, y0: pos.y, y1: pos.y + 2.3 }); } }
+    boxAt(); }
+  ctx.on('room', () => { if (mode === 'caught') return; far1 = prey = null; mine(true); if (mode === 'door') for (const m of team) stow(m); if (mode !== 'away') { quit(); set('away'); } wait = min(wait, rr(60, 100)); });
   // путь начат заново из меню: сцену бросаем, место игрок уже выбрал сам
   ctx.on('restart', () => { over.hidden = true; if (mode === 'door') { for (const m of team) stow(m); set('away'); } const c = scene3; if (!c) return; scene3 = null; dark(0); c.p.resume?.('patrol'); quit(); set('away'); });
   survey(); ctx.updaters.push(frame);

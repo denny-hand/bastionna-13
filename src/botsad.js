@@ -306,5 +306,5 @@ const stops = [at(27.6, -145.4, 52, -166, 5, 'view'), at(62.6, -113.2, 45.9, -14
 const map = { roads: [ALLEY, ...ROADS], tracks: [TRAIL, ...TRACKS], hedges: [], steps: [STEPS], fence: [FENCE],
 places: [{ x: 49, z: -144, name: 'Linden Alley' }, { x: 37, z: -257, name: 'Hedge Maze' }, { x: 4, z: -262, name: 'Birch Alley' }, { x: 19.6, z: -229.5, name: 'Old Willow' }] };
 const blocked = (x, z, r = .25) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (grid.get(ck(x + i * 16, z + j * 16))?.some(c => x + r > c.x0 && x - r < c.x1 && z + r > c.z0 && z - r < c.z1)) return true; return false; };
-ctx.botsad = { HOLE, TRAIL, GARDEN, FENCE, root, route, outer, inner, walks, stops, map, blocked, busy: () => busy, loadMap: load, get iona() { return park?.iona; }, ready: () => ready && !queue.length };
+ctx.botsad = { HOLE, TRAIL, GARDEN, FENCE, root, route, outer, inner, walks, stops, map, blocked, busy: () => busy, loadMap: load, get iona() { return park?.iona; }, get benches() { return park?.benches; }, ready: () => ready && !queue.length };
 }

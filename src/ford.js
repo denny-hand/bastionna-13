@@ -34,7 +34,7 @@ export default function ford(ctx) {
     root.visible = false; scene.add(root); box = { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0, off: true }; ctx.colliders.push(box); }
   // ---------- путь: полоса к дому, у свободного места плавно к бордюру ----------
   const zAt = x => { const d = x - goal; return F.state === 'leave' ? lerp(CURB, LANE, ss(0, -7, d)) + 2.2 * (1 - ss(5, 17, abs(x + 41))) * ss(0, -9, d) : lerp(CURB, LANE, ss(.4, 8, d)); };
-  const roadClear = () => { const m = ctx.mini; return !(m && (ctx.drive?.on || m.z > 19.5 && m.z < 27)) && (ctx.patrol?.state ?? 'away') === 'away'; };
+  const roadClear = () => { const m = ctx.mini; return !(m && (ctx.drive?.on || ctx.drive?.busy || m.z > 19.5 && m.z < 27)) && (ctx.patrol?.state ?? 'away') === 'away'; };
   function spotFor(p) { return [...SPOTS].sort((a, b) => abs(a - p.x) - abs(b - p.x))[0]; }
   function can(p) { return !F.on && p.z > -14 && p.z < 45 && abs(p.x) < 75 && !ctx.alarm?.on && roadClear(); }
   function show(x) { if (!root) build(); F.on = root.visible = true; F.x = x; F.yaw = -PI / 2; }
