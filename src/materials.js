@@ -239,6 +239,18 @@ export function metal(mat, colors, tune = c => c) { // tune: поправка к
   mat.customProgramCacheKey = () => key.call(mat) + id; return mat;
 }
 
+// ---------- телефон: бережём память ----------
+// Вкладке на телефоне памяти дают мало, лишнее браузер закрывает вместе с игрой. LEAN: крупные узоры и карты теней вдвое меньше.
+// ?lean включает то же самое на компьютере, ?lean=0 выключает на телефоне.
+const lean = new URLSearchParams(location.search).get('lean');
+export const LEAN = lean === null ? matchMedia('(pointer: coarse)').matches : lean !== '0';
+export const fit = c => { if (!LEAN || Math.max(c.width, c.height) < 2048) return c; const s = document.createElement('canvas'); s.width = c.width >> 1; s.height = c.height >> 1; s.getContext('2d').drawImage(c, 0, 0, s.width, s.height); c.width = c.height = 1; return s; };
+// once(текстура): холст рисуется один раз. Когда он уже в видеокарте, копию в памяти отпускаем (freeCanvases зовёт main.js).
+// Не для холстов, которые перерисовываются.
+const drawn = new Set(), drop = t => { drawn.delete(t); t.image.width = t.image.height = 1; };
+export const once = t => { if (LEAN) { drawn.add(t); t.addEventListener('dispose', () => drawn.has(t) && drop(t)); } return t; };
+export const freeCanvases = renderer => { for (const t of [...drawn]) if (t.version > 0 && renderer.properties.get(t).__version === t.version) drop(t); };
+
 // ---------- узоры шейдером: рисуем один раз в текстуру ----------
 // Общий шум (GLSL ES 3.00), годится и для своих ShaderMaterial. per: целый период в ячейках.
 // Узор бесшовный, если аргумент имеет вид uv*per (плюс любая постоянная): fbm(uv*8., vec2(8.), 5).
@@ -260,6 +272,7 @@ vec3 voronoi(vec2 p, vec2 per){ vec2 i=floor(p), f=p-i; vec3 r=vec3(9.,9.,0.);
 // uv 0..1, v вверх; mx, my: размер тайла в метрах (UV в Batch в метрах). Цвет такой же, как в CSS (sRGB). NOISE уже подключён.
 // data:true для карт без цвета (roughnessMap, bumpMap); uniforms: свои униформы, значения берутся один раз.
 export function bakeShader(renderer, glsl, { w = 512, h = 512, mx = 1, my = 1, data = false, uniforms = {} } = {}) {
+  if (LEAN && Math.max(w, h) >= 1024) { w >>= 1; h >>= 1; }
   const rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
     wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, colorSpace: data ? THREE.NoColorSpace : THREE.SRGBColorSpace,
     anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
@@ -279,7 +292,7 @@ export function bakeShader(renderer, glsl, { w = 512, h = 512, mx = 1, my = 1, d
 let seed = 7; export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 function tex(w, h, mx, my, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / mx, 1 / my);
+  const t = once(new THREE.CanvasTexture(c)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / mx, 1 / my);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const hsl = (h, s, l) => `hsl(${h} ${s}% ${l}%)`;

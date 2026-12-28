@@ -24,10 +24,11 @@ export default function (ctx) {
   const p = ctx.player = {
     x: HOME.x, y: YF, z: HOME.z, yaw: 0, pitch: -0.04, vy: 0, grounded: true, speed: 0,
     active: false, paused: false,          // active: вошли в квартиру; paused: открыта панель
-    bob: true, sens: 1, touch: false, target: null,
+    bob: true, sens: 1, spin: 1, turn: true,       // turn: камера крутится, пока палец отведён и держит
+    touch: false, target: null,
     third: false,                         // V: вид со спины; нужна фигура ctx.heroFigure = { root, update(dt, { speed, grounded, crouch }) }
     crouch: 0,                            // 0..1: глаза плавно опускаются с 1.68 до 0.85 м (лаз в заборе); столкновения те же
-    stick: { id: null, x0: 0, y0: 0, x: 0, y: 0 },
+    stick: { id: null, x0: 0, y0: 0, x: 0, y: 0, run: 0 }, // x, y: до 1; run: 0..1, палец за кольцом
     // За рулём (drive.js): { step(dt, { x, y, brake }), act(), view(), leave(), target, figure }; null: идём пешком.
     // step ставит p.x, y, z и камеру; act: E; view: V; leave: выйти немедленно; figure: фигуру героя показывает сам.
     sit: null, get free() { return free; },   // sit: сидит (sit.js) { yaw, h, k, fz, fy, up() }
@@ -232,7 +233,7 @@ export default function (ctx) {
     keys.delete(e.code);
     if (/^Meta/.test(e.code)) keys.clear(); // macOS не присылает keyup для клавиш, отпущенных при Cmd
   });
-  const release = () => { keys.clear(); p.brake = false; p.stick.id = null; p.stick.x = p.stick.y = 0; looks.clear(); taps.clear(); };
+  const release = () => { keys.clear(); p.brake = false; p.stick.id = null; p.stick.x = p.stick.y = p.stick.run = 0; looks.clear(); taps.clear(); };
   addEventListener('blur', release);
   document.addEventListener('visibilitychange', () => document.hidden && release());
   p.release = release;
@@ -280,7 +281,7 @@ export default function (ctx) {
   };
   const clamp01 = v => Math.max(0, Math.min(1, v));
   const looks = new Map(), taps = new Map(); // пальцы, которыми осматриваются; начала касаний
-  const STICK = 56;                        // ход джойстика, px
+  const STICK = 56, EDGE = 1.5;            // ход джойстика, px; во столько раз дальше кольца можно увести палец
   document.addEventListener('mousemove', e => {
     if (!p.active || p.paused || !p.locked()) return;
     if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // скачок при захвате в Chrome
@@ -302,7 +303,49 @@ export default function (ctx) {
     p.yaw -= push(mouse.x, innerWidth) * 2.6 * p.sens * dt;
     p.pitch = Math.max(-1.5, Math.min(1.5, p.pitch - push(mouse.y, innerHeight) * 1.3 * p.sens * dt));
   }
-  const tap = d => { if (!p.tap?.()) ctx.emit('click', d); }; // p.tap: реплика забирает щелчок себе
+  // ---------- обзор пальцем ----------
+  // Кадр едет за пальцем чуть быстрее, чем сам палец (GAIN), вверх и вниз спокойнее. Движение сглажено, после взмаха камера немного докатывается.
+  // Палец отвели в сторону и держим: камера поворачивает сама. Разгоняется плавно, встаёт почти сразу, пока палец ещё быстро ведёт, не вмешивается.
+  const GAIN = 0.0034, TILT = 0.72;        // радиан на px; доля для вертикали
+  const HOLD = 64, FULL = 130, SPIN = 1.75; // px: мёртвая зона и полная скорость; радиан в секунду
+  const BACK = 10;                         // px: на столько палец подался назад, и автоповорот или бег кончились
+  const pend = { x: 0, y: 0 }, glide = { x: 0, y: 0 }; let spin = 0; // ещё не показанный поворот; докат, рад/с; скорость автоповорота
+  const still = () => { pend.x = pend.y = glide.x = glide.y = spin = 0; };
+  function drag(l, e) {
+    let dx = e.clientX - l.x, dy = e.clientY - l.y; const ms = Math.max(4, e.timeStamp - l.t); l.x = e.clientX; l.y = e.clientY; l.t = e.timeStamp;
+    if (Math.abs(dx) > 2.5 * Math.abs(dy)) dy *= .35; // ведём вбок: дрожь большого пальца не качает кадр
+    // самая дальняя точка в эту сторону; палец подался от неё назад: стоп, новый отсчёт отсюда
+    const side = Math.sign(l.x - l.x0); if (side !== l.side) { l.side = side; l.top = l.x; } else if ((l.x - l.top) * side > 0) l.top = l.x;
+    if ((l.top - l.x) * side > BACK) { l.x0 = l.top = l.x; l.side = 0; spin = 0; }
+    const v = Math.hypot(dx, dy) / ms, k = GAIN * (.85 + .55 * clamp01((v - .15) / 1.1)) * (p.target ? .8 : 1) * p.sens; // медленно точнее, взмах дальше; у предмета чуть спокойнее
+    dx *= k; dy *= k * TILT; pend.x += dx; pend.y += dy;
+    const m = Math.min(1, ms / 60); l.vx += (dx / ms * 1000 - l.vx) * m; l.vy += (dy / ms * 1000 - l.vy) * m; l.v = v;
+  }
+  function flick(l, t) { if (t - l.t > 60 || Math.hypot(l.vx, l.vy) < .7) return; const c = Math.min(1, 3 / Math.hypot(l.vx, l.vy)); glide.x = l.vx * c * .6; glide.y = l.vy * c * .4; }
+  function turnByFinger(dt) {
+    if (!p.active || p.paused) { still(); return; }
+    let want = 0;
+    if (p.turn) for (const l of looks.values()) {
+      l.x0 = Math.max(l.x - FULL, Math.min(l.x + FULL, l.x0)); // точка отсчёта тянется за пальцем, назад долго вести не надо
+      const o = l.x - l.x0, room = o > 0 ? innerWidth - 14 - l.x0 : l.x0 - 14; // у края экрана места меньше
+      const hold = Math.max(28, Math.min(HOLD, room * .6)), far = Math.max(hold + 20, Math.min(FULL, room));
+      const a = clamp01((Math.abs(o) - hold) / (far - hold)), busy = performance.now() - l.t < 70 && l.v > .3;
+      if (!busy) want = Math.sign(o) * a * (.35 + .65 * a) * SPIN * p.spin;
+    }
+    if (want * spin < 0) spin = 0;
+    spin += (want - spin) * (1 - Math.exp(-dt / (Math.abs(want) > Math.abs(spin) ? .22 : .06))); if (!want && Math.abs(spin) < .02) spin = 0;
+    const f = 1 - Math.exp(-dt / .03), g = Math.exp(-dt / .13), x = pend.x * f, y = pend.y * f; pend.x -= x; pend.y -= y;
+    p.yaw -= x + (spin + glide.x) * dt; p.pitch = Math.max(-1.5, Math.min(1.5, p.pitch - y - glide.y * dt));
+    glide.x *= g; glide.y *= g;
+  }
+  // Одиночное касание трогает предмет сразу. Если под пальцем пусто, второе касание рядом: прыжок
+  let blank = null;
+  const tap = d => {
+    const one = blank; blank = null;
+    if (one && d.t - one.t < 380 && Math.hypot(d.x - one.x, d.y - one.y) < 60) { jump(); return; }
+    if (p.tap?.() || d.touch && poke(d.x, d.y)) return;
+    ctx.emit('click', d); if (d.touch && !p.paused) blank = d;
+  }; // p.tap: реплика забирает щелчок себе
   // щелчок мышью: если захват слетел, первый щелчок его возвращает, остальные выбирают предмет под прицелом
   el.addEventListener('click', e => {
     if (!p.active || p.paused || p.touch || e.button !== 0) return;
@@ -316,31 +359,51 @@ export default function (ctx) {
     const finger = e.pointerType !== 'mouse';
     if (finger !== p.touch) { p.touch = finger; ctx.emit('pointer'); }
     if (!finger) return;                   // перетаскивание только для пальцев
-    taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
+    glide.x = glide.y = 0;                 // новое касание останавливает докат
+    taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp }); // время самого касания: на медленном телефоне обработка опаздывает
     try { el.setPointerCapture(e.pointerId); } catch { /* указатель уже отпущен */ }
-    if (p.stick.id === null && e.clientX < innerWidth / 2) {
-      Object.assign(p.stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 });
-    } else if (!looks.size) looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (p.stick.id === null && e.clientX < innerWidth / 2 && e.clientY > innerHeight * (innerHeight > innerWidth ? .45 : .35)) { // ходим слева внизу, выше осматриваемся
+      Object.assign(p.stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, cx: e.clientX, cy: e.clientY, top: 0, x: 0, y: 0, run: 0 });
+    } else if (!looks.size) looks.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, t: e.timeStamp, v: 0, vx: 0, vy: 0 });
   });
+  // палец лёг на кнопку поверх картинки: дальше им же можно осматриваться
+  p.grab = e => {
+    if (!p.active || p.paused || looks.size || e.pointerType === 'mouse') return;
+    try { el.setPointerCapture(e.pointerId); } catch { return; }
+    looks.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, t: e.timeStamp, v: 0, vx: 0, vy: 0 });
+  };
   el.addEventListener('pointermove', e => {
     const s = p.stick, l = looks.get(e.pointerId);
     if (s.id === e.pointerId) {
-      let x = (e.clientX - s.x0) / STICK, y = (e.clientY - s.y0) / STICK; const d = Math.hypot(x, y);
+      s.cx = e.clientX; s.cy = e.clientY;
+      let x = (s.cx - s.x0) / STICK, y = (s.cy - s.y0) / STICK, d = Math.hypot(x, y); s.top = Math.max(s.top, d);
+      if (s.top > 1.12 && s.top - d > BACK / STICK) { // бежали и потянули назад: сразу шаг, палец снова на кольце
+        if (d > 1) { x /= d; y /= d; s.x0 = s.cx - x * STICK; s.y0 = s.cy - y * STICK; d = 1; }
+        s.top = d;
+      }
+      s.run = clamp01((d - 1.12) / .3);     // внутри кольца шаг, вышли за кольцо: бег
       if (d > 1) { x /= d; y /= d; }
-      s.x = x; s.y = y;
+      if (d > EDGE) { s.x0 = e.clientX - x * STICK * EDGE; s.y0 = e.clientY - y * STICK * EDGE; } // ещё дальше: джойстик едет за пальцем, развернуться можно сразу
+      s.top = Math.min(s.top, EDGE); s.x = x; s.y = y;
     } else if (l && !p.paused) {
-      const dx = e.clientX - l.x, dy = e.clientY - l.y; l.x = e.clientX; l.y = e.clientY;
-      look(dx, dy, 0.0052);
+      drag(l, e);
     }
   });
   const up = e => {
-    if (p.stick.id === e.pointerId) { p.stick.id = null; p.stick.x = p.stick.y = 0; }
-    looks.delete(e.pointerId);
+    if (p.stick.id === e.pointerId) { p.stick.id = null; p.stick.x = p.stick.y = p.stick.run = 0; }
+    const l = looks.get(e.pointerId); if (l && e.type === 'pointerup') flick(l, e.timeStamp); looks.delete(e.pointerId);
     const t = taps.get(e.pointerId); taps.delete(e.pointerId); // короткое касание на месте: выбор предмета
-    if (t && e.type === 'pointerup' && p.active && !p.paused && performance.now() - t.t < 350 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12)
-      tap({ x: e.clientX, y: e.clientY, touch: true });
+    if (t && e.type === 'pointerup' && p.active && !p.paused && e.timeStamp - t.t < 350 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12)
+      tap({ x: e.clientX, y: e.clientY, touch: true, t: e.timeStamp });
   };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+  // Страховка: браузер иногда теряет отпускание пальца, и герой бежал бы сам. Пальца на экране рядом нет: считаем отпущенным
+  const lost = e => {
+    const none = (x, y) => ![...e.touches].some(t => Math.hypot(t.clientX - x, t.clientY - y) < 90), s = p.stick;
+    if (s.id !== null && none(s.cx, s.cy)) { s.id = null; s.x = s.y = s.run = 0; }
+    for (const [id, l] of looks) if (none(l.x, l.y)) looks.delete(id);
+  };
+  for (const k of ['touchend', 'touchcancel']) document.addEventListener(k, lost, { capture: true, passive: true });
   el.addEventListener('contextmenu', e => e.preventDefault());
 
   // ---------- взаимодействие ----------
@@ -376,6 +439,19 @@ export default function (ctx) {
     }
     found.sort((a, b) => a[0] - b[0]);
     return found.find(f => !blocked(eyeAt, f[1].pos))?.[1] ?? null;
+  }
+  // касание прямо по предмету: дверь, выключатель, чайник. Берём ближайший к пальцу из тех, до кого дотягиваемся
+  function poke(x, y) {
+    if (p.ride) return false;
+    let best = null, near = 38;
+    for (const it of ctx.interactables) {
+      if (it.off || v.copy(it.pos).sub(eyeAt).length() > (it.r ?? 1.8)) continue;
+      v.copy(it.pos).project(camera); if (v.z > 1) continue;
+      const d = Math.hypot((v.x + 1) / 2 * innerWidth - x, (1 - v.y) / 2 * innerHeight - y);
+      if (d < near && !blocked(eyeAt, it.pos)) { near = d; best = it; }
+    }
+    if (!best) return false;
+    p.target = best; act(); return true;
   }
   function act() {
     if (!p.active || p.paused) return;
@@ -473,23 +549,25 @@ export default function (ctx) {
     vx = vz = phase = sway = stuck = p.speed = 0; eyeY = p.y; if (ctx.heroFigure) ctx.heroFigure.root.visible = false; turnY = p.yaw; back = 0; face = null;
   }
   function update(dt) {
-    time += dt; edge(dt);
+    time += dt; edge(dt); turnByFinger(dt);
     const bare = freeLook(); if (bare !== hidden) document.body.classList.toggle('bare', hidden = bare); // прячем курсор
     if (p.ride) drive(dt);
     if (p.ride) return;
     if (riding) onFoot();                  // и тогда, когда вышли прямо в этом кадре
-    let mx = 0, mz = 0, run = false;
+    let mx = 0, mz = 0, run = false, finger = false, fast = 0; // fast: 0 шаг, 1 бег; на джойстике плавно, у самого края бег
     if (p.active && !p.paused && !scripted) {
       mx = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
       mz = down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp');
       const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
       run = down('ShiftLeft', 'ShiftRight');
       const s = p.stick, d = Math.hypot(s.x, s.y);
-      if (s.id !== null && d > 0.12) { const k = (d - 0.12) / 0.88 / d; mx = s.x * k; mz = s.y * k; run = d > 0.97; }
+      if (s.id !== null && d > 0.12) { const k = (d - 0.12) / 0.88 / d; const w = Math.min(1, k * d / .92) ** 1.35; // у центра можно идти совсем медленно
+        let a = Math.atan2(s.x, -s.y); const A = Math.abs(a); if (A < .3) a *= A / .3; // почти прямо значит прямо
+        mx = Math.sin(a) * w; mz = -Math.cos(a) * w; fast = s.run * clamp01(1.6 - A * .7); finger = true; } // бежим вперёд, спиной вперёд только шаг
     }
     if (p.sit && p.active && !p.paused && scripted?.held && (down('KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight') || p.stick.id !== null && Math.hypot(p.stick.x, p.stick.y) > .5)) p.sit.up();
-    const v0 = run ? RUN : WALK, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw);
-    const k = 1 - Math.exp(-dt * (mx || mz ? 9 : 12));
+    const v0 = run ? RUN : WALK + (RUN - WALK) * fast, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw);
+    const k = 1 - Math.exp(-dt * (mx || mz ? finger ? Math.hypot(mx, mz) * v0 < Math.hypot(vx, vz) ? 14 : 6.5 : 9 : p.touch ? 20 : 12)); // пальцем разгон мягче, а стоп быстрее
     vx += ((mx * cs + mz * sn) * v0 - vx) * k; vz += ((mz * cs - mx * sn) * v0 - vz) * k;
     if (Math.hypot(vx, vz) < 0.01) vx = vz = 0;
 
