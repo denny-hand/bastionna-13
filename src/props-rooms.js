@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { YF, LAMPS, ceilH } from './plan.js';
-import { metal, indoor, asCloth, Batch, bakeShader } from './materials.js';
+import { metal, indoor, asCloth, Batch, bakeShader, fit, once } from './materials.js';
 
 const { sin, cos, PI, min, max, abs, sign, pow, sqrt } = Math, TAU = PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => min(b, max(a, v));
@@ -164,7 +164,7 @@ function atlas() {
   g.save(); g.beginPath(); g.rect(640, 512, 384, 384); g.clip(); q = g.createLinearGradient(0, 512, 0, 800); q.addColorStop(0, '#8fb3c4'); q.addColorStop(1, '#f1d9b0'); g.fillStyle = q; g.fillRect(640, 512, 384, 384); g.fillStyle = '#fbf0cf'; g.beginPath(); g.arc(900, 660, 26, 0, 7); g.fill();
   [['#8fa3a0', 700, 40, .011], ['#64807a', 745, 30, .017], ['#3f5d4c', 800, 22, .026]].forEach(([k, y, a, f], i) => { g.fillStyle = k; g.beginPath(); g.moveTo(640, 896); for (let x = 640; x <= 1024; x += 6) g.lineTo(x, y + a * sin(x * f + i * 2) + a * .4 * sin(x * f * 2.7)); g.lineTo(1024, 896); g.fill(); }); g.restore();
   SPINES.forEach(([k, ink, name], i) => { const x = 640 + i * 32; g.fillStyle = k; g.fillRect(x, 896, 32, 128); g.fillStyle = ink; g.fillRect(x, 906, 32, 2); g.fillRect(x, 1012, 32, 2); g.save(); g.translate(x + 16, 959); g.rotate(-PI / 2); g.font = `${i % 3 ? '600' : 'italic'} 15px ${i % 2 ? 'Georgia, serif' : 'system-ui, sans-serif'}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 0, 1, 96); g.restore(); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = once(new THREE.CanvasTexture(fit(c))); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const PIC = { mirror: [0, 0, 512, 512], map: [512, 0, 512, 512], meter: [0, 512, 256, 384], art: [256, 512, 384, 512], photo: [640, 512, 384, 384] };
 function decal(b, w, h, r, S = 1024) { // лицом в +z, центр в начале координат
@@ -207,7 +207,7 @@ function screens() {
   zone(SCR.gallery, (W, H) => { rc('#18181a', 0, 0, W, H); rc('#242427', 0, 0, W, 34); bars(16, 15, 200, 1, '#bbb'); shot(16, 48, 640, 440, 0); g.strokeStyle = '#2f6fe0'; g.lineWidth = 3; for (let i = 0; i < 8; i++) { const x = 672 + (i % 2) * 172, y = 48 + (i >> 1) * 132; shot(x, y, 162, 122, i); if (!i) g.strokeRect(x, y, 162, 122); } bars(16, 508, 560, 4, '#7f7f86'); });
   // ноутбук: консоль рендера
   zone(SCR.laptop, (W, H) => { rc('#0d0f14', 0, 0, W, H); rc('#1c1f27', 0, 0, W, 30); for (let i = 0; i < 24; i++) { rc('#5fae5a', 22, 52 + i * 22, 10, 5, 2); bars(42, 52 + i * 22, 300 + (i * 67) % 420, 1, i % 6 === 4 ? '#e0b24a' : '#8c95a8'); } });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = once(new THREE.CanvasTexture(fit(c))); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const SCREEN = `varying vec2 vUv; uniform float uT; uniform int uMode; uniform sampler2D uMap;
 vec3 rig(vec2 p){ vec3 c=vec3(.006,.007,.010); for(int i=0;i<3;i++){ vec2 q=(p-vec2(.20,.19+.31*float(i)))*vec2(.95,1.); float r=length(q), a=atan(q.y,q.x)+uT*3.; vec3 k=.5+.5*cos(uT*.35+float(i)*.9+vec3(0.,2.1,4.2)); k=mix(k,vec3(.25,.45,1.),.55); c+=k*(.75*smoothstep(.016,.0,abs(r-.125))+.16*step(r,.12)*(.4+.6*abs(sin(a*3.5)))+.05/(1.+60.*r*r)); }

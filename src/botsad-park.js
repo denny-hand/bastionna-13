@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as D from './botsad-data.js';
 import { hyp, fa } from './botsad-near.js';
+import { LEAN } from './materials.js';
 const { SP, KIND } = D;
 
 const dec = (a, o = 0) => { const r = []; let x = 0, z = 0; for (let i = o; i < a.length; i += 2) r.push([(x += a[i]) / 10, (z += a[i + 1]) / 10]); return r; };
@@ -36,14 +37,14 @@ for (const p of [...BUILD.map(b => b.p), ...WATER.slice(0).filter(w => w.length 
 for (let k = 0; k < H.length; k++) { if (k % 65536 === 0) yield; if (B[k]) { const x = X0 + k % W * ST, z = Z0 + (k / W | 0) * ST; if (boxD(x, z) > 0) H[k] = lerp(H[k], A[k] / B[k], C[k]); } } yield; };
 
 // КАРТЫ ЗЕМЛИ: дорожки расстоянием до края (резкие при любом размере), лес, участки
-const MS = 2048, CS = 900; let mk, cls, mkT;
+const MS = LEAN ? 1024 : 2048, CS = 900; let mk, cls, mkT;
 const lay = (c, k) => c.setTransform(k, 0, 0, k, -X0 * k, -Z0 * k), poly = p => { const q = new Path2D(); p.forEach((a, i) => i ? q.lineTo(a[0], a[1]) : q.moveTo(a[0], a[1])); return q; };
 const lines = PATHS.map(p => ({ ...p, q: poly(p.p) }));
 function* maps() {
 let c0; mkT = canvas(MS, MS, c => { c0 = c; c.fillStyle = '#000'; c.fillRect(0, 0, MS, MS); lay(c, MS / SZ); c.lineCap = c.lineJoin = 'round'; }, false); let n = 0; yield; { const c = c0; c.globalCompositeOperation = 'lighter'; for (const w of WOOD) { c.fillStyle = w.k ? '#000080' : '#0000ff'; c.fill(poly(w.p)); N.flush(c); yield; }
 c.globalCompositeOperation = 'lighten'; for (const p of lines) { if (++n % 2 === 0) { N.flush(c); yield; } if (p.k === 1) { for (const [w, a] of [[p.w + 1.6, 80], [p.w + .3, 200]]) { c.strokeStyle = `rgb(0,${a},0)`; c.lineWidth = w; c.stroke(p.q); } continue; } for (let s = -1.5; s <= 1.5; s += .375) { const w = p.w - 2 * s; if (w <= 0) break; c.strokeStyle = `rgb(${Math.round((.5 + s / 3) * 255)},0,0)`; c.lineWidth = w; c.stroke(p.q); } }
 for (const s of SECT) if (/rose|peren|gravel|flower/.test(s.k)) { N.flush(c); yield; c.save(); c.clip(poly(s.p)); c.strokeStyle = 'rgb(0,120,0)'; c.lineWidth = 1.4; if (s.k === 'peren') for (let i = -200; i < 200; i += 5) { const [x, z] = mid(s.p); c.beginPath(); c.moveTo(x - 150, z + i - 60); c.lineTo(x + 150, z + i + 60); c.stroke(); } else for (const p of lines) if (p.k === 0) { c.lineWidth = p.w + 3.4; c.stroke(p.q); } c.restore(); } yield;
-} mkT.wrapS = mkT.wrapT = THREE.ClampToEdgeWrapping; mkT.flipY = false; mk = yield* N.send(mkT, new Uint8ClampedArray(MS * MS * 4));
+} mkT.wrapS = mkT.wrapT = THREE.ClampToEdgeWrapping; mkT.flipY = false; mk = yield* N.send(mkT, new Uint8ClampedArray(MS * MS * 4)); if (LEAN) mkT.image.width = mkT.image.height = 1; // уже в видеокарте
 const cv = document.createElement('canvas'); cv.width = cv.height = CS; const c = cv.getContext('2d', { willReadFrequently: true }); c.fillStyle = '#000'; c.fillRect(0, 0, CS, CS); lay(c, CS / SZ); c.lineCap = c.lineJoin = 'round';
 SECT.forEach((s, i) => { c.fillStyle = `rgb(0,${i * 8 + 8},0)`; c.fill(poly(s.p)); }); c.globalCompositeOperation = 'lighter'; c.fillStyle = '#300000'; c.fill(poly(RING)); for (const w of WOOD) { c.fillStyle = w.k ? '#400000' : '#800000'; c.fill(poly(w.p)); N.flush(c); yield; }
 c.fillStyle = c.strokeStyle = '#0000ff'; for (const p of lines) { c.lineWidth = p.w + 1.6; c.stroke(p.q); if (++n % 16 === 0) { N.flush(c); yield; } } for (const p of [...BUILD.map(b => b.p), ...WATER, ...HEDGES]) { c.lineWidth = 4; const q = poly(p); if (!HEDGES.includes(p)) c.fill(q); c.stroke(q); if (++n % 16 === 0) { N.flush(c); yield; } } yield; cls = c.getImageData(0, 0, CS, CS).data; yield; }
@@ -126,12 +127,12 @@ for (let a = 0; a < AR; a++) { const L = [shape(a, 0)]; yield; L.push(shape(a, 1
 if (WK[a]) { const [bend, br, reach, from] = TR[a], k = BH * WK[a], g = trunk(bend, br, reach * BR / k, from), top = [.72, .8, .86, .9, .92, .9, .4, .7, .62, 0, 0, .74][a]; g.applyMatrix4(M(0, 0, 0, 0, k / BR, top, k / BR)); const m = new THREE.InstancedMesh(g, a === 3 ? bk[1] : bk[0], CAP[0]); m.setColorAt(0, new THREE.Color()); m.count = 0; m.frustumCulled = false; o.push(add(m, 'trunk' + a, true)); }
 pools.push(o); yield; }
 // дальние деревья: снимок своей же модели на карточке, повёрнутой к игроку
-const rt = new THREE.WebGLRenderTarget(2048, 1024, { generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
+const K = LEAN ? .5 : 1, rt = new THREE.WebGLRenderTarget(2048 * K, 1024 * K, { generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
 const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1.2, 1.2, 1.04, -.03, -5, 5), bl = new THREE.MeshBasicMaterial({ map: at1, alphaTest: .4, side: THREE.DoubleSide, vertexColors: true }), bb = new THREE.MeshBasicMaterial({ map: N.barkM.map }), bw = new THREE.MeshBasicMaterial({ map: N.birchM.map });
 // настройки рендерера возвращаем после каждого шага: между шагами идут кадры игры
 const draw = f => { const o = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), ac = renderer.autoClear, sm = renderer.shadowMap, su = sm.needsUpdate; sm.needsUpdate = renderer.autoClear = false; try { renderer.setRenderTarget(rt); renderer.setClearColor('#5a6048', 0); return f(); } finally { renderer.setRenderTarget(o); renderer.setClearColor(cc, ca); renderer.autoClear = ac; sm.needsUpdate = su; } };
 draw(() => renderer.clear()); rt.scissorTest = true; yield; let ms = null;
-for (const [a, o] of pools.entries()) for (const v of [0, 1]) { sc.clear(); const g = new THREE.Group(); g.add(new THREE.Mesh(o[0].geometry, bl)); if (o[2]) g.add(new THREE.Mesh(o[2].geometry, a === 3 ? bw : bb)); g.rotation.y = v * 1.9; sc.add(g); const w = 2048 / 12 | 0; rt.viewport.set(a * w + 4, v * 512 + 4, w - 8, 504); rt.scissor.copy(rt.viewport);
+for (const [a, o] of pools.entries()) for (const v of [0, 1]) { sc.clear(); const g = new THREE.Group(); g.add(new THREE.Mesh(o[0].geometry, bl)); if (o[2]) g.add(new THREE.Mesh(o[2].geometry, a === 3 ? bw : bb)); g.rotation.y = v * 1.9; sc.add(g); const w = 2048 / 12 | 0; rt.viewport.set((a * w + 4) * K, (v * 512 + 4) * K, (w - 8) * K, 504 * K); rt.scissor.copy(rt.viewport);
 if (!ms) { ms = [...draw(() => renderer.compile(sc, cam))]; while (!ms.every(m => renderer.properties.get(m).currentProgram.isReady())) yield 1; for (const m of ms) { const p = renderer.properties.get(m).currentProgram; p.getUniforms(); yield 1; p.getAttributes(); yield 1; } } rt.texture.generateMipmaps = a === AR - 1 && v === 1; draw(() => renderer.render(sc, cam)); yield; }
 bl.dispose(); bb.dispose(); bw.dispose(); yield;
 const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', fa([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setAttribute('normal', fa([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setAttribute('uv', fa([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);

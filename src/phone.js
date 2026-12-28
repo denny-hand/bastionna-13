@@ -1,7 +1,7 @@
 // Телефон (T): часы, приложение тревоги, звонок другу. Игра под ним идёт дальше, игрок стоит.
 export default function phone(ctx) {
   const p = ctx.player, state = ctx.state; if (!p || ctx.query.has('cam')) return;
-  const RU = { denis: 'Денис', vlados: 'Владос', romanych: 'Романыч', danych: 'Даныч', natusha: 'Натушка', yarik: 'Ярик', tamara: 'Тамара' }, mate = () => state.hero === 'vlados' ? 'denis' : 'vlados', R = () => ctx.room?.on ? ctx.room : null, live = h => !!R()?.taken().includes(h), pad = n => String(n).padStart(2, '0'), time = () => { const h = (state.hour % 24 + 24) % 24; return `${pad(h | 0)}:${pad(h % 1 * 60 | 0)}`; };
+  const RU = { denis: 'Денис', vlados: 'Владос', romanych: 'Романыч', danych: 'Даныч', natusha: 'Натушка', yarik: 'Ярик', tamara: 'Тамара', natasha: 'Наташа' }, mate = () => state.hero === 'vlados' ? 'denis' : 'vlados', R = () => ctx.room?.on ? ctx.room : null, live = h => !!R()?.taken().includes(h), pad = n => String(n).padStart(2, '0'), time = () => { const h = (state.hour % 24 + 24) % 24; return `${pad(h | 0)}:${pad(h % 1 * 60 | 0)}`; };
   const BELL = '<svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v4l-1.6 3h15.2L18 13V9a6 6 0 0 0-6-6zM9.8 19a2.3 2.3 0 0 0 4.4 0"/></svg>', CALL = '<svg viewBox="0 0 24 24"><path d="M6 3.5 9.2 4l1.3 4-2 1.7a12 12 0 0 0 5.800 5.800l1.700-2 4 1.300.5 3.200a2 2 0 0 1-2 2.300A16 16 0 0 1 3.700 5.500a2 2 0 0 1 2.300-2z"/></svg>';
   document.body.insertAdjacentHTML('beforeend', '<section id="phone" lang="uk" role="dialog" aria-label="Phone" hidden><div><header><time></time><span>Київ</span></header><main></main><button type="button" class="homebar" aria-label="Home"></button></div></section><button id="push" type="button" lang="uk" hidden></button>');
   const box = document.getElementById('phone'), body = box.firstElementChild, main = box.querySelector('main'), clock = box.querySelector('time'), push = document.getElementById('push');
@@ -23,7 +23,7 @@ export default function phone(ctx) {
     drill() { ctx.alarm?.start?.(true); close(); },
   };
   let C = {}; // звонок: h кто на том конце, live живой, inn звонят нам
-  const WISH = h => (h === 'danych' && state.hero !== 'natusha' ? ['Шо ты, дядька, на кофеёк?', 'Дядька, пошли в ботсадик!', 'Дядька, пошли в ионку!'] : ['Ну что, на кофеёк?', 'Пошли в ботсадик!', 'Пошли в ионку!']).concat('Просто приходи').map((s, i) => [s, 'w:' + ['coffee', 'garden', 'iona', 'come'][i]]);
+  const WISH = h => (h === 'danych' && state.hero !== 'natusha' ? ['Шо ты, дядька, на кофеёк?', 'Дядька, пошли в ботсадик!', 'Дядька, пошли в ионку!'] : ['Ну что, на кофеёк?', 'Пошли в ботсадик!', 'Пошли в ионку!']).concat('Просто приходи').map((s, i) => [s, 'w:' + ['coffee', 'garden', 'iona', 'come'][i]]).concat(h === 'natasha' ? [['Поможешь с машиной?', 'w:mini']] : []);
   // лицо, строка состояния, реплика и кнопки; имена и тексты только из наших списков
   function face(n, st, said, keys) { body.className = 'app-call'; main.lang = 'ru'; main.innerHTML = `<div class="face">${n[0]}</div><h3>${n}</h3><p>${st}</p>${said ? `<p class="said">${said}</p>` : ''}<div class="keys2">${(keys ?? []).map(([s, k, bad]) => `<button data-say="${k}" class="${bad ? 'end' : ''}">${s}</button>`).join('')}${C.inn && !C.up ? '' : '<button class="end" data-say="end">Сбросить</button>'}</div>`; }
   function hang(why) { stop(); const n = RU[C.h]; C = { h: C.h }; if (page !== 'dial' && page !== 'ring') return; face(n, why); tone(425, 0, .25); tone(425, .5, .25); later(close, 1.8); }
@@ -34,7 +34,7 @@ export default function phone(ctx) {
     if (k.startsWith('w:')) { const w = k.slice(2); if (C.live) { r?.ring(h, 'ask', w); return face(RU[h], 'На связи', 'Думает…'); } stop(); const L = M?.order(h, w); if (!L) return hang('Связь пропала'); face(RU[h], '0:04', L); ctx.voice?.(RU[h], L); return later(close, 2.8); }
     if (REPLY[k] || k === 'cant') { r?.ring(h, k); C = {}; return close(); } }
   // сообщения живого звонка от room.js
-  const ASK = { coffee: 'Ну что, на кофеёк?', garden: 'Пошли в ботсадик!', iona: 'Пошли в ионку!', come: 'Приходи ко мне!' };
+  const ASK = { coffee: 'Ну что, на кофеёк?', garden: 'Пошли в ботсадик!', iona: 'Пошли в ионку!', come: 'Приходи ко мне!', mini: 'Поможешь с машиной?' };
   function signal(from, k, w) { const n = RU[from]; if (!n) return;
     if (k === 'ring') { if (C.live || page === 'dial' || !p.active) return void R()?.ring(from, 'busy'); C = { h: from, live: true, inn: true }; const at = C; if (page) go('ring'); else notifyCall(n); for (let i = 0; i < 8; i++) setTimeout(() => { if (C === at && !C.up) { tone(660, 0, .16, .06); tone(880, .2, .16, .06); tone(660, .4, .16, .06); } }, i * 2600); return; }
     if (from !== C.h || !C.live) return;

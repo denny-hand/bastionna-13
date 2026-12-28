@@ -2,7 +2,7 @@
 // Размеры берутся из plan.js. Уточнения по фото собраны в FIX.
 import * as THREE from 'three';
 import { ROOMS, OPENINGS, WALLS, BALCONY, YF, SILL, HEAD, ceilH } from './plan.js';
-import { metal, indoor, Batch, bakeShader, NOISE } from './materials.js';
+import { metal, indoor, Batch, bakeShader, NOISE, fit, once } from './materials.js';
 
 // ---------- поправки к плану по фото ----------
 const FIX = {
@@ -31,7 +31,7 @@ let sd = 1337; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 const RR = (a, b) => a + (b - a) * R();
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
 function tex(c, mx, my, srgb = true) {
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / mx, 1 / my);
+  const t = once(new THREE.CanvasTexture(fit(c))); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / mx, 1 / my);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const specks = (g, w, h, n, a, s = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${R() < .5 ? '0,0,0' : '255,255,255'},${R() * a})`; g.fillRect(R() * w, R() * h, 1 + R() * s, 1 + R() * s); } };

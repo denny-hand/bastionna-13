@@ -4,7 +4,7 @@
 // Общее для всех: где кто стоит, сидит и куда смотрит, кофе и сигарета в руке, чат, время суток, лампы, двери, Mini, белый бус и тревога.
 // Mini: положение шлёт тот, кто за рулём. Бус и тревогу ведёт хост. Квесты друга и касса магазина у каждого свои.
 const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const VER = 5, HEROES = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara'], COLOR = { denis: '#ffd27a', vlados: '#7db7ff', romanych: '#b9e07a', danych: '#ff9fb0', natusha: '#c9a2ff', yarik: '#7fe0d0', tamara: '#ff8a5c' }, MIN = 5, SAYMAX = 160;
+const VER = 6, HEROES = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara', 'natasha'], COLOR = { denis: '#ffd27a', vlados: '#7db7ff', romanych: '#b9e07a', danych: '#ff9fb0', natusha: '#c9a2ff', yarik: '#7fe0d0', tamara: '#ff8a5c', natasha: '#f2dc9b' }, MIN = 5, SAYMAX = 160;
 const num = (v, a, b) => typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(a, v)) : null;
 const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
@@ -13,7 +13,7 @@ export default function room(ctx) {
   const name = h => ctx.heroes?.[h]?.name ?? h, ru = h => ctx.heroes?.[h]?.ru ?? h, now = () => performance.now();
   let peer = null, mode = '', me = '', word = '', link = null, retry = 0, tries = 0;  // mode: '' | 'wait' | 'host' | 'join'
   const guests = new Set(), taken = new Map(), others = new Map();                      // taken: герой -> соединение (у хоста; null это он сам)
-  const R = ctx.room = { get on() { return mode === 'host' || mode === 'join'; }, get mode() { return mode; }, get me() { return me; }, get slot() { return R.on ? [0, 1.3, -1.3, 2.6, -2.6, 3.9, -3.9][HEROES.indexOf(me)] ?? 0 : 0; }, taken: () => [...taken.keys()], pick, leave: () => stop(''), host: w => open(w, true), join: w => open(w, false), others,
+  const R = ctx.room = { get on() { return mode === 'host' || mode === 'join'; }, get mode() { return mode; }, get me() { return me; }, get slot() { return R.on ? [0, 1.3, -1.3, 2.6, -2.6, 3.9, -3.9, 5.2][HEROES.indexOf(me)] ?? 0 : 0; }, taken: () => [...taken.keys()], pick, leave: () => stop(''), host: w => open(w, true), join: w => open(w, false), others,
     marks: () => [...others.values()].filter(o => o.seen).map(o => ({ x: o.x, z: o.z, icon: 'dot', color: COLOR[o.h], text: o.h === 'danych' ? 'Dn' : name(o.h)[0], far: true, name: name(o.h) })) };
 
   // ---------- Mini на всех ----------
@@ -97,9 +97,12 @@ export default function room(ctx) {
     else if (m.t === 'got' && !c) ctx.patrol?.got?.();
     else if (m.t === 'knock' && !c) ctx.patrol?.visit?.();
     else if (m.t === 'a') { if (c) { if (m.on !== true || ctx.alarm?.on || now() - (c.drill ?? -1e9) < 8000) return; c.drill = now(); ctx.alarm?.start?.(true); } else if (m.on) ctx.alarm?.start?.(!!m.drill, true); else ctx.alarm?.stop?.(); }
+    // живая Наташа чинит Mini
+    else if (m.t === 'h') { const d = vec(m.d, 8); if (!d || h !== 'natasha' || h === me || d.some(v => Math.abs(v) > 1000)) return; if (c) all({ t: 'h', h, d }, c); ctx.repair?.remote(d); }
     // компьютерные друзья: ведёт тот, кто позвал; живого игрока подменить нельзя
-    else if (/^n[pcof]$/.test(m.t)) { const n = c ? m.h : m.n; if (!HEROES.includes(n) || taken.has(n) || ctx.mates?.get(n)?.on) return; const o = others.get(n); if (o && o.by !== (c ?? 0)) return;
+    else if (/^n[pcofh]$/.test(m.t)) { const n = c ? m.h : m.n; if (!HEROES.includes(n) || taken.has(n) || ctx.mates?.get(n)?.on) return; const o = others.get(n); if (o && o.by !== (c ?? 0)) return;
       if (m.t === 'nf') { const d = m.d; if (n !== 'yarik' || !Array.isArray(d) || d.length !== 4 || !d.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1000)) return; if (c) { if (carBy !== c && now() - carHeard < 5000) return; carBy = c; carHeard = now(); all({ t: 'nf', n, d }, c); } ctx.ford?.remote?.(d); return; }
+      if (m.t === 'nh') { const d = vec(m.d, 8); if (n !== 'natasha' || !o || !d || d.some(v => Math.abs(v) > 1000)) return; if (c) all({ t: 'nh', n, d }, c); ctx.repair?.remote(d); return; }
       if (m.t === 'np') { const d = m.d; if (!vec(d, 11)) return; place(n, d, c ?? 0); if (c) all({ t: 'np', n, d }, c); }
       else if (m.t === 'no') { if (o) drop(n); if (c) all({ t: 'no', n }, c); }
       else if (o && typeof m.x === 'string') { if (c) { if (now() - (c.nsaid ?? -1e9) < 400) return; c.nsaid = now(); } const x = clean(m.x); if (!x) return; heard(n, x); if (c) all({ t: 'nc', n, x }, c); } }
@@ -108,9 +111,9 @@ export default function room(ctx) {
     else if (m.t === 'off') { if (HEROES.includes(h)) { hide(h); if (c) all({ t: 'off', h }, c); } }
     else if (m.t === 'pick' && c) { if (claim(c, m.h)) { send(c, { t: 'you', h: c.hero, r: R.taken() }); tellAll(c); } else send(c, { t: 'r', r: R.taken() }); }
     else if (m.t === 'r' && !c) roster(m.r); }
-  const CALLS = ['ring', 'up', 'no', 'ask', 'yes', 'soon', 'cant', 'end', 'busy'], WISHES = ['coffee', 'garden', 'iona', 'come'];
+  const CALLS = ['ring', 'up', 'no', 'ask', 'yes', 'soon', 'cant', 'end', 'busy'], WISHES = ['coffee', 'garden', 'iona', 'come', 'mini'];
   R.ring = (to, k, w) => { if (!R.on || !taken.has(to) || to === me) return; if (mode === 'host') send(taken.get(to), { t: 'call', from: me, k, w }); else send(link, { t: 'call', to, k, w }); };
-  let carBy = null, carHeard = -1e9, carAt = 0, carWas = '';
+  let carBy = null, carHeard = -1e9, carAt = 0, carWas = '', fixAt = 0, fixWas = '';
   const npc = (t, h, o) => mode === 'host' ? all({ t, n: h, ...o }) : send(link, { t, h, ...o }); R.npcSay = (h, x) => { if (R.on) npc('nc', h, { x }); }; R.npcOff = h => { if (R.on) npc('no', h); };
   const clean = s => s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, SAYMAX);
 
@@ -144,15 +147,16 @@ export default function room(ctx) {
     else if (live || t - sentAt > 900) { live = false; sentAt = t; mode === 'host' ? all({ t: 'off', h: me }) : send(link, { t: 'off' }); }
     { const D = ctx.drive, own = !!D?.on && !D.seat; if (own || drove) { const d = [r2(D.x), r2(D.z), r3(D.yaw), own && !p.paused ? r2(D.speed) : 0, r2(D.steer ?? 0), Math.round(t), own ? 0 : 1], s = d.slice(0, 5).join(); if (s !== carSent || !own || t - carSentAt > 700) { carSent = s; carSentAt = t; mode === 'host' ? all({ t: 'v', h: me, d }) : send(link, { t: 'v', d }); } drove = own; } }
     if (mode === 'host') { const d = ctx.patrol?.wire?.(); if (d) all({ t: 'b', d }); if (ctx.alarm?.on && t - aAt > 4000) { aAt = t; all({ t: 'a', on: true }); } }
-    for (const m of ctx.mates?.list.values() ?? []) if (m.on && m.vis && p.active) { const d = [r2(m.x), r2(m.y), r2(m.z), r3(m.yaw), 0, r2(m.crouch ?? 0), 1 | m.gear << 1 | (m.cup ? 16 : 0) | (m.nap?.k > .01 ? 128 : 0)], z = m.nap?.k > .01 ? [0, r2(m.nap.k), r3(m.nap.yaw)] : m.sit ? [r2(m.sit.h), r2(m.sit.k), r3(m.sit.yaw)] : [0, 0, 0], s = d.join() + z.join(); if (s !== m.sent || t - (m.sentAt ?? 0) > 900) { m.sent = s; m.sentAt = t; npc('np', m.h, { d: [...d, Math.round(t), ...z] }); } }
+    for (const m of ctx.mates?.list.values() ?? []) if (m.on && m.vis && p.active) { const d = [r2(m.x), r2(m.y), r2(m.z), r3(m.yaw), 0, r2(m.crouch ?? 0), 1 | m.gear << 1 | (m.cup ? 16 : 0) | (m.nap?.k > .01 ? 128 : 0)], z = m.nap?.k > .01 ? [0, r2(m.nap.k), r3(m.nap.yaw)] : m.sit ? [r2(m.sit.h), r2(m.sit.k), r3(m.sit.yaw)] : [0, (m.work ?? 0) / 10, 0], s = d.join() + z.join(); if (s !== m.sent || t - (m.sentAt ?? 0) > 900) { m.sent = s; m.sentAt = t; npc('np', m.h, { d: [...d, Math.round(t), ...z] }); } }
     { const d = ctx.ford?.wire(), s = d?.join() ?? ''; if (d && !taken.has('yarik') && (s !== carWas || t - carAt > 1500)) { carWas = s; carAt = t; npc('nf', 'yarik', { d }); } }
+    { const d = ctx.repair?.wire(), s = d?.join() ?? ''; if (d && (me === 'natasha' || ctx.mates?.get('natasha')?.on) && (s !== fixWas || t - fixAt > 1500)) { fixWas = s; fixAt = t; me !== 'natasha' ? npc('nh', 'natasha', { d }) : mode === 'host' ? all({ t: 'h', h: me, d }) : send(link, { t: 'h', d }); } }
     if (t - wAt > 240) { wAt = t; watch(); }
     if (mode === 'join' && t - link.last > 20000) stop('Lost the connection to the host', false, true); else if (mode === 'host') for (const c of [...guests]) if (c.hero && t - c.last > 20000) { c.close(); c.bye(); } }, 80);
 
   // ---------- остальные игроки ----------
   const tags = document.createElement('div'); tags.id = 'tags'; $('hud').prepend(tags); const v3 = new THREE.Vector3();
   function place(h, d, by) { let o = others.get(h); if (!o) { const el = document.createElement('span'); el.textContent = name(h); el.style.color = COLOR[h]; el.hidden = true; tags.append(el); others.set(h, o = { h, el, q: [], off: null, fig: ctx.friend?.guest?.(h), x: 0, y: 0, z: 0, seen: false, talk: 0, npc: by !== undefined, by }); }
-    const at = now(), sent = d[7], lag = at - sent; if (o.off === null || lag < o.off || lag > o.off + 3000) o.off = lag; else o.off += Math.min(.5, (lag - o.off) * .01); const s = { t: sent, x: num(d[0], -2000, 2000), y: num(d[1], -100, 200), z: num(d[2], -2000, 2000), yaw: d[3], pitch: num(d[4], -1.6, 1.6), c: num(d[5], 0, 1), g: !!(d[6] & 1), gear: d[6] >> 1 & (h === 'danych' ? 7 : h === 'tamara' ? 6 : 2), cup: !!(d[6] & 16), sip: !!(d[6] & 32), side: d[6] & 64 ? 0 : 1, lie: !!(d[6] & 128), pose: d[8] < 0 ? Math.max(-4, Math.round(d[8])) : num(d[8], 0, 1.2), k: num(d[9], 0, 1), body: d[10] }; o.pose = s.pose; const b = o.q.at(-1); if (b && s.t <= b.t) { if (b.t - s.t > 3000) o.q.length = 0; else return; } o.q.push(s); if (o.q.length > 30) o.q.shift(); o.seen = true; o.at = at; }
+    const at = now(), sent = d[7], lag = at - sent; if (o.off === null || lag < o.off || lag > o.off + 3000) o.off = lag; else o.off += Math.min(.5, (lag - o.off) * .01); const s = { t: sent, x: num(d[0], -2000, 2000), y: num(d[1], -100, 200), z: num(d[2], -2000, 2000), yaw: d[3], pitch: num(d[4], -1.6, 1.6), c: num(d[5], 0, 1), g: !!(d[6] & 1), gear: d[6] >> 1 & (h === 'danych' ? 7 : h === 'tamara' || h === 'natasha' ? 6 : 2), cup: !!(d[6] & 16), sip: !!(d[6] & 32), side: d[6] & 64 ? 0 : 1, lie: !!(d[6] & 128), pose: d[8] < 0 ? Math.max(-4, Math.round(d[8])) : num(d[8], 0, 1.2), k: num(d[9], 0, 1), body: d[10] }; o.pose = s.pose; const b = o.q.at(-1); if (b && s.t <= b.t) { if (b.t - s.t > 3000) o.q.length = 0; else return; } o.q.push(s); if (o.q.length > 30) o.q.shift(); o.seen = true; o.at = at; }
   function hide(h) { const o = others.get(h); if (o) { o.seen = false; o.q.length = 0; } }
   function drop(h) { const o = others.get(h); if (!o) return; o.el.remove(); o.fig?.dispose(); others.delete(h); }
   const seatM = [0, 1, 2, 3].map(() => new THREE.Matrix4());
@@ -161,16 +165,16 @@ export default function room(ctx) {
       const at = t - o.off - 160; while (q.length > 2 && q[1].t <= at) q.shift(); const a = q[0], b = q[1] ?? a, far = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 4, k = b === a ? 1 : b.t - a.t > 700 ? Math.max(0, Math.min(1, (at - b.t + 90) / 90)) : Math.max(0, Math.min(1, (at - a.t) / (b.t - a.t))), m = far ? (k >= 1 ? 1 : 0) : k, L = (u, v) => u + (v - u) * m; // стоял и пошёл: старый снимок не растягиваем
       o.x = L(a.x, b.x); o.y = L(a.y, b.y); o.z = L(a.z, b.z); const dy = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)); o.yaw = a.yaw + dy * m; o.talk -= dt; o.crouch = L(a.c, b.c); o.sipT = b.sip && !o.sipOn ? 0 : (o.sipT ?? 9) + dt; o.sipOn = b.sip; const u = o.sipT, cup = !b.cup ? undefined : u < 1.75 ? (u < .5 ? u / .5 : u < 1.2 ? 1 : Math.max(0, 1 - (u - 1.2) / .55)) : 0, i = -1 - b.pose, D = ctx.drive;
       const car = i >= 0 && D?.seatM ? { m: D.seatM(i, seatM[i]), wheel: !i, back: i > 1, steer: D.steer } : null, h = b.pose > 0 ? b.pose : a.pose, sit = !car && h > 0 ? { h, k: L(a.k, b.k), yaw: b.pose > 0 ? b.body : a.body, ...(h > .6 ? { fz: .24, fy: .29 } : null) } : null; const lie = !car && (a.lie || b.lie) ? { k: L(a.lie ? a.k : 0, b.lie ? b.k : 0), yaw: b.lie ? b.body : a.body } : null; if (car) { o.x = D.x; o.y = D.y + .1; o.z = D.z; }
-      o.fig?.update(dt, { car, sit, lie, visible: true, x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch: L(a.pitch, b.pitch), crouch: L(a.c, b.c), grounded: b.g, gear: b.gear, talk: o.talk > 0, cup, side: b.side });
+      o.fig?.update(dt, { car, sit, lie, visible: true, x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch: L(a.pitch, b.pitch), crouch: L(a.c, b.c), grounded: b.g, gear: b.gear, talk: o.talk > 0, cup, side: b.side, work: o.h !== 'natasha' || b.lie || b.pose ? 0 : o.npc ? Math.min(5, Math.round(b.k * 10)) : ctx.repair?.theirs });
       v3.set(o.x, o.y + (ctx.heroes[o.h]?.height ?? 1.8) * (1 - .35 * b.c) * (lie ? 1 - .75 * lie.k : 1) + .22, o.z); const d = v3.distanceTo(camera.position); v3.project(camera); const on = v3.z < 1 && d < 90 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1; o.el.hidden = !on; if (on) { o.el.style.transform = `translate(-50%,-100%) translate(${((v3.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v3.y) / 2 * innerHeight).toFixed(1)}px) scale(${Math.max(.62, 1 - d / 90).toFixed(2)})`; o.el.style.opacity = d > 60 ? (90 - d) / 30 : 1; } } });
 
   // ---------- чат: Enter, на телефоне кнопка ----------
   $('hud').insertAdjacentHTML('beforeend', `<form id="say" lang="ru" hidden autocomplete="off"><input type="text" maxlength="${SAYMAX}" aria-label="Message" enterkeyhint="send"><button type="submit">Send</button></form><div id="notes" role="status"></div>`);
   $('tools').insertAdjacentHTML('afterbegin', '<button type="button" class="chat" title="Chat (Enter)" aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg></button>');
   // быстрые фразы и вещи героя: над строкой чата
-  const PHRASES = { danych: ['Шо ты, дядька, кофейку?', 'Шо, дядька?', 'Шо, дядьки, я погнал домой'], natusha: ['Привет!', 'Кофейку?', 'Пошли в ионку!'], tamara: ['Ромчик, пожалуйста!', 'Кофейку?', 'Всё, я спать, я побежала!'] }; const things = { danych: 1, tamara: 0 }; Object.defineProperty(R, 'gear', { get: () => things[R.on ? me : state.hero] ?? 0 });
+  const PHRASES = { danych: ['Шо ты, дядька, кофейку?', 'Шо, дядька?', 'Шо, дядьки, я погнал домой'], natusha: ['Привет!', 'Кофейку?', 'Пошли в ионку!'], tamara: ['Ромчик, пожалуйста!', 'Кофейку?', 'Всё, я спать, я побежала!'], natasha: ['Привет.', 'Кофе?', 'Что с машиной?'] }; const things = { danych: 1, tamara: 0, natasha: 0 }; Object.defineProperty(R, 'gear', { get: () => things[R.on ? me : state.hero] ?? 0 });
   // что герой может надеть и снять: чат в комнате и меню в одиночной игре
-  R.extras = () => { const h = R.on ? me : state.hero; return ({ danych: [['Glasses', 1, ['Put on the glasses', 'Take off the glasses']], ['Beanie', 4]], tamara: [['Overalls', 4, ['Change into overalls', 'Change into shorts']]] }[h] ?? []).map(([s, bit, m]) => ({ s, on: !!(things[h] & bit), menu: m?.[things[h] & bit ? 1 : 0], act: () => { things[h] ^= bit; } })); };
+  R.extras = () => { const h = R.on ? me : state.hero; return ({ danych: [['Glasses', 1, ['Put on the glasses', 'Take off the glasses']], ['Beanie', 4]], tamara: [['Overalls', 4, ['Change into overalls', 'Change into shorts']]], natasha: [['Overalls', 4, ['Change into overalls', 'Change into day clothes']]] }[h] ?? []).map(([s, bit, m]) => ({ s, on: !!(things[h] & bit), menu: m?.[things[h] & bit ? 1 : 0], act: () => { things[h] ^= bit; } })); };
   const quick = document.createElement('div'); quick.className = 'quick'; $('say').append(quick);
   function chips() { quick.replaceChildren(); const add = (s, f, on) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s; if (on !== undefined) { b.lang = 'en'; b.setAttribute('aria-pressed', on); } b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('click', f); quick.append(b); };
     for (const s of PHRASES[me] ?? ['Кофейку!']) add(s, () => { shut(); speak(s); }); R.extras().forEach(x => add(x.s, () => { x.act(); shut(); }, x.on)); if (me === 'tamara') add('Nap', () => { shut(); ctx.sit?.nap(); }); add('Cigarette', () => { shut(); ctx.sit?.smoke(); }, !!p.smoking); }

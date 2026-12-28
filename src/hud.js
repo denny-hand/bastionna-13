@@ -20,13 +20,14 @@ const CSS = `
 .hudded #menubtn kbd { border-color: #fff; background: rgb(36 29 43 / .75); -webkit-text-stroke: 0; font-size: 15px; padding: 3px 6px; }
 .hudded #place { left: auto; right: calc(26px + var(--r)); top: auto; bottom: calc(24px + var(--b)); padding: 0; background: none; box-shadow: none; color: #fff; font: italic 34px/1.1 var(--serif); -webkit-text-stroke: 5px ${C.ink}; paint-order: stroke fill; transform: translateX(14px); }
 .hudded #place.on { transform: none; }
-.touch.hudded #radar { left: calc(12px + var(--l)); top: calc(12px + var(--t)); bottom: auto; width: 112px; height: 112px; pointer-events: auto; }
-.touch.hudded #menubtn { left: calc(134px + var(--l)); height: 48px; width: 48px; padding: 0; justify-content: center; font-size: 0; -webkit-text-stroke: 0; color: var(--ink); background: rgb(251 250 245 / .86); box-shadow: 0 1px 4px rgb(30 25 10 / .3); }
-.touch.hudded #tools { display: flex; right: auto; left: calc(134px + var(--l)); top: calc(70px + var(--t)); } .touch.hudded #tools button { width: 48px; height: 48px; } html:not(.figure):not(.riding).hudded #tools [data-do=view], .touch.hudded #tools button:not([data-do=photo]):not([data-do=view]):not(.smoke):not(.chat) { display: none; }
+.touch.hudded #radar { left: calc(12px + var(--l)); top: calc(12px + var(--t)); bottom: auto; width: 104px; height: 104px; pointer-events: auto; }
+.touch.hudded #menubtn { left: calc(126px + var(--l)); top: calc(14px + var(--t)); height: 46px; width: 46px; padding: 0; justify-content: center; font-size: 0; -webkit-text-stroke: 0; }
+.touch.hudded #tools { display: grid; grid-template: 46px 46px / repeat(4, 46px); gap: 8px; right: auto; left: calc(126px + var(--l)); top: calc(14px + var(--t)); } .touch.hudded #tools button { width: 46px; height: 46px; grid-row: 2; } .touch.hudded #tools [data-do=phone] { grid-area: 1 / 2; }
+html:not(.figure):not(.riding).hudded #tools [data-do=view], .touch.hudded #tools button:not([data-do=phone]):not([data-do=photo]):not([data-do=view]):not(.smoke):not(.chat) { display: none; }
 .touch.hudded #score { right: calc(14px + var(--r)); } .touch.hudded #clock { font-size: 36px; }
 .touch.hudded #place { right: calc(14px + var(--r)); bottom: auto; top: calc(128px + var(--t)); font-size: 25px; }
-@media (orientation: portrait) { .touch.hudded #place { top: calc(136px + var(--t)); } }
-@media (max-height: 480px) { .touch.hudded #task { left: calc(50% + 40px); top: calc(14px + var(--t)); bottom: auto; max-width: calc(100vw - 420px); font-size: 21px; } .touch.hudded #talk:not([data-kind=ask]) { top: calc(74px + var(--t)); left: calc(50% + 40px); max-width: calc(100vw - 440px); } }
+@media (orientation: portrait) { .touch.hudded #place { top: calc(98px + var(--t)); font-size: 22px; } }
+@media (max-height: 480px) { .touch.hudded #task { left: calc(50% + 40px); top: calc(14px + var(--t)); bottom: auto; max-width: calc(100vw - 420px); font-size: 21px; } }
 #task { position: absolute; left: 50%; bottom: calc(26px + var(--b)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 480px); text-align: center; color: ${C.sun}; font: 800 30px/1.15 ${COND}; -webkit-text-stroke: 5px ${C.ink}; paint-order: stroke fill; text-wrap: balance; }
 .asking #task { visibility: hidden; } #task.opt { color: #fff; } #task.opt::after { content: " (optional)"; font-weight: 600; font-size: .72em; }
 #done { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: max-content; max-width: 86vw; text-align: center; color: #fff; font: italic 400 clamp(32px, 5vw, 58px)/1.15 var(--serif); -webkit-text-stroke: 6px ${C.ink}; paint-order: stroke fill; opacity: 0; transition: opacity .7s; } #done.on { opacity: 1; }
@@ -36,7 +37,7 @@ const CSS = `
 .touch #alarm { font-size: 27px; -webkit-text-stroke-width: 5px; } @media (orientation: portrait) { .touch #alarm { top: 33%; } } @media (max-height: 480px) { .touch #alarm { top: 58%; } }
 .hudded #tip { bottom: calc(74px + var(--b)); }
 @media (max-width: 760px) { html:not(.touch) .asking #radar, html:not(.touch) .asking #speed, html:not(.touch) .asking #place { visibility: hidden; } .hudded #place { bottom: calc(212px + var(--b)); } .hudded #tip { bottom: calc(262px + var(--b)); max-width: calc(100vw - 32px); white-space: normal; text-align: center; } #task { max-width: calc(100vw - 240px); left: calc(50% + 100px); font-size: 24px; } }
-@media (orientation: portrait) { .touch.hudded #task { left: 50%; max-width: calc(100vw - 32px); bottom: auto; top: calc(192px + var(--t)); font-size: 23px; } }
+@media (orientation: portrait) { .touch.hudded #task { left: calc(16px + var(--l)); transform: none; text-align: left; max-width: calc(100vw - 32px); bottom: auto; top: calc(130px + var(--t)); font-size: 21px; } }
 #bigmap { position: fixed; inset: 0; z-index: 8; background: ${C.land}; color: ${C.ink}; touch-action: none; } #bigmap canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; } #bigmap canvas:active { cursor: grabbing; }
 .shooting #bigmap { visibility: hidden; }
 #bigmap header { position: absolute; left: calc(20px + var(--l)); right: calc(20px + var(--r)); top: calc(14px + var(--t)); display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
