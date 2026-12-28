@@ -1,7 +1,7 @@
 // Персонаж от первого лица: ходьба, столкновения, высота, взаимодействие, выключатели.
 // Интерфейс (ui.js) общается с ним через ctx.player.
 const BODY_R = 0.22, R = BODY_R;           // радиус
-const HEIGHT = { denis: 1.65, vlados: 1.75 }, BROW = 0.07; // рост героев, пока friend.js не дал ctx.heroes[герой] = { height, eye }; глаза ниже макушки на BROW
+const HEIGHT = { denis: 1.65, vlados: 1.75, romanych: 1.7, danych: 1.9, natusha: 1.6, yarik: 1.73, tamara: 1.7 }, BROW = 0.07; // рост героев, пока friend.js не дал ctx.heroes[герой] = { height, eye }; глаза ниже макушки на BROW
 const LOW = 0.12;                          // порожек ниже этого не мешает
 const STEP_UP = 0.5, STEP_DOWN = 0.35;     // подъём по договору; вниз «прилипаем» к ступеням
 const WALK = 2.0, RUN = 4.3, G = 9.8, MAX_MOVE = 0.08;

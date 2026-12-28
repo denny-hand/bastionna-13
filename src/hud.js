@@ -135,7 +135,7 @@ export default function (ctx) {
     { ...xz(ctx.botsad?.iona ?? IONA), icon: 'cup', color: '#b9e07a', name: 'Iona', label: 1 },
     ctx.botsad?.HOLE && { ...ctx.botsad.HOLE, icon: 'hole', color: '#e6e0d2', name: 'Hole in the fence' },
     ...(ctx.room?.on ? ctx.room.marks() : []), ...(ctx.mates?.marks() ?? []),
-    ctx.friend?.pos && !ctx.friend.gone && { x: ctx.friend.pos.x, z: ctx.friend.pos.z, icon: 'dot', color: '#7db7ff', text: state.hero === 'denis' ? 'V' : 'D', far: true, name: state.hero === 'denis' ? 'Vlados' : 'Denis' },
+    ctx.friend?.pos && !ctx.friend.gone && { x: ctx.friend.pos.x, z: ctx.friend.pos.z, icon: 'dot', color: '#7db7ff', text: state.hero === 'vlados' ? 'D' : 'V', far: true, name: state.hero === 'vlados' ? 'Denis' : 'Vlados' },
     ctx.patrol?.near && { ...xz(ctx.patrol.pos), icon: 'van', color: '#fff', far: true, name: 'White van' },
     pin && { ...pin, icon: 'pin', color: '#ff8fa3', far: true, name: 'Your marker' },
     (q => q && { x: q.x, z: q.z, icon: 'goal', color: C.sun, far: true, name: 'Where to go' })(goal()),

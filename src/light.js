@@ -589,7 +589,7 @@ export default function (ctx) {
       #endif`); }; m.customProgramCacheKey = () => key + ':thru'; m.needsUpdate = true; return m; };
 
   // ---------- пресеты ----------
-  ctx.presets = presets; let tr = null, own = false;
+  ctx.presets = presets; let tr = null, own = false, sunT = 0, tickT = 0;
   const emit = () => { own = true; try { ctx.emit('state'); } finally { own = false; } };
   ctx.applyPreset = (id, sec = 2.5) => {
     const p = presets.find(q => q.id === id); if (!p) return false; const s = p.state;
@@ -601,8 +601,14 @@ export default function (ctx) {
   };
   ctx.on('state', () => { dirty = true; if (!own) { tr = null; state.preset = null; } });
 
+  // Ход времени: state.pace, игровых часов в секунду. Меню останавливает его, а в комнате время общее и идёт всегда.
+  // state.flow: сколько натикало само; по нему room.js отличает ход часов от передвинутых стрелок.
+  function flow(dt) { const p = ctx.player; if (tr || !(state.pace > 0) || !p?.active || p.paused && !ctx.room?.on) return;
+    const d = dt * state.pace; state.hour = ((state.hour + d) % 24 + 24) % 24; state.flow = (state.flow ?? 0) + d;
+    if ((sunT += dt) > .25) { sunT = 0; dirty = true; }                                    // солнце и небо
+    if ((tickT += dt) > 2) { tickT = 0; state.preset = null; emit(); } }                   // окна, фонари, настройки
   function step(dt) {
-    frame++;
+    frame++; flow(dt);
     if (tr) { tr.t = Math.min(tr.t + dt / tr.sec, 1); const k = sst(tr.t, 0, 1), end = tr.t >= 1;
       state.hour = end ? tr.s.hour : ((tr.h0 + tr.dh * k) % 24 + 24) % 24;
       state.warmth = lerp(tr.w0, tr.s.warmth, k); state.brightness = lerp(tr.b0, tr.s.brightness, k); state.clouds = lerp(tr.c0, tr.s.clouds, k);

@@ -1,6 +1,6 @@
 // Интерфейс: обложка, настройки, план, подсказки, снимки, качество картинки.
 const KEY = 'kvartira.settings';
-const NAME = { denis: 'Denis', vlados: 'Vlados' }; // Романыч, Даныч и Натушка только в комнате (room.js)
+const NAME = { denis: 'Denis', vlados: 'Vlados', romanych: 'Romanych', danych: 'Danych', natusha: 'Natusha', yarik: 'Yarik', tamara: 'Tamara' }, CAST = Object.keys(NAME);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICON = {
@@ -21,7 +21,8 @@ export default function (ctx) {
   const cover = $('cover'), enter = $('enter');
 
   // ---------- сохранённые настройки ----------
-  const opts = { quality: 'mid', sens: 1, bob: true, been: false, patrol: true, raids: true, hero: state.hero }; // been: уже был в квартире
+  const PACE = { stop: 0, normal: 1 / 120, fast: 1 / 30 }; // игровых часов в секунду: обычно минута за 2 секунды, сутки за 48 минут
+  const opts = { pace: 'normal', quality: 'mid', sens: 1, bob: true, been: false, patrol: true, raids: true, hero: state.hero }; // been: уже был в квартире
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* хранилище закрыто */ }
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : undefined;
@@ -31,6 +32,8 @@ export default function (ctx) {
   opts.been = saved.been === true;
   if (typeof saved.patrol === 'boolean') opts.patrol = saved.patrol;
   if (typeof saved.raids === 'boolean') opts.raids = saved.raids;
+  if (Object.hasOwn(PACE, saved.pace)) opts.pace = saved.pace;
+  state.pace = ctx.query.has('t') ? 0 : PACE[opts.pace];   // ход времени, читает light.js; ?t в ссылке держит час
   state.raids = opts.raids;                // воздушная тревога, читает alarm.js
   state.patrol = opts.patrol;              // белый бус на улице, читает patrol.js
   // громкость: sound.js при загрузке заводит свой объект, поэтому ссылку не храним, каждый раз берём state.sound и меняем поля
@@ -41,6 +44,7 @@ export default function (ctx) {
   p.tall();
   if (!ctx.query.has('preset')) {          // ?t и ?preset в ссылке главнее сохранённого
     if (!ctx.query.has('t')) state.hour = num(saved.hour, 0, 24) ?? state.hour;
+    if (state.hour > 20.3 || state.hour < 5.5) state.lamps.kitchen = true;   // вернулись ночью: дома горит кухня
     state.warmth = num(saved.warmth, 0, 1) ?? state.warmth;
     state.brightness = num(saved.brightness, 0.4, 1.6) ?? state.brightness;
     state.haze = num(saved.haze, 0, 1) ?? state.haze ?? 0.6;
@@ -77,7 +81,7 @@ export default function (ctx) {
     <button type="button" data-go="light">Time &amp; light</button><button type="button" data-go="set">Settings</button>
     <button type="button" data-go="help">Controls</button><button type="button" data-go="start">Back to the start</button>
     <button type="button" data-go="flat" hidden>Straight to the flat</button>
-    <button type="button" data-go="hero"></button><button type="button" data-go="room" hidden>Leave the room</button>
+    <button type="button" data-go="hero">Change hero</button><button type="button" data-go="wear" hidden></button><button type="button" data-go="nap" hidden>Take a nap</button><button type="button" data-go="room" hidden>Leave the room</button>
     <button type="button" data-go="cover">Title screen</button></nav>
     <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data © OpenStreetMap contributors. Terrain: Copernicus DEM © DLR, Airbus; GEDTM30</a></section>
   <section id="help" class="sheet" role="dialog" aria-label="Controls" hidden><header><h2>Controls</h2><button type="button" class="close" aria-label="Close controls">${ICON.close}</button></header><div class="body"></div></section>
@@ -88,6 +92,8 @@ export default function (ctx) {
     <header><h2 id="setTitle">Settings</h2><button type="button" class="close" aria-label="Close settings">${ICON.close}</button></header>
     <div class="body"><div data-part="light">
       <div class="row"><label for="hour">Time of day<output id="hourOut"></output></label><input id="hour" type="range" min="0" max="24" step="0.25"></div>
+      <fieldset class="row"><legend>Time speed</legend><div class="chips" id="pace">
+        <button type="button" data-pace="stop">Stopped</button><button type="button" data-pace="normal">Normal</button><button type="button" data-pace="fast">Fast</button></div></fieldset>
       <div class="row chips" id="presets" hidden></div>
       <div class="row"><label for="warmth">Light warmth</label><input id="warmth" type="range" min="0" max="1" step="0.02"></div>
       <div class="row"><label for="brightness">Brightness</label><input id="brightness" type="range" min="0.4" max="1.6" step="0.02"></div>
@@ -158,6 +164,7 @@ export default function (ctx) {
     $('hourOut').textContent = time(state.hour); $('hour').setAttribute('aria-valuetext', time(state.hour));
     $('sens').value = opts.sens; $('bob').checked = opts.bob; $('patrol').checked = state.patrol !== false; $('raids').checked = state.raids !== false; $('snd').checked = snd().on; for (const k in LOUD) { $(k).value = snd()[k]; $(k).disabled = !snd().on; }
     for (const b of $('presets').children) b.setAttribute('aria-pressed', b.dataset.id === String(state.preset));
+    for (const b of $('pace').children) b.setAttribute('aria-pressed', PACE[b.dataset.pace] === state.pace);
     for (const b of $('quality').children) b.setAttribute('aria-pressed', b.dataset.q === opts.quality);
   }
   let emitting = 0;
@@ -170,6 +177,8 @@ export default function (ctx) {
   $('snd').addEventListener('change', e => { snd().on = e.target.checked; ctx.emit('sound'); });
   for (const k in LOUD) $(k).addEventListener('input', e => { snd()[k] = +e.target.value; ctx.emit('sound'); });
   ctx.on('sound', () => { if (!setBox.hidden) sync(); save(); }); // сюда же приходит клавиша N из sound.js
+  $('pace').addEventListener('click', e => { const k = e.target.dataset.pace; if (k) { state.pace = PACE[opts.pace = k]; sync(); save(); } });
+  ctx.on('room', on => { if (!on) state.pace = PACE[opts.pace]; });   // в комнате ход времени общий, дома снова свой
   $('quality').addEventListener('click', e => { const q = e.target.dataset.q; if (q) { setQuality(q); sync(); save(); } });
   ctx.on('state', () => { if (!setBox.hidden) sync(); save(); });
 
@@ -213,7 +222,7 @@ export default function (ctx) {
     ctx.emit('menu', on);
     if (on) pickItem(item); else if (menu.contains(document.activeElement)) document.activeElement.blur();
   }
-  function openMenu() {
+  function openMenu() { known();
     if (!p.active || [...p.pauses].some(w => w !== 'talk' && w !== 'patrol')) return; // поверх вопроса и сцены в бусе меню открывается, поверх снимка нет
     for (const b of boxes) show(b, false);
     item = 0; p.pause('menu'); showMenu(true);
@@ -224,7 +233,8 @@ export default function (ctx) {
     resume: closeMenu, light: () => openPage(setBox, 'light'), set: () => openPage(setBox, 'set'), plan: () => openPage(ctx.hud?.map ? bigBox : planBox), help: () => openPage(helpBox),
     // 'restart': путь начат заново из меню; сцены бросают своё и снимают паузу
     start: () => { talk.close(); ctx.emit('restart'); p.respawn('start'); closeMenu(); }, flat: () => { talk.close(); ctx.emit('restart'); p.respawn('flat'); closeMenu(); }, cover: goOut,
-    hero: () => { setHero(other()); ctx.emit('restart'); p.respawn('start'); closeMenu(); },
+    hero: () => { goOut(); $('who').querySelector(':checked')?.focus({ preventScroll: true }); },
+    wear: () => { ctx.room?.extras()[0]?.act(); closeMenu(); }, nap: () => { closeMenu(); ctx.sit?.nap(); },
     room: () => { closeMenu(); ctx.room?.leave(); },
   };
   for (const b of all) {
@@ -232,10 +242,10 @@ export default function (ctx) {
     b.addEventListener('pointermove', e => { const n = items.indexOf(b); if (e.pointerType === 'mouse' && item !== n) pickItem(n); });
   }
   // «Straight to the flat» появляется, когда человек один раз дошёл сам
-  const known = () => { const go = k => all.find(b => b.dataset.go === k), r = !!ctx.room?.on; go('hero').hidden = r; go('room').hidden = !r; go('flat').hidden = !opts.been; items = all.filter(b => !b.hidden); };
+  const known = () => { const go = k => all.find(b => b.dataset.go === k), r = !!ctx.room?.on; go('hero').hidden = r; const x = ctx.room?.extras?.() ?? []; go('wear').hidden = !x.length; go('wear').textContent = x[0]?.menu ?? ''; go('nap').hidden = state.hero !== 'tamara'; go('room').hidden = !r; go('flat').hidden = !opts.been; items = all.filter(b => !b.hidden); };
   known();
   // ---------- за кого играем ----------
-  const other = () => state.hero === 'denis' ? 'vlados' : 'denis';
+  const other = (d = 1) => CAST[(CAST.indexOf(state.hero) + d + CAST.length) % CAST.length];
   // «моя» комната у каждого своя; эти имена читают план, подпись места и подсказки у дверей
   function naming() {
     for (const [id, door, who] of [['denis', 'dDenis', 'denis'], ['vlad', 'dVlad', 'vlados']]) {
@@ -246,7 +256,6 @@ export default function (ctx) {
   function heroShown() {
     naming();
     for (const r of $('who').querySelectorAll('input')) r.checked = r.value === state.hero;
-    all.find(b => b.dataset.go === 'hero').textContent = `Play as ${NAME[other()]}`;
   }
   function setHero(h) {
     if (h === state.hero) return;
@@ -259,7 +268,7 @@ export default function (ctx) {
   ctx.on('room', known);
   cover.addEventListener('keydown', e => { // стрелки выбирают героя и тогда, когда выделена кнопка Start; Enter начинает
     if (p.active || enter.disabled) return;
-    if (/^Arrow/.test(e.code)) { if (ctx.room?.on || /^(text|button)$/.test(e.target.type) && e.target !== enter) return; e.preventDefault(); setHero(other()); }
+    if (/^Arrow/.test(e.code)) { if (ctx.room?.on || /^(text|button)$/.test(e.target.type) && e.target !== enter) return; e.preventDefault(); setHero(other(/Left|Up/.test(e.code) ? -1 : 1)); if (e.target.name === 'hero') $('who').querySelector(':checked').focus(); }
     else if (/Enter$/.test(e.code) && e.target.name === 'hero') { e.preventDefault(); goIn(); }
   });
 
@@ -270,6 +279,8 @@ export default function (ctx) {
   // переписка облачками: герой игрока справа, остальные слева; остаются последние реплики
   let fadeT; const wipe = () => { clearTimeout(fadeT); talkBox.hidden = true; log.replaceChildren(); };
   function bubble(who, text) { ctx.voice?.(who, text); const li = document.createElement('li'), was = log.lastElementChild; li.dataset.who = who; if (who === RU[state.hero]) li.className = 'me'; if (who && was?.dataset.who !== who) { const b = document.createElement('b'); b.textContent = who; li.append(b); } li.append(text); log.append(li); while (log.children.length > 4) log.firstElementChild.remove(); }
+  // слова в мужском роде, когда играют за Натушку или Тамару: и свои, и обращённые к ним
+  const HER = [['Выспался!', 'Выспалась!'], ['Поспал.', 'Поспала.'], ['за кофе шёл', 'за кофе шла'], ['Я думал, это', 'Я думала, это'], ['Ты первый,', 'Ты первая,'], ['дорогой гость', 'дорогая гостья'], ['Живой!', 'Живая!'], ['гонщик', 'гонщица'], ['Молодой человек', 'Девушка'], ['Ушёл. Ну', 'Ушла. Ну'], ['Рендер подождёт', 'Работа подождёт']], her = s => /^(natusha|tamara)$/.test(state.hero) ? HER.reduce((q, [a, b]) => q.replace(a, b), s) : s;
   let line = null, freeT;                  // { done, n, left, at }: n вариантов, left секунд осталось
   function endLine(v) {
     if (!line) return;
@@ -284,7 +295,7 @@ export default function (ctx) {
     get open() { return !!line; },
     close: () => endLine(-1),
     say({ who = '', text = '', options = [], time = 0 }) {
-      const asked = p.pauses.has('talk'); if (line) { const { done } = line; line = null; done(-1); }
+      const asked = p.pauses.has('talk'); text = her(text); if (line) { const { done } = line; line = null; done(-1); }
       if (!p.active) { wipe(); hud.classList.remove('asking'); clearTimeout(freeT); if (asked) p.resume('talk'); return Promise.resolve(-1); }
       const opt = options.slice(0, 4);
       clearTimeout(fadeT); bubble(who, text);

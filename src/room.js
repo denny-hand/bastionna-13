@@ -4,7 +4,7 @@
 // Общее для всех: где кто стоит, сидит и куда смотрит, кофе и сигарета в руке, чат, время суток, лампы, двери, Mini, белый бус и тревога.
 // Mini: положение шлёт тот, кто за рулём. Бус и тревогу ведёт хост. Квесты друга и касса магазина у каждого свои.
 const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const VER = 4, HEROES = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara'], COLOR = { denis: '#ffd27a', vlados: '#7db7ff', romanych: '#b9e07a', danych: '#ff9fb0', natusha: '#c9a2ff', yarik: '#7fe0d0', tamara: '#ff8a5c' }, MIN = 5, SAYMAX = 160;
+const VER = 5, HEROES = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara'], COLOR = { denis: '#ffd27a', vlados: '#7db7ff', romanych: '#b9e07a', danych: '#ff9fb0', natusha: '#c9a2ff', yarik: '#7fe0d0', tamara: '#ff8a5c' }, MIN = 5, SAYMAX = 160;
 const num = (v, a, b) => typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(a, v)) : null;
 const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
@@ -40,7 +40,7 @@ export default function room(ctx) {
   const paint = (msg, bad) => { const busy = mode === 'wait'; form.hidden = R.on || form.dataset.open !== '1'; together.hidden = R.on || !form.hidden; for (const b of form.querySelectorAll('button:not(.quiet)')) b.disabled = busy; field.disabled = busy;
     enter.hidden = !R.on && !form.hidden; $('who').hidden = !R.on && !form.hidden; document.documentElement.classList.toggle('room', R.on); quit.hidden = !R.on;
     if (R.on && !msg) msg = `${mode === 'host' ? 'Your room is open. Keep this tab open' : 'You are in the room'}. ${taken.size} of ${HEROES.length} here`; text.textContent = msg ?? ''; line.hidden = !msg; line.classList.toggle('bad', !!bad);
-    for (const r of $('who').querySelectorAll('input')) { const l = r.closest('label'), h = r.value; l.hidden = !R.on && h !== 'denis' && h !== 'vlados'; r.disabled = R.on && taken.has(h) && h !== me; if (R.on) r.checked = h === me; } };
+    for (const r of $('who').querySelectorAll('input')) { const l = r.closest('label'), h = r.value; l.hidden = false; r.disabled = R.on && taken.has(h) && h !== me; if (R.on) r.checked = h === me; } };
   together.addEventListener('click', () => { form.dataset.open = '1'; paint(); field.focus(); });
   form.addEventListener('click', e => { const k = e.target.dataset?.r; if (k === 'host') open(field.value, true); if (k === 'back') { stop(''); form.dataset.open = ''; paint(); } });
   form.addEventListener('submit', e => { e.preventDefault(); if (mode !== 'wait') open(field.value, false); });
@@ -116,20 +116,24 @@ export default function room(ctx) {
 
   // ---------- вошли, вышли ----------
   const seat = () => { if (!p.active) p.respawn('start'); };
-  function start() { if (ctx.drive?.on) ctx.drive.getOut(true); known = world(); V.q.length = 0; V.by = null; V.parked = true; ctx.friend?.bench?.(true); ctx.setHero(me, true); seat(); ctx.emit('room', true); paint(); enter.focus({ preventScroll: true }); }
+  function start() { if (ctx.drive?.on) ctx.drive.getOut(true); known = known0(); V.q.length = 0; V.by = null; V.parked = true; ctx.friend?.bench?.(true); ctx.setHero(me, true); seat(); ctx.emit('room', true); paint(); enter.focus({ preventScroll: true }); }
   function stop(msg, quiet, bad) { const was = R.on, inside = p.active; turn++; clearTimeout(retry); const P = peer; peer = null; link = null; mode = ''; for (const c of guests) clearTimeout(c.wait); guests.clear(); taken.clear(); for (const h of [...others.keys()]) drop(h); me = ''; known = null; V.q.length = 0; V.parked = true; shut();
     try { P?.destroy(); } catch { /* уже закрыт */ }
     if (was) { ctx.setHero(null, true); ctx.friend?.bench?.(false); ctx.emit('room', false); if (inside && msg) note(msg, 6); } if (!quiet) paint(msg, bad); }
   addEventListener('pagehide', () => { try { peer?.destroy(); } catch { /* закрывается */ } });
 
   // ---------- общий мир: время, лампы, двери ----------
+  // Часы у всех идут сами, поэтому шлём только передвинутые стрелки, а хозяин раз в 10 секунд сверяет время.
+  // known.hour хранит час без натикавшего (фазу): пока часы просто идут, она стоит.
+  const off24 = (a, b) => ((a - b) % 24 + 36) % 24 - 12, phase = h => h - (state.flow ?? 0); let syncT = 0;
   let known = null; const FLAGS = ['magenta', 'garland', 'sillLamp', 'floorLamp'];
-  function world() { const w = { hour: Math.round((state.hour % 24 + 24) % 24 * 100) / 100, clouds: Math.round((state.clouds ?? 0) * 100) / 100 }; for (const k of FLAGS) w[k] = !!state[k]; for (const k in state.lamps) w['l.' + k] = !!state.lamps[k]; for (const k in ctx.doors ?? {}) w['d.' + k] = !!ctx.doors[k].to; return w; }
-  function apply(w) { if (!w || typeof w !== 'object') return null; const cur = world(), out = {}; let lit = false, n = 0; for (const k in cur) { if (!Object.hasOwn(w, k)) continue; const v = typeof cur[k] === 'number' ? num(w[k], 0, k === 'hour' ? 24 : 1) : typeof w[k] === 'boolean' ? w[k] : null; if (v === null) continue; out[k] = v; n++; if (v === cur[k]) continue;
+  function world() { const w = { hour: (state.hour % 24 + 24) % 24, pace: state.pace ?? 0, clouds: Math.round((state.clouds ?? 0) * 100) / 100 }; for (const k of FLAGS) w[k] = !!state[k]; for (const k in state.lamps) w['l.' + k] = !!state.lamps[k]; for (const k in ctx.doors ?? {}) w['d.' + k] = !!ctx.doors[k].to; return w; }
+  function apply(w) { if (!w || typeof w !== 'object') return null; const cur = world(), out = {}; let lit = false, n = 0; for (const k in cur) { if (!Object.hasOwn(w, k)) continue; const v = typeof cur[k] === 'number' ? num(w[k], 0, k === 'hour' ? 24 : 1) : typeof w[k] === 'boolean' ? w[k] : null; if (v === null) continue; out[k] = v; n++; if (k === 'hour' ? Math.abs(off24(v, cur[k])) < .03 : v === cur[k]) continue;
       if (k[1] === '.') { const id = k.slice(2); if (k[0] === 'l') { state.lamps[id] = v; lit = true; } else { const D = ctx.doors[id]; D.to = v ? 1 : 0; D.box.off = true; D.wait = true; } } else { state[k] = v; lit = true; } }
-    if (lit) { state.preset = null; ctx.emit('state'); } if (known) for (const k in out) known[k] = out[k]; return n ? out : null; }
-  const meet = w => { known = world(); apply(w); };
-  function watch() { const w = world(), d = {}; let n = 0; for (const k in w) if (w[k] !== known[k]) { d[k] = w[k]; n++; } known = w; if (n) mode === 'host' ? all({ t: 'w', w: d }) : send(link, { t: 'w', w: d }); }
+    if (lit) { state.preset = null; ctx.emit('state'); } if (known) for (const k in out) known[k] = k === 'hour' ? phase(state.hour) : out[k]; return n ? out : null; }
+  const known0 = () => { const w = world(); w.hour = phase(w.hour); return w; };
+  const meet = w => { known = known0(); apply(w); };
+  function watch() { const w = world(), d = {}, ph = phase(w.hour), moved = Math.abs(off24(ph, known.hour)) > .03; let n = 0; for (const k in w) if (k === 'hour' ? moved || mode === 'host' && w.pace > 0 && performance.now() - syncT > 10000 : w[k] !== known[k]) { d[k] = w[k]; n++; } if ('hour' in d) syncT = performance.now(); w.hour = moved ? ph : known.hour; known = w; if (n) mode === 'host' ? all({ t: 'w', w: d }) : send(link, { t: 'w', w: d }); }
 
   // ---------- где я: 12 раз в секунду; стою, раз в секунду ----------
   let drove = false, carSent = '', carSentAt = 0, aAt = 0, sipAt = -1e9; ctx.on('shop', e => { if (e?.type === 'sip') sipAt = now(); });
@@ -164,10 +168,12 @@ export default function room(ctx) {
   $('hud').insertAdjacentHTML('beforeend', `<form id="say" lang="ru" hidden autocomplete="off"><input type="text" maxlength="${SAYMAX}" aria-label="Message" enterkeyhint="send"><button type="submit">Send</button></form><div id="notes" role="status"></div>`);
   $('tools').insertAdjacentHTML('afterbegin', '<button type="button" class="chat" title="Chat (Enter)" aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg></button>');
   // быстрые фразы и вещи героя: над строкой чата
-  const PHRASES = { danych: ['Шо ты, дядька, кофейку?', 'Шо, дядька?', 'Шо, дядьки, я погнал домой'], natusha: ['Привет!', 'Кофейку?', 'Пошли в ионку!'], tamara: ['Ромчик, пожалуйста!', 'Кофейку?', 'Всё, я спать, я побежала!'] }; const things = { danych: 1, tamara: 0 }; Object.defineProperty(R, 'gear', { get: () => R.on ? things[me] ?? 0 : 0 });
+  const PHRASES = { danych: ['Шо ты, дядька, кофейку?', 'Шо, дядька?', 'Шо, дядьки, я погнал домой'], natusha: ['Привет!', 'Кофейку?', 'Пошли в ионку!'], tamara: ['Ромчик, пожалуйста!', 'Кофейку?', 'Всё, я спать, я побежала!'] }; const things = { danych: 1, tamara: 0 }; Object.defineProperty(R, 'gear', { get: () => things[R.on ? me : state.hero] ?? 0 });
+  // что герой может надеть и снять: чат в комнате и меню в одиночной игре
+  R.extras = () => { const h = R.on ? me : state.hero; return ({ danych: [['Glasses', 1, ['Put on the glasses', 'Take off the glasses']], ['Beanie', 4]], tamara: [['Overalls', 4, ['Change into overalls', 'Change into shorts']]] }[h] ?? []).map(([s, bit, m]) => ({ s, on: !!(things[h] & bit), menu: m?.[things[h] & bit ? 1 : 0], act: () => { things[h] ^= bit; } })); };
   const quick = document.createElement('div'); quick.className = 'quick'; $('say').append(quick);
   function chips() { quick.replaceChildren(); const add = (s, f, on) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s; if (on !== undefined) { b.lang = 'en'; b.setAttribute('aria-pressed', on); } b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('click', f); quick.append(b); };
-    for (const s of PHRASES[me] ?? ['Кофейку!']) add(s, () => { shut(); speak(s); }); ({ danych: [['Glasses', 1], ['Beanie', 4]], tamara: [['Overalls', 4]] }[me] ?? []).forEach(([s, bit]) => add(s, () => { things[me] ^= bit; shut(); }, !!(things[me] & bit))); if (me === 'tamara') add('Nap', () => { shut(); ctx.sit?.nap(); }); add('Cigarette', () => { shut(); ctx.sit?.smoke(); }, !!p.smoking); }
+    for (const s of PHRASES[me] ?? ['Кофейку!']) add(s, () => { shut(); speak(s); }); R.extras().forEach(x => add(x.s, () => { x.act(); shut(); }, x.on)); if (me === 'tamara') add('Nap', () => { shut(); ctx.sit?.nap(); }); add('Cigarette', () => { shut(); ctx.sit?.smoke(); }, !!p.smoking); }
   const say = $('say'), box = say.firstElementChild, notes = $('notes');
   function write() { if (!R.on || !p.active || p.paused || !say.hidden) return; chips(); say.hidden = false; p.pause('chat'); box.value = ''; box.focus(); }
   function shut() { if (say.hidden) return; say.hidden = true; box.blur(); p.resume('chat'); }

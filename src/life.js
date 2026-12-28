@@ -36,7 +36,7 @@ export default function life(ctx) {
   if (ctx.query.has('cam') || !ctx.player) return;
 
   // ================= СОН =================
-  const p = ctx.player, F = () => ctx.friend, hero = () => ctx.heroes?.[state.hero]?.ru ?? 'Денис', own = () => state.hero === 'vlados' ? 'vlados' : 'denis';
+  const p = ctx.player, F = () => ctx.friend, hero = () => ctx.heroes?.[state.hero]?.ru ?? 'Денис', own = () => state.hero;
   const say = (text, time = 3) => ctx.talk?.say?.({ who: hero(), text, time }), any = a => a[Math.random() * a.length | 0], nap = s => new Promise(r => setTimeout(r, s * 1000));
   const veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;background:#07070a;opacity:0;pointer-events:none;z-index:4;transition:opacity .8s'; document.body.append(veil);
   ctx.fade = k => { veil.style.opacity = k; return nap(.85); };
@@ -58,7 +58,7 @@ export default function life(ctx) {
   const screens = {}, late = []; // late: что он сделает через пару секунд
   const spy = (re, f) => { for (const i of interactables) if (re.test(text(i))) f(i, i.act); };
   spy(/^Turn (on|off) the monitors?$/, (i, act) => { const his = i.pos.z < 5 ? 'vlados' : 'denis'; screens[his] = { i, act, off: () => /^Turn on/.test(text(i)) };
-    i.act = () => { act(); const f = F(); if (!screens[his].off()) return; if (his === own()) { if (Math.random() < .5) say(any(['Всё, на сегодня хватит.', 'Рендер подождёт.', 'Глаза отдыхают.'])); return; } if (home(f) && room(f.pos) === (his === 'vlados' ? 'vlad' : 'denis')) mad(f, his); }; });
+    i.act = () => { act(); const f = F(); if (!screens[his].off()) return; if (his === own()) { if (Math.random() < .5) say(any(['Всё, на сегодня хватит.', 'Рендер подождёт.', 'Глаза отдыхают.'])); return; } if (his !== who()) { if (ctx.mates?.mad(his)) late.push({ t: 2.6, f: () => { if (screens[his].off()) screens[his].act(); } }); return; } if (home(f) && room(f.pos) === (his === 'vlados' ? 'vlad' : 'denis')) mad(f, his); }; });
   function mad(f, his) { f.mad(6); f.tell(anger.mon++ > 1 ? 'mad.mon2' : 'mad.mon'); late.push({ t: 2.6, f: () => { if (screens[his].off()) screens[his].act(); } }); }
   const lamps = {}; spy(/^Turn (on|off) the .*light$/, (i, act) => { const id = Object.keys(state.lamps).find(k => { const was = state.lamps[k]; state.lamps[k] = false; const a = text(i); state.lamps[k] = true; const b = text(i); state.lamps[k] = was; return a !== b; }); if (!id) return; i.act = () => { act(); lamps[id] = state.lamps[id]; }; });
   let slow = 0;

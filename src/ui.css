@@ -30,9 +30,9 @@ kbd { display: inline-block; min-width: 1.5em; box-sizing: border-box; padding: 
 .leaf { position: absolute; left: calc(64vw + var(--l)); right: calc(5vw + var(--r)); top: 50%; transform: translateY(-50%); color: #fdfcf6; transition: opacity .35s; }
 h1 { margin: 0; font: italic 400 clamp(32px, 4.2vw, 60px)/1.08 var(--serif); text-wrap: balance; }
 .when { margin: 10px 0 26px; font-size: 18px; }
-#who { margin: 0 0 24px; padding: 0; border: 0; min-width: 0; }
+#who { margin: 0 0 16px; padding: 0; border: 0; min-width: 0; }
 #who legend { padding: 0; margin-bottom: 8px; font: 700 24px/1.2 var(--cond); }
-#who label { display: inline-block; margin-right: 8px; cursor: pointer; }
+#who label { display: inline-block; margin: 0 8px 8px 0; vertical-align: top; cursor: pointer; }
 #who input { position: absolute; opacity: 0; pointer-events: none; }
 #who span { display: flex; align-items: center; justify-content: center; min-width: 124px; min-height: 46px; box-sizing: border-box; padding: 0 20px; border: 2px solid rgb(255 255 255 / .6); border-radius: 3px; font: 700 23px/1 var(--cond); }
 #who span:hover { border-color: #fff; }
@@ -273,7 +273,7 @@ html:not(.hudded) #menu figure { display: none; }
 #room div { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; } #room div button:not(.quiet) { min-height: 50px; padding: 0 28px; border: 0; border-radius: 3px; background: var(--sun); color: var(--night); font: 800 24px/1 var(--cond); } #room button:disabled { opacity: .5; }
 #cover .quiet { min-height: 44px; padding: 0 6px; border: 0; background: none; color: inherit; font: 700 20px/1.2 var(--cond); text-decoration: underline; text-underline-offset: 4px; }
 #roomline { margin: 18px 0 0; max-width: 420px; font-size: 18px; line-height: 1.4; } #roomline .quiet { display: block; padding: 0; } #roomline.bad span { color: #ffd0c4; }
-.room #who label { margin-bottom: 8px; } #who :disabled + span { opacity: .38; cursor: default; border-color: rgb(255 255 255 / .6); }
+#who :disabled + span { opacity: .38; cursor: default; border-color: rgb(255 255 255 / .6); }
 #tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } #tags span { position: absolute; left: 0; top: 0; font: 800 22px/1 var(--cond); -webkit-text-stroke: 4px #1b1722; paint-order: stroke fill; white-space: nowrap; will-change: transform; } #tags [hidden] { display: none; }
 html:not(.room) #tools .chat, #say[hidden] { display: none !important; }
 #say { position: absolute; left: 50%; bottom: calc(5vh + var(--b)); transform: translateX(-50%); width: min(560px, 100vw - 32px); display: flex; gap: 8px; pointer-events: auto; z-index: 2; } #say input { flex: 1; min-width: 0; min-height: 50px; box-sizing: border-box; padding: 0 20px; border: 2px solid #86b765; border-radius: 25px; background: #fffefa; color: #2c2a3a; font: inherit; font-size: 20px; } #say input:focus { outline: 2px solid #3f7a36; outline-offset: 1px; } #say button { padding: 0 20px; border: 0; border-radius: 25px; background: #3f7a36; color: #fff; font: 700 20px/1 var(--cond); }
@@ -293,3 +293,4 @@ html:not(.room) #tools .chat, #say[hidden] { display: none !important; }
 #tools button[hidden] { display: none; }
 #tools .smoke[aria-pressed=true] { background: #ffd27a; }
 #hud:has(#ask:not([hidden])) #tip { bottom: calc(11vh + 62px + var(--b)); }
+@media (max-height: 480px) and (orientation: landscape) { #who { width: 470px; max-width: calc(100vw - 48px); } #who span { min-width: 104px; min-height: 40px; padding: 0 12px; font-size: 19px; } }

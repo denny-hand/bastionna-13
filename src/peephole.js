@@ -138,7 +138,7 @@ export default function (ctx) {
     } else {
       if (wait <= 0) { wait = Math.max(wait + 1 / FPS, 0); frame++;
         u.uNear.value = 0; u.uTurn.value.set(0, 0); u.uOpen.value = 1; u.uShift.value.set(0, 0); u.uC.value.set(FW / 2, FH / 2); u.uR.value = FH * .6; draw(lens, T.feed);
-        const s = Math.floor(((state.hour % 24 + 24) % 24) * 60), n = v => String(v).padStart(2, '0'), t = `${n(s / 60 | 0)}:${n(s % 60)}:${n(new Date().getSeconds())}`; if (clock.textContent !== t) clock.textContent = t; }
+        const s = Math.floor(((state.hour % 24 + 24) % 24) * 3600), n = v => String(v).padStart(2, '0'), t = `${n(s / 3600 | 0)}:${n((s / 60 | 0) % 60)}:${n(state.pace > 0 ? s % 60 : new Date().getSeconds())}`; if (clock.textContent !== t) clock.textContent = t; }
       const v = phone.uniforms, k = size.y / innerHeight; v.uRes.value.copy(size); v.uN.value = frame % 997; rect(v.uScr, body, k); rect(v.uImg, pic, k); draw(phone, null);
     }
     renderer.setRenderTarget(null);
