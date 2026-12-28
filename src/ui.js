@@ -22,7 +22,7 @@ export default function (ctx) {
 
   // ---------- сохранённые настройки ----------
   const PACE = { stop: 0, normal: 1 / 120, fast: 1 / 30 }; // игровых часов в секунду: обычно минута за 2 секунды, сутки за 48 минут
-  const opts = { pace: 'normal', quality: 'mid', sens: 1, bob: true, turn: true, been: false, patrol: true, raids: true, hero: state.hero }; // been: уже был в квартире
+  const opts = { pace: 'normal', quality: 'mid', sens: 1, bob: true, turn: true, spin: 1, been: false, patrol: true, raids: true, hero: state.hero }; // been: уже был в квартире
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* хранилище закрыто */ }
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : undefined;
@@ -35,6 +35,7 @@ export default function (ctx) {
   if (!back || ![back.x, back.y, back.z, back.yaw, back.pitch, back.t].every(Number.isFinite) || Date.now() - back.t > 18e5 || ctx.query.has('place')) back = null;
   const frail = lean && !!back && !back.bg; if (frail) { opts.quality = 'low'; opts.picked = false; opts.weak = true; } else if (saved.weak === true) opts.weak = true;
   opts.taught = saved.taught === true;
+  opts.spin = num(saved.spin, 0.4, 2) ?? 1;
   if (typeof saved.turn === 'boolean') opts.turn = saved.turn;
   opts.sens = num(saved.sens, 0.3, 2.5) ?? 1;
   if (typeof saved.bob === 'boolean') opts.bob = saved.bob;
@@ -63,7 +64,7 @@ export default function (ctx) {
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => {
     try { localStorage.setItem(KEY, JSON.stringify({ ...opts, sound: { v: 2, on: snd().on, ambience: snd().ambience, music: snd().music, effects: snd().effects }, hour: state.hour, warmth: state.warmth, brightness: state.brightness, clouds: state.clouds, haze: state.haze })); } catch { /* не страшно */ }
   }, 300); };
-  p.sens = opts.sens; p.bob = opts.bob; p.turn = opts.turn;
+  p.sens = opts.sens; p.bob = opts.bob; p.turn = opts.turn; p.spin = opts.spin;
 
   // ---------- разметка ----------
   document.body.insertAdjacentHTML('beforeend', `
@@ -112,6 +113,7 @@ export default function (ctx) {
         <button type="button" data-q="low">Low</button><button type="button" data-q="mid">Medium</button><button type="button" data-q="high">High</button></div></fieldset>
       <div class="row"><label for="sens">Look sensitivity</label><input id="sens" type="range" min="0.3" max="2.5" step="0.05"></div>
       <label class="check for-touch"><input id="turn" type="checkbox">Keep turning while I hold</label>
+      <div class="row for-touch"><label for="spin">Turning speed while I hold</label><input id="spin" type="range" min="0.4" max="2" step="0.05"></div>
       <label class="check"><input id="bob" type="checkbox">Head bob when walking</label>
       <label class="check"><input id="patrol" type="checkbox">Patrol</label>
       <label class="check"><input id="raids" type="checkbox">Air raid alerts</label>
@@ -173,7 +175,7 @@ export default function (ctx) {
   function sync() {
     for (const k of ['hour', 'warmth', 'brightness', 'haze']) if (document.activeElement !== $(k) || +$(k).value !== state[k]) $(k).value = state[k];
     $('hourOut').textContent = time(state.hour); $('hour').setAttribute('aria-valuetext', time(state.hour));
-    $('sens').value = opts.sens; $('bob').checked = opts.bob; $('turn').checked = opts.turn; $('patrol').checked = state.patrol !== false; $('raids').checked = state.raids !== false; $('snd').checked = snd().on; for (const k in LOUD) { $(k).value = snd()[k]; $(k).disabled = !snd().on; }
+    $('sens').value = opts.sens; $('bob').checked = opts.bob; $('turn').checked = opts.turn; $('spin').value = opts.spin; $('spin').disabled = !opts.turn; $('patrol').checked = state.patrol !== false; $('raids').checked = state.raids !== false; $('snd').checked = snd().on; for (const k in LOUD) { $(k).value = snd()[k]; $(k).disabled = !snd().on; }
     for (const b of $('presets').children) b.setAttribute('aria-pressed', b.dataset.id === String(state.preset));
     for (const b of $('pace').children) b.setAttribute('aria-pressed', PACE[b.dataset.pace] === state.pace);
     for (const b of $('quality').children) b.setAttribute('aria-pressed', b.dataset.q === opts.quality);
@@ -183,7 +185,8 @@ export default function (ctx) {
   for (const k of ['hour', 'warmth', 'brightness', 'haze']) $(k).addEventListener('input', e => { state[k] = +e.target.value; $('hourOut').textContent = time(state.hour); changed(); });
   $('sens').addEventListener('input', e => { p.sens = opts.sens = +e.target.value; save(); });
   $('bob').addEventListener('change', e => { p.bob = opts.bob = e.target.checked; save(); });
-  $('turn').addEventListener('change', e => { p.turn = opts.turn = e.target.checked; save(); });
+  $('turn').addEventListener('change', e => { p.turn = opts.turn = e.target.checked; $('spin').disabled = !opts.turn; save(); });
+  $('spin').addEventListener('input', e => { p.spin = opts.spin = +e.target.value; save(); });
   $('raids').addEventListener('change', e => { state.raids = opts.raids = e.target.checked; save(); });
   $('patrol').addEventListener('change', e => { state.patrol = opts.patrol = e.target.checked; save(); });
   $('snd').addEventListener('change', e => { snd().on = e.target.checked; ctx.emit('sound'); });
@@ -616,8 +619,8 @@ export default function (ctx) {
     // джойстик рисуем там, где лёг палец
     const s = p.stick, on = s.id !== null;
     if (on !== stickOn) { stickOn = on; stick.classList.toggle('on', on); stick.style.cssText = on ? `left:${s.x0 - 58}px;top:${s.y0 - 58}px;bottom:auto` : ''; if (!on) { knob.style.transform = ''; stick.classList.remove('run'); } }
-    if (on) { stick.style.left = s.x0 - 58 + 'px'; stick.style.top = s.y0 - 58 + 'px'; stick.classList.toggle('run', Math.hypot(s.x, s.y) > .9); }
-    if (on) knob.style.transform = `translate(${s.x * 44}px,${s.y * 44}px)`;
+    if (on) { stick.style.left = s.x0 - 58 + 'px'; stick.style.top = s.y0 - 58 + 'px'; stick.classList.toggle('run', s.run > .3); }
+    if (on) knob.style.transform = `translate(${s.x * (46 + s.run * 24)}px,${s.y * (46 + s.run * 24)}px)`;
     if (!planBox.hidden) drawMe();
   });
 
