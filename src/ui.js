@@ -7,7 +7,6 @@ const ICON = {
   plan: svg('M4 3h16v18H4zM4 12h7M15 12h5M11 3v4M11 10v11'),
   photo: svg('M3 7h4l2-3h6l2 3h4v13H3zM12 9.5a3.7 3.7 0 1 0 0 7.4a3.7 3.7 0 0 0 0-7.4'),
   view: svg('M12 3.2a2.9 2.9 0 1 0 0 5.8a2.9 2.9 0 0 0 0-5.8M5.5 20c0-5 2.6-8 6.5-8s6.5 3 6.5 8'),
-  jump: svg('M13.6 2.6a1.9 1.9 0 1 0 0 3.8a1.9 1.9 0 0 0 0-3.8M5.5 6.5L11.500 9.500L17.500 7M11.500 9.500L11 14L15.500 15L14 19M11 14L7.500 15.500L6 12.500M5 22h14'),
   set: svg('M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 0 0 0-4.4M9 14.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 0 0 0-4.4'),
   menu: svg('M4 7h16M4 12h16M4 17h16'),
   close: svg('M5 5l14 14M19 5L5 19'),
@@ -78,7 +77,6 @@ export default function (ctx) {
       <button type="button" data-do="photo" title="Take a photo (P)" aria-label="Take a photo">${ICON.photo}</button>
       <button type="button" data-do="set" title="Settings (O)" aria-label="Settings">${ICON.set}</button>
     </div>
-    <button id="jump" type="button" class="for-touch" aria-label="Jump">${ICON.jump}<span>Jump</span></button>
     <button id="brake" type="button" class="for-touch">Brake</button>
     <div id="stick" class="for-touch"><b></b></div>
     <div id="tip">Move the mouse to look around. Near the screen edge you keep turning</div>
@@ -354,16 +352,17 @@ export default function (ctx) {
   $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { b.blur(); DO[b.dataset.do](); } });
   // Второй палец. Пока один лежит на джойстике, браузер не присылает click от другого, и кнопки на ходу молчали.
   // Поэтому на касании нажимаем сами, когда палец поднят над той же кнопкой, а запоздалый click гасим.
-  let held = null, fired = -1e9;
-  document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; const b = e.target.closest?.('#hud button, #hud #talk, #radar'); if (b && b.id !== 'jump' && b.id !== 'brake') held = { b, id: e.pointerId }; });
+  let held = null, fired = -1e9; const ups = []; // ups: когда поднимались последние пальцы. При рывке кадра click опаздывает на секунды, узнаём его по этому времени
+  const pressed = e => { fired = performance.now(); ups.push(e.timeStamp); if (ups.length > 12) ups.shift(); };
+  document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; const b = e.target.closest?.('#hud button, #hud #talk, #radar'); if (b && b.id !== 'brake') held = { b, id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (b === ask || b === talkBox) p.grab?.(e); }); // повели палец прямо с кнопки действия или с реплики: это осмотр, а не нажатие
   for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, e => {
-    if (held?.id !== e.pointerId) return; const { b } = held; held = null; if (k !== 'pointerup' || !b.isConnected || b.disabled) return;
+    if (held?.id !== e.pointerId) return; const { b, x, y } = held; held = null; if ((b === ask || b === talkBox) && Math.hypot(e.clientX - x, e.clientY - y) > 14) { pressed(e); return; } if (k !== 'pointerup' || !b.isConnected || b.disabled) return;
     const r = b.getBoundingClientRect(); if (e.clientX < r.left - 12 || e.clientX > r.right + 12 || e.clientY < r.top - 12 || e.clientY > r.bottom + 12) return;
-    fired = performance.now(); b.click();
+    pressed(e); b.click();
   });
-  document.addEventListener('click', e => { if (e.isTrusted && e.detail > 0 && performance.now() - fired < 450) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  document.addEventListener('click', e => { if (e.isTrusted && e.detail > 0 && (performance.now() - fired < 450 || ups.some(t => Math.abs(e.timeStamp - t) < 40))) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   if (lean) for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, e => e.preventDefault()); // щипок и двойное касание не увеличивают страницу
-  $('jump').addEventListener('pointerdown', e => { e.preventDefault(); p.jump(); p.grab?.(e); });
   $('brake').addEventListener('pointerdown', e => { e.preventDefault(); if (p.paused) return; p.brake = true; try { $('brake').setPointerCapture(e.pointerId); } catch { /* отпущен */ } });
   for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) $('brake').addEventListener(k, () => { p.brake = false; });
   $('brake').addEventListener('contextmenu', e => e.preventDefault());
@@ -542,7 +541,7 @@ export default function (ctx) {
     p.active = true; p.touch = root.classList.contains('touch');
     if (to) { p.touch = true; p.warp(to.x, to.y, to.z, to.yaw, to.pitch); }
     p.tall(); cover.classList.add('gone'); hud.hidden = false; enter.blur(); p.lock();
-    if (p.touch && !opts.taught) { opts.taught = true; save(); setTimeout(() => p.active && hint('Left thumb walks, right thumb looks around. Hold it aside to keep turning', 7), 1600); }
+    if (p.touch && !opts.taught) { opts.taught = true; save(); setTimeout(() => p.active && hint('Left thumb walks, right thumb looks around. Double tap to jump', 7), 1600); }
     inT = [setTimeout(() => { cover.hidden = true; }, 950), setTimeout(() => { here = null; }, 900)];
   }
   function goOut() {                        // обратно на обложку: снова угол дома, путь с начала

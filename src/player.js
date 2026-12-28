@@ -338,7 +338,14 @@ export default function (ctx) {
     p.yaw -= x + (spin + glide.x) * dt; p.pitch = Math.max(-1.5, Math.min(1.5, p.pitch - y - glide.y * dt));
     glide.x *= g; glide.y *= g;
   }
-  const tap = d => { if (!p.tap?.() && !(d.touch && poke(d.x, d.y))) ctx.emit('click', d); }; // p.tap: реплика забирает щелчок себе
+  // Одиночное касание трогает предмет сразу. Если под пальцем пусто, второе касание рядом: прыжок
+  let blank = null;
+  const tap = d => {
+    const one = blank; blank = null;
+    if (one && d.t - one.t < 380 && Math.hypot(d.x - one.x, d.y - one.y) < 60) { jump(); return; }
+    if (p.tap?.() || d.touch && poke(d.x, d.y)) return;
+    ctx.emit('click', d); if (d.touch && !p.paused) blank = d;
+  }; // p.tap: реплика забирает щелчок себе
   // щелчок мышью: если захват слетел, первый щелчок его возвращает, остальные выбирают предмет под прицелом
   el.addEventListener('click', e => {
     if (!p.active || p.paused || p.touch || e.button !== 0) return;
@@ -359,7 +366,7 @@ export default function (ctx) {
       Object.assign(p.stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, cx: e.clientX, cy: e.clientY, top: 0, x: 0, y: 0, run: 0 });
     } else if (!looks.size) looks.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, t: e.timeStamp, v: 0, vx: 0, vy: 0 });
   });
-  // палец лёг на кнопку поверх картинки (прыжок): дальше им же можно осматриваться
+  // палец лёг на кнопку поверх картинки: дальше им же можно осматриваться
   p.grab = e => {
     if (!p.active || p.paused || looks.size || e.pointerType === 'mouse') return;
     try { el.setPointerCapture(e.pointerId); } catch { return; }
@@ -387,7 +394,7 @@ export default function (ctx) {
     const l = looks.get(e.pointerId); if (l && e.type === 'pointerup') flick(l, e.timeStamp); looks.delete(e.pointerId);
     const t = taps.get(e.pointerId); taps.delete(e.pointerId); // короткое касание на месте: выбор предмета
     if (t && e.type === 'pointerup' && p.active && !p.paused && e.timeStamp - t.t < 350 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12)
-      tap({ x: e.clientX, y: e.clientY, touch: true });
+      tap({ x: e.clientX, y: e.clientY, touch: true, t: e.timeStamp });
   };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
   // Страховка: браузер иногда теряет отпускание пальца, и герой бежал бы сам. Пальца на экране рядом нет: считаем отпущенным

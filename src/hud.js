@@ -27,7 +27,7 @@ html:not(.figure):not(.riding).hudded #tools [data-do=view], .touch.hudded #tool
 .touch.hudded #score { right: calc(14px + var(--r)); } .touch.hudded #clock { font-size: 36px; }
 .touch.hudded #place { right: calc(14px + var(--r)); bottom: auto; top: calc(128px + var(--t)); font-size: 25px; }
 @media (orientation: portrait) { .touch.hudded #place { top: calc(98px + var(--t)); font-size: 22px; } }
-@media (max-height: 480px) { .touch.hudded #task { left: calc(50% + 40px); top: calc(14px + var(--t)); bottom: auto; max-width: calc(100vw - 420px); font-size: 21px; } .touch.hudded #talk:not([data-kind=ask]) { top: calc(74px + var(--t)); left: calc(50% + 50px); max-width: calc(100vw - 440px); } }
+@media (max-height: 480px) { .touch.hudded #task { left: calc(50% + 40px); top: calc(14px + var(--t)); bottom: auto; max-width: calc(100vw - 420px); font-size: 21px; } }
 #task { position: absolute; left: 50%; bottom: calc(26px + var(--b)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 480px); text-align: center; color: ${C.sun}; font: 800 30px/1.15 ${COND}; -webkit-text-stroke: 5px ${C.ink}; paint-order: stroke fill; text-wrap: balance; }
 .asking #task { visibility: hidden; } #task.opt { color: #fff; } #task.opt::after { content: " (optional)"; font-weight: 600; font-size: .72em; }
 #done { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: max-content; max-width: 86vw; text-align: center; color: #fff; font: italic 400 clamp(32px, 5vw, 58px)/1.15 var(--serif); -webkit-text-stroke: 6px ${C.ink}; paint-order: stroke fill; opacity: 0; transition: opacity .7s; } #done.on { opacity: 1; }
