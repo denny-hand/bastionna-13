@@ -130,7 +130,7 @@ export default function (ctx) {
     const home = ctx.artistsMotion;
     if (home?.inside(p)) {
       const q = home.local(p);
-      top = home.height(p.x,p.z,p.y) + (q.x > 3.5 && q.z < 5.6 ? 2.26 : 2.57) - BODY;
+      top = home.height(p.x,p.z,p.y) + home.ceiling(q) - BODY;
     }
     for (const c of near) if (!c.off && c.y0 >= p.y + BODY - 0.12 && gap(c, p.x, p.z) < R) top = Math.min(top, c.y0 - BODY - 0.01);
     return top;

@@ -198,7 +198,7 @@ function buildings(ctx, visible) {
   const step = 2.8;
   const colors = { 52: '#cfc4b0', 130: '#e2bd87', 129: '#efede6', 23: '#a89672',
     54: '#d3ac81', 173: '#c79c78', 18: '#d1c8b8', 25: '#e5d2a8', 91: '#d2b58f', 24: '#c99b76' };
-  const bars = [], stages = [], shopGlass = new Batch(), windows = new Batch(), closed = new Batch();
+  const bars = [], stages = [], shopGlass = new Batch(), blinds = new Batch(), windows = new Batch(), closed = new Batch();
   let gymLit = false;
   // UV.x кодирует поверхность. Все меши неподвижны, position в метрах мира.
   const facade = mats.pane.clone(), night = { value: 0 };
@@ -221,7 +221,8 @@ function buildings(ctx, visible) {
           vec2 joint = abs(fract(cell+.5)-.5);
           vec2 fill = smoothstep(vec2(.018,.055)-footprint*.5,vec2(.018,.055)+footprint*.5,joint);
           float tone = fract(sin(dot(floor(cell),vec2(12.7,81.3)))*4358.3);
-          float fade = 1.-smoothstep(.35,1.15,max(footprint.x,footprint.y));
+          float span = max(footprint.x,footprint.y);
+          float fade = west.z>3.5 ? 1.-smoothstep(.09,.45,span) : 1.-smoothstep(.35,1.15,span);
           diffuseColor.rgb *= 1.+fade*(mix(.57,west.z>3.5?.98+.04*tone:.75+.43*tone,fill.x*fill.y)-1.);
         }
       `).replace('#include <emissivemap_fragment>', `
@@ -275,9 +276,15 @@ function buildings(ctx, visible) {
         yield;
       }
       if (group.some(part => part.middle)) {
-        node.add(windows.mesh(mats.glass,false,false));
+        const glazing=mats.glass.clone();
+        glazing.opacity=.39;
+        glazing.color.set('#748c9e');
+        glazing.side=THREE.DoubleSide;
+        node.add(windows.mesh(glazing,false,false));
         ctx.entryCover=closed.mesh(mats.ext,false,true);
         node.add(ctx.entryCover);
+        ctx.flatCover=blinds.mesh(mats.ext,false,true);
+        node.add(ctx.flatCover);
       }
       if (group.some(part => part.id===23)) {
         node.add(shopGlass.mesh(mats.glass,false,false));
@@ -380,6 +387,20 @@ function buildings(ctx, visible) {
         panel(0,center-2.85,low,top,0,color,wall,1);
         panel(center+2.85,L,low,top,0,color,wall,1);
         panel(center-2.85,center+2.85,shopY+2.65,top,0,color,wall,1);
+      } else if(middle && L<15 && dz<0){
+        // Восточный торец. Отсчёт по ребру идёт к подъезду.
+        const a=L-3,b=L-1.2,y7=floor+6*step;
+        panel(0,a,low,top,0,color,wall,4);
+        panel(b,L,low,top,0,color,wall,4);
+        panel(a,b,low,y7+.78,0,color,wall,4);
+        panel(a,b,y7+2.24,top,0,color,wall,4);
+        for(let f=0;f<9;f++){
+          const y=floor+step*f;
+          panel(a,b,y+.78,y+2.24,.025,'#596774',f===6?windows:glass);
+          if(f===6)panel(a,b,y+.78,y+2.24,-.03,'#596774',blinds);
+          for(const t of [a,a+.65,b-.07])panel(t,t+.07,y+.78,y+2.24,.04,'#eeeae1');
+          for(const h of [.78,2.17])panel(a,b,y+h,y+h+.07,.04,'#eeeae1');
+        }
       } else if (!artist || L<15) panel(0,L,low,top,0,cut ? '#747b80' : color,wall,cut ? 0 : artist ? 4 : 1);
       if (cut) continue;
       const ledge = (a, b, y, depth, h, col) => {
@@ -411,7 +432,9 @@ function buildings(ctx, visible) {
       const entry = shop || (school && dx > .95 && z > 45 && x < -275 && u >= -275) || (!artist && !school && !cafe && L > 29 && dx > .6);
       if (door) {
         const len=center-1.04;
-        edges.push({x,z,dx,dz,L:len,low,top},{x:u-dx*len,z:v-dz*len,dx,dz,L:len,low,top});
+        // На седьмом этаже передний балкон пересекает линию фасада.
+        edges.push({x,z,dx,dz,L:len,low,top:floor+6*step},
+          {x,z,dx,dz,L:len,low:floor+7*step,top},{x:u-dx*len,z:v-dz*len,dx,dz,L:len,low,top});
       } else edges.push({ x, z, dx, dz, L, low, top });
       // Лицевой фасад с утопленными лоджиями, со двора — лестничная лента.
       if (artist && L>15) {
@@ -425,20 +448,26 @@ function buildings(ctx, visible) {
           const y=floor+f*step;
           const recess=front && f ? 2*bay : 0;
           if(door){
-            const r=f?2.55:1;
-            panel(0,center-r,y,y+step,0,color,wall,4);
+            const r=f?1.6:1;
+            if(f===6){
+              panel(0,center-9.65,y,y+step,0,color,wall,4);
+              panel(center-5.6,center-r,y,y+step,0,color,wall,4);
+            } else panel(0,center-r,y,y+step,0,color,wall,4);
             panel(center+r,L,y,y+step,0,color,wall,4);
             if(f)panel(center-r,center+r,y,y+1,0,color,wall,4);
             if(!f)panel(center-r,center+r,y+2.36,y+2.64,.01,white,windows);
             panel(center-r,center+r,y+(f?1.98:2.64),y+step,0,color,wall,4);
           } else panel(recess,L-recess,y,y+step,0,color,wall,4);
           for(let j=0;j<8;j++){
-            const s=(j+.5)*bay;
+            const flat=middle && f===6 && (door?j===1:j===7);
+            const s=door && f===6 && j===2 ? center-4.48 : (j+.5)*bay;
+            if(door && f===6 && j===0)continue;
             if(!f && (j===3||j===4)) continue;
             if(f && !front && (j===3||j===4)){
               if(door && j===3) {
-                panel(center-2.55,center+2.55,y+1,y+1.98,.01,white,windows);
-                for(let k=-2;k<=2;k++)panel(center+k-.03,center+k+.03,y+1,y+1.98,.04,white);
+                panel(center-1.6,center+1.6,y+1,y+1.98,.025,white,windows);
+                for(const h of [1,1.91])panel(center-1.65,center+1.65,y+h,y+h+.08,.045,white);
+                for(let k=-2;k<=2;k++)panel(center+k*.8-.04,center+k*.8+.04,y+1,y+1.98,.05,white);
               } else if(j===3) {
                 panel(s-1,s+bay+1,y+1,y+1.98,.04,white);
                 panel(s-.9,s+bay+.9,y+1.08,y+1.89,.06,'#54616a',glass);
@@ -454,10 +483,10 @@ function buildings(ctx, visible) {
               if(niche && side===1) continue;
               const mid=niche ? (j?L-bay:bay) : s;
               const r=niche?bay:front?1.24:bay*.94;
-              const a=mid-r,b=mid+r,d=niche?.04:1.2;
+              const a=flat&&door?center-9.65:mid-r,b=flat&&door?center-5.6:mid+r,d=niche?.04:1.2;
               const frame=(j+f)%3?'#eeeae1':'#664a38';
               if(niche){
-                panel(a,b,y,y+step,-1.2,'#60584d');
+                if(!flat)panel(a,b,y,y+step,-1.2,'#60584d');
                 for(const t of [a,b]){
                   const k=t===a?1:-1;
                   wall.quad(at(t,y,k>0?0:-1.2),at(t,y,k>0?-1.2:0),at(t,y+step,k>0?-1.2:0),at(t,y+step,k>0?0:-1.2),[dx*k,0,dz*k],color);
@@ -465,12 +494,15 @@ function buildings(ctx, visible) {
                 }
                 wall.quad(at(a,y,0),at(b,y,0),at(b,y,-1.2),at(a,y,-1.2),[0,1,0],'#888579');
                 wall.t.fill(0,wall.t.length-8);
-              } else ledge(a,b,y,d,.15,'#a7a49a');
+              } else ledge(a,b,flat?y-.15:y,d,.15,'#a7a49a');
               panel(a,b,y,y+1,d+.01,(j+f)%3?'#aaa79e':'#807e77');
               panel(a,b,y+1,y+1.08,d+.02,'#4c4540');
-              const closed=!front||(j+f)%4;
-              panel(a+.06,b-.06,y+1.08,y+2.63,closed?d-.01:niche?-1.13:.06,'#525e69',lit,2);
-              if(closed && !lean) for(let k=0;k<=5;k++) {
+              const closed=flat||!front||(j+f)%4;
+              if(flat){
+                panel(a,b,y+1.08,y+2.63,d-.01,white,windows);
+                panel(a,b,y+1.08,y+2.63,d-.06,'#525e69',blinds);
+              } else panel(a+.06,b-.06,y+1.08,y+2.63,closed?d-.01:niche?-1.13:.06,'#525e69',lit,2);
+              if(closed && (!lean||flat)) for(let k=0;k<=5;k++) {
                 const t=a+(b-a-.06)*k/5;
                 panel(t,t+.06,y+1,y+2.66,d+.015,frame);
               }
@@ -546,6 +578,10 @@ function buildings(ctx, visible) {
           const dist=Math.hypot(x+dx*s+442.8,z+dz*s-40.1);
           if(dist<16) panel(a,b,grade,base+rise-.12,.03,'#cfc890');
           if(dist<7) panel(a,b,base+rise+.05,base+rise*2-.12,.032,'#a8562f');
+        }
+        if(end){
+          for(let f=1;f<rows;f++)ledge(a,b,base+rise*f-.14,.09,.14,'#89705b');
+          if(!j || j===n-1)ledge(s-.08,s+.08,grade,.16,top-grade-.5,'#694a39');
         }
         if (gymDoor || end || b-a < 2.25) continue;
         const bay = entry && Math.abs(s-center) < (shop ? 5.5 : 2.1);

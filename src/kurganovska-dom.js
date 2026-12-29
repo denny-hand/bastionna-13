@@ -1,4 +1,4 @@
-// Р-2.2.3.3. Местные оси: x вдоль стены, z внутрь от двери, y от пола первого этажа.
+// Р-1.2.3.4. Местные оси: x вдоль стены, z внутрь от двери, y от пола первого этажа.
 export function layout(entry) {
   const {position:[X,Y,Z],normal:[nx,,nz],step:H}=entry;
   const world=(x,y,z)=>({x:X-nz*x-nx*z,y:Y+y,z:Z+nx*x-nz*z});
@@ -23,7 +23,6 @@ export function layout(entry) {
     if (z<-.23) return y<1.25 || Math.abs(x)>1;
     if(z<.23 && (Math.abs(x)>.68 || y>1 || state.door<.99)) return false;
     if(z<0) return true;
-    if(y<1 && Math.abs(z-1.32)<.28 && Math.abs(Math.abs(x)-1.44)<.27)return false;
     if(x< -1.46 || x>5.24 || z>7.36) return false;
     if(y<1 && x< -1.06 && z<1.58)return false; // почтовые ящики
     if(x< -1.31 && Math.abs(z-6.6)<.54)return false;
@@ -38,18 +37,29 @@ export function layout(entry) {
     return h>=-.001 && h<=8*H+.001 && y-h<1.1 && h-y<.49;
   }
   state.riser=.18;
+  const inFlat=({x,y,z})=>state.flat && y>=6*H-.15 && y<6*H+1 &&
+    ((x>5.5 && x<13.3 && z>=-1.2 && z<13.3) || (x>3.8 && x<=5.5 && z>7.36 && z<9.5));
+  state.ceiling=q=>inFlat(q) ? state.flat.ceiling(q.x,q.z) : cabin(q.x,q.z) ? 2.26 : 2.57;
   state.inside=p=>{
-    const {x,z}=local(p);
+    const a=local(p);
+    if(inFlat(a))return true;
+    const {x,z}=a;
     return z>=0 && z<=7.85 && x>=-1.7 && x<=5.52;
   };
   state.allow=(p,X1,Z1)=>{
     const a=local(p),b=local({x:X1,y:p.y,z:Z1});
     if(lift.rider)return false;
+    if(inFlat(a)||inFlat(b)){
+      if(inFlat(b) || (b.z<=7.36 && b.z>7 && b.x>3.8 && b.x<5.24))
+        return state.flat.allow(b.x,b.z);
+      return false;
+    }
     if(!state.inside(p) && (a.z>0 || Math.abs(a.x)>1.3))return true;
     return allowed(b.x,b.z,b.y);
   };
   state.height=(X1,Z1,y)=>{
     const a=local({x:X1,z:Z1,y});
+    if(inFlat(a))return Y+6*H;
     if(!state.inside({x:X1,z:Z1,y}) && !(a.z<0 && a.z>=-1.36 && Math.abs(a.x)<1.2))return;
     return Y+surface(a.x,a.z,a.y);
   };
@@ -81,7 +91,8 @@ export function layout(entry) {
     } else if(l.phase==='moving'){
       l.time+=dt;
       const duration=Math.abs(l.to-l.start)*2.4/H,t=Math.min(1,l.time/duration);
-      const u=t<.1?5*t*t:t>.9?1-5*(1-t)**2:t-.05;
+      // Площадь под трапецией скорости равна .9.
+      const u=t<.1 ? 5*t*t : t>.9 ? .9-5*(1-t)**2 : t-.05;
       l.y=t===1?l.to:l.start+(l.to-l.start)*u/.9;
       if(t===1)l.phase='opening';
     } else if(l.phase==='opening'){
@@ -90,7 +101,7 @@ export function layout(entry) {
     }
     if(l.rider){p.y=Y+l.y;p.vy=0;p.grounded=true;}
   };
-  // Для следующего этапа: центры четырёх дверей, номера слева направо.
+  // Центры четырёх дверей, номера слева направо.
   state.apartments7=[-.86,.84,2.68,4.62].map(x=>world(x,6*H,7.8));
   return state;
 }
@@ -149,9 +160,7 @@ export default function install(ctx) {
   const doors=[];
   function* construct(){
     for(let j=0;j<4;j++)block(0,(j-3)*m.riser-.12,-1.19+j*.34,2.36,.24,.34,tile);
-    // Внутренний портал тамбура. Свободная ширина 2,79 м.
-    for(const x of [-1.44,1.44])block(x,1.13,1.32,.09,2.26,.12,iron);
-    block(0,2.27,1.32,2.97,.14,.12,iron);
+    block(0,-.075,3.7,3.4,.15,3.8,tile);
     block(0,-.08,-.03,2,.16,.25,iron);
     block(-1.54,1.15,.84,.1,2.3,1.55,green);
     for(let j=0;j<12;j++){
@@ -165,21 +174,28 @@ export default function install(ctx) {
         block(x,y-.075,z,w,.15,d,tile);
         if(f===8)block(x,y+H-.1,z,w,.18,d,cream);
       }
-      paint(-1.74,y,3.9,.1,7.8);paint(5.54,y,3.9,.1,7.8);paint(1.9,y,7.85,7.2,.1);
+      paint(-1.74,y,3.94,.1,7.72);paint(5.54,y,3.94,.1,7.72);
+      if(f===6){
+        paint(1.18,y,7.85,5.76,.1);
+        paint(5.34,y,7.85,.32,.1);
+        block(4.62,y+2.48,7.85,1.12,.64,.1,cream);
+        for(const x of [4.06,5.18])block(x,y+1.08,7.78,.09,2.16,.24,iron);
+      } else paint(1.9,y,7.85,7.2,.1);
       paint(1.7,y,3.7,.1,3.8);paint(0,y,5.6,3.4,.1);
-      paint(3.5,y,2.8,.1,5.6);paint(4.5,y,3.6,2,.1);
-      paint(3.9,y,.07,3.2,.12);
+      paint(3.5,y,2.84,.1,5.52);paint(4.5,y,3.6,2,.1);
+      paint(3.9,y,.09,3.2,.12);
       if(f){
         block(.3,y+.49,.075,4,.98,.15,green);
         block(.3,y+2.39,.075,4,.82,.15,cream);
-        for(const x of [-1.6,-.6,.4,1.4,2.3])block(x,y+1.49,.09,.055,1.02,.12,cream);
+        for(const x of [-1.6,-.8,0,.8,1.6,2.3])block(x,y+1.49,.09,.055,1.02,.12,cream);
       } else {
-        for(const x of [-1.32,1.32])paint(x,y,.06,.72,.11);
-        block(0,2.72,.05,2,.16,.12,cream);
-        block(0,2.37,.05,2,.08,.12,iron);
-        block(0,2.5,.05,.06,.26,.12,iron);
+        for(const x of [-1.32,1.32])paint(x,y,.08,.72,.11);
+        block(0,2.72,.08,2,.16,.12,cream);
+        block(0,2.37,.08,2,.08,.12,iron);
+        block(0,2.5,.08,.06,.26,.12,iron);
       }
       for(const x of [-.86,.84,2.68,4.62]){
+        if(f===6 && x===4.62)continue;
         block(x,y+1.08,7.74,1.14,2.16,.13,iron);
         block(x,y+1.04,7.65,.99,2.08,.08,x<1?'#714731':'#563e33');
         block(x+.35,y+1,7.57,.14,.06,.13,gold);
@@ -210,7 +226,7 @@ export default function install(ctx) {
       block(5.28,y+1.28,5.69,.18,.24,.09,gold);
       const call=world(5.28,y+1.28,5.76);
       action(call,'Call lift',()=>{if(m.ride(p,f,false))play('click',call);},
-        ()=>Math.abs(p.y-entry.floor-y)<.65&&local(p).z>=5.87&&lift.phase==='idle');
+        ()=>Math.abs(p.y-entry.floor-y)<.65&&local(p).z>=5.87&&local(p).z<7.4&&lift.phase==='idle');
       yield;
     }
     block(4.5,-.07,4.6,1.96,.14,1.95,tile,moving);
@@ -234,6 +250,11 @@ export default function install(ctx) {
     doors.push(mesh);
   }
 
+  const flatDoor=new T.Mesh(cube,new T.MeshStandardMaterial({color:0x563e33}));
+  flatDoor.scale.set(1.09,2.16,.09);
+  flatDoor.position.set(4.62,6*H+1.08,7.8);
+  root.add(flatDoor);
+  let loadingFlat=false;
   const keys=[],job=construct();
   let ready=false,building=true,was=false,previous=-1;
   root.visible=false;
@@ -255,8 +276,17 @@ export default function install(ctx) {
     if(!ready)return;
     root.visible=near;
     ctx.entryCover.visible=!near;
+    ctx.flatCover.visible=!near || !m.flat;
     ctx.artistsMotion=near?m:null;
     if(!near){hum?.();hum=null;lift.rider=false;return;}
+    if(!loadingFlat && p && m.inside(p)){
+      loadingFlat=true;
+      import('./kurganovska-kvartira.js').then(({default:build})=>{
+        m.flat=build(ctx,m,root,flatDoor);
+        ctx.flatCover.visible=!root.visible;
+      }).catch(e=>console.warn('[flat]',e));
+    }
+    m.flat?.update(dt);
     if(!opening && p && Math.abs(local(p).z)<.35 && Math.abs(local(p).x)<1 && m.door>.99)opening=true;
     m.door=Math.max(0,Math.min(1,m.door+(opening?1:-1)*dt*1.8));
     door.position.set(-m.door*1.96,1.18,-.065);
