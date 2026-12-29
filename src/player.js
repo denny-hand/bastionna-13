@@ -92,6 +92,7 @@ export default function (ctx) {
       // сначала обе оси сразу, в тесном углу пробуем их по отдельности
       for (const [sx, sz] of [[dx, dz], [dx, 0], [0, dz]]) {
         const [x, z, left] = resolve(p.x + sx, p.z + sz, p.y);
+        if (ctx.artistsMotion && !ctx.artistsMotion.allow(p,x,z)) continue;
         if (left < 0.004 && Math.hypot(x - p.x, z - p.z) < MAX_MOVE * 2.5) { p.x = x; p.z = z; break; }
       }
       fall(0);
@@ -110,6 +111,8 @@ export default function (ctx) {
     return h;
   }
   function ground(x, z, y) {
+    const stair = ctx.artistsMotion?.height(x,z,y);
+    if (stair != null) { under = null; return stair; }
     const soft = y + AIR_STEP;
     let h = Math.max(land0(x, z), scan(x, z, p.grounded ? y + STEP_UP : soft, 0, soft));
     // щель между соседними плоскостями не должна быть пропастью
@@ -124,6 +127,11 @@ export default function (ctx) {
     : x > B.x0 && x < B.x1 && z > B.z0 && z <= 0 ? YF + 2.44 + 0.36 * z / 1.05 : Infinity;
   function headroom() {                    // выше этой отметки ступни не поднять
     let top = roof(p.x, p.z) - BODY - 0.03;
+    const home = ctx.artistsMotion;
+    if (home?.inside(p)) {
+      const q = home.local(p);
+      top = home.height(p.x,p.z,p.y) + (q.x > 3.5 && q.z < 5.6 ? 2.26 : 2.57) - BODY;
+    }
     for (const c of near) if (!c.off && c.y0 >= p.y + BODY - 0.12 && gap(c, p.x, p.z) < R) top = Math.min(top, c.y0 - BODY - 0.01);
     return top;
   }
@@ -149,6 +157,7 @@ export default function (ctx) {
   let wish = 0;                            // пробел нажат чуть раньше приземления: прыгнем, как только коснёмся
   function jump() { if (p.active && !p.paused && !p.ride) wish = 0.14; }
   function tryJump(dt) {
+    if (ctx.artistsMotion?.lift.rider) { wish = 0; return; }
     if (wish <= 0) return;
     wish -= dt;
     if (p.sit) { p.sit.up?.(); return; }
@@ -515,7 +524,7 @@ export default function (ctx) {
     camera.getWorldDirection(dir); behind.copy(dir).negate();
     const far = inFlat(p.x, p.z) && p.y > YF - 1 ? 1.8 : p.y > land0(p.x, p.z) + 1 ? 2 : 3;
     behind.y += .52 / far; const len = behind.length(); behind.divideScalar(len); // чуть выше головы, чтобы она не закрывала прицел
-    const reach = room(eyeAt, behind, far * len);
+    const reach = room(eyeAt, behind, ctx.artistsMotion?.cameraLimit(p,eyeAt,behind,far*len) ?? far*len);
     back = reach < back ? reach : back + (reach - back) * (1 - Math.exp(-dt * 5)); // к стене прижимаемся сразу, отъезжаем плавно
     camera.position.copy(eyeAt).addScaledVector(behind, back);
     if (Math.hypot(vx, vz) > .25) face = null; if (p.sit) face = p.sit.yaw - Math.PI;

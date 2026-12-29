@@ -198,7 +198,7 @@ function buildings(ctx, visible) {
   const step = 2.8;
   const colors = { 52: '#cfc4b0', 130: '#e2bd87', 129: '#efede6', 23: '#a89672',
     54: '#d3ac81', 173: '#c79c78', 18: '#d1c8b8', 25: '#e5d2a8', 91: '#d2b58f', 24: '#c99b76' };
-  const bars = [], stages = [], shopGlass = new Batch();
+  const bars = [], stages = [], shopGlass = new Batch(), windows = new Batch(), closed = new Batch();
   let gymLit = false;
   // UV.x кодирует поверхность. Все меши неподвижны, position в метрах мира.
   const facade = mats.pane.clone(), night = { value: 0 };
@@ -273,6 +273,11 @@ function buildings(ctx, visible) {
         node.add(frames);
         bars.length = 0;
         yield;
+      }
+      if (group.some(part => part.middle)) {
+        node.add(windows.mesh(mats.glass,false,false));
+        ctx.entryCover=closed.mesh(mats.ext,false,true);
+        node.add(ctx.entryCover);
       }
       if (group.some(part => part.id===23)) {
         node.add(shopGlass.mesh(mats.glass,false,false));
@@ -368,7 +373,14 @@ function buildings(ctx, visible) {
       };
       const cut = cuts.some(dist => Math.abs(dist([x,z]))<.001 && Math.abs(dist([u,v]))<.001);
       const end = cafe && x > -366 && u > -366;
-      if (!artist || L<15) panel(0,L,low,top,0,cut ? '#747b80' : color,wall,cut ? 0 : artist ? 4 : 1);
+      const shop = !cut && cafe && dx > .8 && Math.abs((x+373.6)*dz-(z-102)*dx)<1 && x < -373.6 && u > -373.6;
+      const center=shop?(-373.6-x)*dx+(100.6-z)*dz:L/2;
+      const shopY=ctx.groundAt(x+dx*center,z+dz*center)+.05;
+      if (shop) {
+        panel(0,center-2.85,low,top,0,color,wall,1);
+        panel(center+2.85,L,low,top,0,color,wall,1);
+        panel(center-2.85,center+2.85,shopY+2.65,top,0,color,wall,1);
+      } else if (!artist || L<15) panel(0,L,low,top,0,cut ? '#747b80' : color,wall,cut ? 0 : artist ? 4 : 1);
       if (cut) continue;
       const ledge = (a, b, y, depth, h, col) => {
         const first = wall.t.length;
@@ -382,7 +394,7 @@ function buildings(ctx, visible) {
         for (let k=first;k<wall.t.length;k+=2) wall.t[k]=0;
       };
       const height = s => ctx.groundAt(x + dx*s, z + dz*s);
-      const shop = cafe && dx > .8 && Math.abs((x+373.6)*dz-(z-102)*dx)<1 && x < -373.6 && u > -373.6;
+
       if (cafe && Math.hypot(x+442.8,z-40.1)<.15) {
         // Диск на углу у шлагбаума, белая середина и красный обод.
         const h=height(1.15)+2.23;
@@ -395,22 +407,39 @@ function buildings(ctx, visible) {
         }
       }
       const door = middle && dx < -.8;
-      const center = shop ? (-373.6-x)*dx + (100.6-z)*dz : L/2;
+
       const entry = shop || (school && dx > .95 && z > 45 && x < -275 && u >= -275) || (!artist && !school && !cafe && L > 29 && dx > .6);
-      edges.push({ x, z, dx, dz, L, low, top });
+      if (door) {
+        const len=center-1.04;
+        edges.push({x,z,dx,dz,L:len,low,top},{x:u-dx*len,z:v-dz*len,dx,dz,L:len,low,top});
+      } else edges.push({ x, z, dx, dz, L, low, top });
       // Лицевой фасад с утопленными лоджиями, со двора — лестничная лента.
       if (artist && L>15) {
         const front=dx>0, bay=L/8, white='#edece5';
-        panel(0,L,low,floor+.06,0,'#aca699');
+        if(door){
+          panel(center-1,center+1,floor-1.4,floor+2.35,0,'#424743',closed);
+          panel(0,center-1,low,floor,0,'#aca699');
+          panel(center+1,L,low,floor,0,'#aca699');
+        } else panel(0,L,low,floor,0,'#aca699');
         for(let f=0;f<9;f++){
           const y=floor+f*step;
           const recess=front && f ? 2*bay : 0;
-          panel(recess,L-recess,y,y+step,0,color,wall,4);
+          if(door){
+            const r=f?2.55:1;
+            panel(0,center-r,y,y+step,0,color,wall,4);
+            panel(center+r,L,y,y+step,0,color,wall,4);
+            if(f)panel(center-r,center+r,y,y+1,0,color,wall,4);
+            if(!f)panel(center-r,center+r,y+2.36,y+2.64,.01,white,windows);
+            panel(center-r,center+r,y+(f?1.98:2.64),y+step,0,color,wall,4);
+          } else panel(recess,L-recess,y,y+step,0,color,wall,4);
           for(let j=0;j<8;j++){
             const s=(j+.5)*bay;
             if(!f && (j===3||j===4)) continue;
             if(f && !front && (j===3||j===4)){
-              if(j===3) {
+              if(door && j===3) {
+                panel(center-2.55,center+2.55,y+1,y+1.98,.01,white,windows);
+                for(let k=-2;k<=2;k++)panel(center+k-.03,center+k+.03,y+1,y+1.98,.04,white);
+              } else if(j===3) {
                 panel(s-1,s+bay+1,y+1,y+1.98,.04,white);
                 panel(s-.9,s+bay+.9,y+1.08,y+1.89,.06,'#54616a',glass);
                 for(let k=0;k<5;k++) panel(s+k,s+k+.065,y+1,y+1.98,.08,white);
@@ -460,28 +489,33 @@ function buildings(ctx, visible) {
         }
         panel(0,L,top-.32,top,0,color,wall,4);
         if(door) ctx.artistsEntry={position:at(center,floor,0),normal,floor,step};
-        const h=height(center);
+        const h=door?floor:height(center);
+        if(!door){
         panel(center-1,center+1,h-.2,h+2.35,.08,'#443f3b');
         panel(center,center+.07,h,h+2.35,.1,'#908781');
-        ledge(center-1.6,center+1.6,h+2.35,1.36,.19,'#969389');
+        }
+        ledge(center-1.6,center+1.6,h+(door?2.65:2.35),1.36,.19,'#969389');
         continue;
       }
+      if(artist) continue; // глухие торцы уже облицованы
       function canopy(mid,h,r,col){
+        const reach=gym?3.5:1.45;
         for(let k=0;k<12;k++){
           const pt=(i,d)=>at(mid-r*Math.cos(i*Math.PI/12),h+.75*Math.sin(i*Math.PI/12),d);
-          wall.quad(pt(k,1.45),pt(k+1,1.45),pt(k+1,0),pt(k,0),[0,1,0],col);
-          wall.quad(at(mid,h,1.45),pt(k+1,1.45),pt(k,1.45),at(mid,h,1.45),normal,col);
+          wall.quad(pt(k,reach),pt(k+1,reach),pt(k+1,0),pt(k,0),[0,1,0],col);
+          wall.quad(at(mid,h,reach),pt(k+1,reach),pt(k,reach),at(mid,h,reach),normal,col);
           wall.t.fill(0,wall.t.length-16);
         }
       }
       const gymDoor=gym && dx>.8 && x< -343 && u>=-343 && z>65;
       if(gymDoor){
         const mid=(-343-x)/dx,h=height(mid);
-        panel(mid-2,mid+2,h,h+3.48,.14,'#f1efea');
-        for(let k=-2;k<2;k++) panel(mid+k+.07,mid+k+.93,h+.81,h+3.33,.16,'#495d69',glass);
-        canopy(mid,h+3.48,2.65,'#649bd1');
-        for(let k=0;k<5;k++) ledge(mid-2,mid+2,h+k*.15,3-k*.45,.15,'#aaa9a2');
-        wall.quad(at(mid-3.4,h,6),at(mid-2,h,6),at(mid-2,h+.75,.8),at(mid-3.4,h+.75,.8),[0,1,0],'#999895');
+        ledge(mid-3.5,mid+3.5,h-.55,1.36,5.98,'#c3c3bb');
+        for(const t of [-2.85,-2.19,2.19,2.85]) ledge(mid+t-.14,mid+t+.14,h,1.93,3.5,'#dad9d3');
+        for(let k=-2;k<2;k++) panel(mid+k+.07,mid+k+.93,h+.81,h+3.33,1.39,'#495d69',glass);
+        for(const t of [-5.7,0,5.7]) canopy(mid+t,h+3.48,2.72,'#487da8');
+        for(let k=0;k<5;k++) ledge(mid-2,mid+2,h+k*.15,4.36-k*.45,.15,'#aaa9a2');
+        wall.quad(at(mid-3.4,h,6),at(mid-2,h,6),at(mid-2,h+.75,1.86),at(mid-3.4,h+.75,1.86),[0,1,0],'#999895');
         wall.t.fill(0,wall.t.length-8);
         ledge(mid+2.4,mid+2.49,h,.17,7.4,'#696d72');
       }
@@ -491,9 +525,10 @@ function buildings(ctx, visible) {
       for (let j = 0; j < n; j++) {
         const a = j*L/n, b = (j+1)*L/n, s = (a+b)/2;
         const grade = Math.max(height(a),height(b),height(s));
+        const storefront=shop && b>center-2.85 && a<center+2.85;
         const basement=cafe && dx>.8 && z>94;
         const base=grade+(basement?1.93:.72);
-        if(basement){
+        if(basement && !storefront){
           panel(a,b,grade+.96,base,.032,'#cf6a3a');
           if(!shop || Math.abs(s-center)>3.4){
             panel(s-1.1,s+1.1,grade+.1,grade+.87,.065,'#4e5051',glass);
@@ -502,9 +537,9 @@ function buildings(ctx, visible) {
         }
         const rows = school ? levels : Math.min(levels, Math.max(1,Math.round((top-.32-base)/pitch)));
         const rise = (top-.32-base)/rows;
-        wall.quad(at(a,low,.018),at(b,low,.018),at(b,height(b)+.72,.018),at(a,height(a)+.72,.018),normal,'#827970');
-        for (let k=wall.t.length-8;k<wall.t.length;k+=2) wall.t[k]=0;
-        if(cafe && !end) {
+        if(!storefront)wall.quad(at(a,low,.018),at(b,low,.018),at(b,height(b)+.72,.018),at(a,height(a)+.72,.018),normal,'#827970');
+        if(!storefront)for (let k=wall.t.length-8;k<wall.t.length;k+=2) wall.t[k]=0;
+        if(cafe && !end && !storefront) {
           for(let f=1;f<rows;f++) panel(a,b,base+rise*f-.1,base+rise*f+.04,.027,'#635343');
           if(!lean && j===0) ledge(a+.1,a+.21,grade,.18,top-grade-.4,'#6b3026');
           if(!lean && j%4===2) ledge(s-.42,s+.42,base+rise+.09,.39,.47,'#dbd8cb');
@@ -552,32 +587,43 @@ function buildings(ctx, visible) {
         const y = height(center)+.05, w = shop ? 4.3 : school ? 2.85 : 1.12;
         if (shop) {
           const white='#f6f1df', left=center-2.85,right=center+2.85;
-          panel(left,right,y-.2,y+2.78,.19,'#995e43',wall,1);
-          panel(left+.25,center+.48,y+.18,y+2.56,.205,'#e7deca',wall,2);
-          // Ветка и листья на светлой стене.
-          const stem=center-1.65;
-          panel(stem,stem+.035,y+.68,y+2.04,.22,'#40553c');
-          for(let i=0;i<7;i++) {
-            const side=i%2?1:-1,h=y+.94+i*.16;
-            const q=stem+.47*side;
-            const pts=[at(stem,h,.23),at(q,h+.09,.23),at(q+.1*side,h+.33,.23),at(stem,h+.12,.23)];
+          const jamb=center+1.25;
+          panel(left,right,y-.28,y+2.69,-1.32,'#995e43',wall,1);
+          panel(left+.1,jamb,y,y+2.6,-1.28,'#e7deca',wall,2);
+          panel(jamb,right,y,y+2.6,-1.28,'#774934');
+          for(const t of [left,right]){
+            const d=t===left?0:-1.33;
+            wall.quad(at(t,y,d),at(t,y,-1.33-d),at(t,y+2.65,-1.33-d),at(t,y+2.65,d),[dx,0,dz],'#c4ac93');
+          }
+          for(const h of [y,y+2.65]){
+            const d=h===y?0:-1.33;
+            wall.quad(at(left,h,d),at(right,h,d),at(right,h,-1.33-d),at(left,h,-1.33-d),[0,h===y?1:-1,0],'#857869');
+          }
+          wall.t.fill(0,wall.t.length-32);
+          const stem=center-1.58;
+          panel(stem,stem+.024,y+.84,y+1.82,-1.22,'#40553c');
+          for(let i=0;i<7;i++){
+            const side=i%2?1:-1,h=y+1+i*.10,q=stem+.26*side;
+            const pts=[at(stem,h,-1.2),at(q,h+.06,-1.2),at(q+.07*side,h+.19,-1.2),at(stem,h+.08,-1.2)];
             wall.quad(...(side>0?pts:pts.reverse()),normal,'#577346');
             wall.t.fill(0,wall.t.length-8);
           }
-          ledge(left+.14,center+1.52,y+.86,.64,.13,'#865439');
-          for(let j=0;j<11;j++) {
-            const s=left+.32+j*.53,h=y+2.39-.24*Math.sin(j*Math.PI/12);
-            panel(s-.05,s+.05,h,h+.12,.46,'#fce8b5',wall,2);
-            panel(s-.012,s+.012,h+.12,y+2.6,.44,'#484334');
+          panel(left+.08,jamb,y+.08,y+.86,-.42,'#614134');
+          panel(left+.06,jamb,y+.86,y+.96,-.36,'#ae8456');
+          for(let j=0;j<10;j++){
+            const t=left+.23+j*.39,h=y+2.37-.23*Math.sin(j*Math.PI/9);
+            panel(t-.045,t+.045,h,h+.09,-.58,'#ffe7af',wall,2);
+            panel(t-.009,t+.009,h+.09,y+2.64,-.59,'#493c33');
           }
-          for(const s of [left,center-.75,center+1.61,right])
-            panel(s-.046,s+.046,y,y+2.67,.715,white);
-          for(const h of [0,2.56]) panel(left,right,y+h,y+h+.09,.715,white);
-          panel(left,right,y+.1,y+2.56,.69,white,shopGlass);
-          panel(right-.31,right-.25,y+.87,y+1.31,.76,'#434948');
-          canopy(center+2.18,y+2.53,1.32,'#392d29');
-          panel(left,center+1.4,y+2.63,y+3.13,.76,'#23332f');
-          sign((a,b,h,H,d,c)=>panel(center-.7+(a-center)*.65,center-.7+(b-center)*.65,y+2.68+(h-y-2.76)*.65,y+2.68+(H-y-2.76)*.65,.78,c),center,y+2.76);
+          for(const t of [left,jamb,right])panel(t-.06,t+.06,y,y+2.66,.036,white);
+          for(const h of [0,2.55])panel(left,right,y+h,y+h+.11,.042,white);
+          panel(left,jamb,y+.1,y+2.55,.02,white,shopGlass);
+          panel(jamb,right,y+.1,y+2.55,.02,white,shopGlass);
+          panel(jamb,right,y,y+.39,.045,white);
+          panel(right-.26,right-.20,y+.85,y+1.25,.07,'#3c3a32');
+          canopy(center+2.05,y+2.6,1.13,'#392d29');
+          panel(left,center+.66,y+2.72,y+3.17,.05,'#23332f');
+          sign((a,b,h,H,d,c)=>panel(center-1.1+(a-center)*.57,center-1.1+(b-center)*.57,y+2.78+(h-y-2.76)*.57,y+2.78+(H-y-2.76)*.57,.07,c),center,y+2.76);
         } else {
           panel(center-w,center+w,y-.4,y+2.55,.15,'#343e40');
           for (let j = -w+.1; j < w-.3; j += 1.15)
@@ -591,7 +637,29 @@ function buildings(ctx, visible) {
 
   const job = build(), local = [];
   let ready = false, lastX = Infinity, lastZ = Infinity;
-  let built = false, shown = 0, dirty = false;
+  let built = false, shown = 0, dirty = false, loading = false;
+  const threshold=[];
+  ctx.updaters.push(()=>{
+    const p=ctx.fixedCam?ctx.camera.position:ctx.player;
+    if(!ready || !p)return;
+    if (threshold.length && ctx.artistsMotion) {
+      for(const c of threshold) {
+        const i=ctx.colliders.indexOf(c);
+        if(i>=0)ctx.colliders.splice(i,1);
+      }
+      threshold.length=0;
+    }
+    if(!loading && Math.hypot(p.x+435.2,p.z+23.45)<38){
+      const {position:[x,y,z],normal:[nx,,nz]}=ctx.artistsEntry;
+      for(let t=-1;t<=1;t+=.25){
+        const a=x+t*nz,b=z-t*nx;
+        threshold.push({x0:a-.14,x1:a+.14,z0:b-.14,z1:b+.14,y0:y-2,y1:y+3});
+      }
+      ctx.colliders.push(...threshold);
+      loading=true;
+      import('./kurganovska-dom.js').then(module=>module.default(ctx)).catch(e=>console.warn('[entrance]',e));
+    }
+  });
   ctx.updaters.push(() => {
     const on = visible(), p = ctx.fixedCam ? ctx.camera.position : ctx.player;
     if (on && !built) {
@@ -672,21 +740,25 @@ function* paving(ctx, original, street) {
   }
   const road = Array.from({length:55},(_,i)=>[-490+i*4,streetZ(-490+i*4)]);
   road.splice(0,3,[-531,185],[-510,183],[-490,180],[-482,168]);
-  line([[-521,169],[-508,185],[-480,200],[-449,215]],19,'#747678');
+  line([[-557,148],[-508,185],[-480,200],[-435,227]],31,'#505052');
+  line([[-558,187],[-490,180]],23,'#505052');
+  line([[-360,94],[-329,81]],12,'#626264');
+  line([[-381,108],[-367,102]],6.8,'#aaa69b');
   const shift = (p,d) => p.map(([x,z])=>[x,z+d]);
-  line([[-466,18],[-438,7],[-416,-13],[-394,-34]],7,'#777877');
-  line([[-460,41],[-468,22],[-462,16]],5.6,'#767776');
+  line([[-466,18],[-438,7],[-416,-13],[-394,-34]],7,'#5c5b5a');
+  line([[-460,41],[-468,22],[-462,16]],5.6,'#5c5b5a');
   for (const p of [driveIn,east,westWay,approach]) {
     line(p,4.28,'#b5aea1',[2.4,.18,1.1,.37]);
-    line(p,3.88,'#888781');
+    line(p,3.88,'#5c5b5a');
   }
   c.fillStyle='#928562'; c.beginPath(); c.ellipse(-386,62,10,8,-.42,0,7); c.fill();
   for (const p of [...walks,bypass,[[-365.2,74.5],walks[0][0]], [[-374,100],driveIn[0]]]) line(p,1.6,'#b6a685');
   yield;
   for (const d of [-8.5,8.5]) line(shift(road,d),1.45,'#80874f');
-  line(road,14.45,'#9b9c9c'); line(street,8,'#67696b');
+  line(road,14.45,'#555457'); line(street,8,'#5c5b5a');
   for (let i=0;i<60;i++) {
     const x=-451+i*2.8,z=streetZ(x)+Math.sin(i*7)*5;
+    if(i%3===0) line([[x,z],[x+1.3,z-.54]],1.4,i%2?'#4c4c4e':'#605d5b');
     line([[x,z],[x+.5,z+.55],[x+.36,z+.9],[x+1.25,z+1.2]],.08,'#606062');
     if (i%4===0) {
       const a=-420-i*.56,b=124-i*1.25;
@@ -695,6 +767,11 @@ function* paving(ctx, original, street) {
   }
   c.lineCap='butt';
   for (const d of [-.19,.19]) line(shift(road,d),.15,'#f5f1df');
+  for(const d of [-3.7,3.7]) line(shift(road,d),.14,'#d5d3ca',[3,5]);
+  for(const d of [-6,0,6])line([[-536,165+d],[-485,197+d],[-451,216+d]],.16,'#dbd9ce',[3,4]);
+  line([[-512,174],[-522,193]],3.8,'#e2ded4',[.55,.55]);
+  line([[-482,180],[-467,155]],3.8,'#e2ded4',[.55,.55]);
+  line([[-467,191],[-482,214]],3.8,'#e2ded4',[.55,.55]);
   line(street,.15,'#e1dfd5');
   line([[-350.7,96.2],[-344.5,111.7]],3.6,'#eeeadd',[.52,.53]);
   line([[-423,129],[-414,125.3]],3.3,'#eeeadd',[.5,.5]);
@@ -916,13 +993,23 @@ function* courtyard(ctx,node,edges) {
     box(x,g(x,z)+1.13,z,1.51,.13,.97,metal,1.16);
   }
   yield;
-  for(const [i,x] of [-397,-385,-331,-312,-295].entries()) {
-    const z=ctx.streetZ(x)+5.85,y=g(x,z),a=-.395;
+  // Дальняя высотка за перекрёстком.
+  box(-547,18,199,15,43,95,'#898985');
+  for(let f=0;f<12;f++){
+    box(-539.4,5+f*2.9,199,.4,1.54,92,'#424850');
+    box(-539,4.15+f*2.9,199,1.2,.54,92,'#a6a39a');
+  }
+  for(let j=0;j<18;j++)box(-538.95,21.4,155+j*5.15,.41,35,.35,'#aaa696');
+  yield;
+  const parked=[...[-397,-385,-331,-312,-295,-378,-363,-324,-304,-286].map(x=>[x,ctx.streetZ(x)+5.85]),
+    [-339,85],[-332,82],[-348,89],[-430,9],[-439,14],[-420,5],[-413,1],[-404,-3]];
+  for(const [i,[x,z]] of parked.entries()) {
+    const y=g(x,z),a=-.395;
     const part=(t,s,h,w,H,d,c)=>box(x+t*Math.cos(a)-s*Math.sin(a),y+h,z+t*Math.sin(a)+s*Math.cos(a),w,H,d,c,a);
-    const color=['#763c31','#999b97','#394963','#d2c8ae','#455950'][i];
+    const color=['#763c31','#999b97','#394963','#d2c8ae','#455950'][i%5];
     part(0,0,.62,4.23,.73,1.81,color);
-    part(-.15,0,1.23,2.48,.58,1.65,'#364551');
-    part(-.15,0,1.55,2.42,.1,1.68,color);
+    part(-.15,0,1.23,2.48+.3*(i%3),.58,1.65,'#364551');
+    part(-.15,0,1.55,2.42+.3*(i%3),.1,1.68,color);
     for(const side of [-1,1]){
       part(0,side*.83,1.23,.12,.58,.06,color);
       for(const t of [-1.35,1.35]) part(t,side*.89,.32,.61,.62,.18,'#232526');
