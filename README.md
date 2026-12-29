@@ -40,6 +40,8 @@ python3 tools/smoke.py
 
 ## Источники
 
+Маршрут по Бастионной и Кургановской и схема квартала — © OpenStreetMap contributors (ODbL).
+
 Карта ботанического сада, улицы и дома района: © OpenStreetMap contributors, лицензия ODbL. Высоты земли: Copernicus DEM GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, предоставлены по программе COPERNICUS Европейским союзом и ESA) и GEDTM30 (CC BY 4.0).
 
 Фигура Наташи (`src/natasha-model.js`) сделана из Human Base Meshes, Blender Studio, лицензия CC0: https://www.blender.org/download/demo-files/. Форма переделана, одежда и волосы свои, сетка упрощена и сжата.

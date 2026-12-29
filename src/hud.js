@@ -80,6 +80,10 @@ export default function (ctx) {
     for (const a of M?.areas || []) if (seen(a.p)) { c.fillStyle = /water|pond|lake/.test(a.kind) ? '#8fb9c9' : /wood|scrub|forest/.test(a.kind) ? '#64784a' : C.grass; trace(c, a.p, true); c.fill(); }
     fill('a', '#8fb9c9');
     const DS = ctx.district; for (const [e, s] of [[1, C.edge], [0, C.road]]) for (const q of DS?.ways || []) if (seen(q.p)) { c.strokeStyle = s; c.lineWidth = Math.max(q.w, 1.6 * m) + e * 2.4 * m; trace(c, q.p); c.stroke(); }
+    if (ctx.westRoute && seen(ctx.westRoute)) {
+      c.save(); c.strokeStyle = '#146799'; c.lineWidth = 2 * m;
+      c.setLineDash([5 * m, 3 * m]); trace(c, ctx.westRoute); c.stroke(); c.restore();
+    }
     all('l', l => { c.strokeStyle = '#55693b'; c.lineWidth = 4; c.setLineDash([.1, 7]); trace(c, l); c.stroke(); c.setLineDash([]); });
     for (const [k, w] of ROAD) if (k !== 'h') all(k, (l, own) => { c.strokeStyle = C.edge; c.lineWidth = (own || w) + 2.4 * m; trace(c, l); c.stroke(); });
     for (const [k, w] of ROAD) all(k, (l, own) => { c.strokeStyle = k === 'h' ? C.trail : k === 'f' ? C.walk : C.road; c.lineWidth = Math.max(own || w, 1.6 * m); if (k === 'h') c.setLineDash([2.2, 2.6]); trace(c, l); c.stroke(); c.setLineDash([]); });
@@ -130,6 +134,9 @@ export default function (ctx) {
   const xz = q => ({ x: q.x, z: q.z }), shopAt = () => { const d = ctx.shopShell?.door; return ctx.shop?.pos ? xz(ctx.shop.pos) : d ? { x: (d.x0 + d.x1) / 2, z: d.z } : { x: (PLAN.SHOP.x0 + PLAN.SHOP.x1) / 2, z: D.z1 }; };
   // метка: { x, z, icon, color, text? }; кто её видит, решает список ниже
   const marks = () => [
+    { x: -435, z: -17, icon: 'home', color: '#f2ce92', name: "Artists' House", label: 1 },
+    { x: -264, z: 16, icon: 'home', color: '#b9e07a', name: 'School 133', label: 1 },
+    { x: -373.6, z: 100.6, icon: 'cup', color: '#ffd9a0', name: 'Espresso bar', label: 1 },
     { x: 0, z: .3, icon: 'home', color: '#fff', far: true, name: 'Home' },
     ctx.mini?.box && !ctx.drive?.on && { ...(isFinite(ctx.mini.x) && isFinite(ctx.mini.z) ? xz(ctx.mini) : mid(ctx.mini.box)), icon: 'car', color: '#8fd0c4', name: 'Mini' },
     { ...shopAt(), icon: 'cup', color: '#ffd9a0', name: 'Supermarket' },
@@ -216,7 +223,7 @@ export default function (ctx) {
     c.setTransform(k * d, 0, 0, k * d, sx(0) * d, sz(0) * d); paintLand(c, 1 / k, [view.x - W / 2 / k, view.z - H / 2 / k, view.x + W / 2 / k, view.z + H / 2 / k]); if (k > 9) paintFlat(c, true); c.setTransform(d, 0, 0, d, 0, 0);
     if (k > 24) { for (const r of PLAN.ROOMS) if (!r.part) word(c, r.name, sx((r.x0 + r.x1) / 2), sz((r.z0 + r.z1) / 2), Math.min(20, k * .42)); word(c, B.name, sx((B.x0 + B.x1) / 2), sz((B.z0 + B.z1) / 2), Math.min(18, k * .4)); }
     else for (const [x, z, t, main] of [...PLACES, ...(ctx.botsad?.map?.places || []).map(q => [q.x, q.z, q.name])]) if (k > 1.25 || main) word(c, t, sx(x), sz(z), main ? 24 : 17, main);
-    for (const m of marks()) { if (k > 9 && m.icon === 'home') continue; icon(c, m, sx(m.x), sz(m.z), 1.5); if (m.label) word(c, m.name, sx(m.x), sz(m.z) + 24, 17); }
+    for (const m of marks()) { if (k > 9 && m.icon === 'home' && !m.label) continue; icon(c, m, sx(m.x), sz(m.z), 1.5); if (m.label) word(c, m.name, sx(m.x), sz(m.z) + 24, 17); }
     arrow(c, sx(p.x), sz(p.z), 1.6);
     const n = [W - 46, 104 + (parseFloat(getComputedStyle(box).getPropertyValue('--t')) || 0)]; c.fillStyle = C.ink; c.beginPath(); c.arc(n[0], n[1], 21, 0, TAU); c.fill(); // компас: север не вверху, дом стоит ровно
     c.save(); c.translate(...n); c.rotate(Math.atan2(NORTH[0], -NORTH[1])); c.fillStyle = C.sun; c.beginPath(); c.moveTo(0, -19); c.lineTo(5, -9); c.lineTo(-5, -9); c.closePath(); c.fill(); c.restore();
