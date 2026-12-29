@@ -1,3 +1,4 @@
+import { garden, paintYard, island } from './kurganovska-dvor.js';
 // Общая карта дорог уже содержит обе улицы. По их оси задаём профиль подъёма.
 export default function west(ctx) {
   const { THREE, scene, streetZ, worldWalls: walls, landGrid } = ctx;
@@ -69,7 +70,7 @@ export default function west(ctx) {
       y+=(3.42-y)*smooth((-x-429)/47)*smooth((z-142)/28);
       const flat=-3.65+(-385-x)*.017;
       const yardBlend=smooth((z+94)/30)*smooth((-x-354)/30)*smooth((70-z)/30)*smooth((x+511)/28);
-      y+=(flat-y)*yardBlend;
+      y+=(flat-y)*yardBlend+island(x,z);
       // Поперечные уклоны подходов к лестницам OSM.
       const ramp=(a,b,r,h)=>h*Math.max(0,1-Math.hypot(x-a,z-b)/r);
       y+=ramp(-418,154,15,3.5)+ramp(-274,67,13,.75)+ramp(-217,33,11,.62);
@@ -196,7 +197,7 @@ function buildings(ctx, visible) {
   const root = new THREE.Group(), swaps = [], edges = [];
   root.name = 'kurganovska:houses';
   const step = 2.8;
-  const colors = { 52: '#cfc4b0', 130: '#e2bd87', 129: '#efede6', 23: '#a89672',
+  const colors = { 52: '#c8bda6', 130: '#e2bd87', 129: '#efede6', 23: '#a89672',
     54: '#d3ac81', 173: '#c79c78', 18: '#d1c8b8', 25: '#e5d2a8', 91: '#d2b58f', 24: '#c99b76' };
   const bars = [], stages = [], shopGlass = new Batch(), blinds = new Batch(), windows = new Batch(), closed = new Batch();
   let gymLit = false;
@@ -214,7 +215,7 @@ function buildings(ctx, visible) {
         if (west.z < 1.5 || west.z>3.5) roughnessFactor = .82;
       `).replace('#include <color_fragment>', `
         #include <color_fragment>
-        vec2 cell = west.xy / (west.z>3.5?vec2(.17):vec2(.26,.078));
+        vec2 cell = west.xy / (west.z>3.5?vec2(.105):vec2(.26,.078));
         vec2 footprint = max(fwidth(cell),vec2(.001));
         if (west.z>3.5 || (west.z > .5 && west.z < 1.5)) {
           if(west.z<3.5) cell.x += .5*mod(floor(cell.y),2.);
@@ -223,7 +224,7 @@ function buildings(ctx, visible) {
           float tone = fract(sin(dot(floor(cell),vec2(12.7,81.3)))*4358.3);
           float span = max(footprint.x,footprint.y);
           float fade = west.z>3.5 ? 1.-smoothstep(.09,.45,span) : 1.-smoothstep(.35,1.15,span);
-          diffuseColor.rgb *= 1.+fade*(mix(.57,west.z>3.5?.98+.04*tone:.75+.43*tone,fill.x*fill.y)-1.);
+          diffuseColor.rgb *= 1.+fade*(mix(west.z>3.5?.53:.57,west.z>3.5?.98+.04*tone:.75+.43*tone,fill.x*fill.y)-1.);
         }
       `).replace('#include <emissivemap_fragment>', `
         #include <emissivemap_fragment>
@@ -441,11 +442,11 @@ function buildings(ctx, visible) {
         const front=dx>0, bay=L/8, white='#edece5';
         if(door){
           panel(center-1,center+1,floor-1.4,floor+2.35,0,'#424743',closed);
-          panel(0,center-1,low,floor,0,'#aca699');
-          panel(center+1,L,low,floor,0,'#aca699');
-        } else panel(0,L,low,floor,0,'#aca699');
+          panel(0,center-1,low,floor,0,'#89877e');
+          panel(center+1,L,low,floor,0,'#89877e');
+        } else panel(0,L,low,floor,0,'#89877e');
         for(let f=0;f<9;f++){
-          const y=floor+f*step;
+          const y=floor+f*step, color=f?colors[52]:'#d8d2c3';
           const recess=front && f ? 2*bay : 0;
           if(door){
             const r=f?1.6:1;
@@ -484,7 +485,8 @@ function buildings(ctx, visible) {
               const mid=niche ? (j?L-bay:bay) : s;
               const r=niche?bay:front?1.24:bay*.94;
               const a=flat&&door?center-9.65:mid-r,b=flat&&door?center-5.6:mid+r,d=niche?.04:1.2;
-              const frame=(j+f)%3?'#eeeae1':'#664a38';
+              const variant=(j*5+f*7+i+Math.round(L))%6;
+              const frame=['#797c79','#dddcd2','#795b43','#514841','#eeeae1','#aaa69b'][variant];
               if(niche){
                 if(!flat)panel(a,b,y,y+step,-1.2,'#60584d');
                 for(const t of [a,b]){
@@ -495,17 +497,18 @@ function buildings(ctx, visible) {
                 wall.quad(at(a,y,0),at(b,y,0),at(b,y,-1.2),at(a,y,-1.2),[0,1,0],'#888579');
                 wall.t.fill(0,wall.t.length-8);
               } else ledge(a,b,flat?y-.15:y,d,.15,'#a7a49a');
-              panel(a,b,y,y+1,d+.01,(j+f)%3?'#aaa79e':'#807e77');
+              panel(a,b,y,y+1,d+.01,['#898b84','#aaa79e','#807e77'][variant%3]);
               panel(a,b,y+1,y+1.08,d+.02,'#4c4540');
-              const closed=flat||!front||(j+f)%4;
+              const panes=flat?5:4+variant%3;
               if(flat){
                 panel(a,b,y+1.08,y+2.63,d-.01,white,windows);
                 panel(a,b,y+1.08,y+2.63,d-.06,'#525e69',blinds);
-              } else panel(a+.06,b-.06,y+1.08,y+2.63,closed?d-.01:niche?-1.13:.06,'#525e69',lit,2);
-              if(closed && (!lean||flat)) for(let k=0;k<=5;k++) {
-                const t=a+(b-a-.06)*k/5;
+              } else panel(a+.06,b-.06,y+1.08,y+2.63,d-.01,['#596773','#84939d','#444b50'][variant%3],lit,2);
+              for(let k=0;k<=panes;k++) {
+                const t=a+(b-a-.06)*k/panes;
                 panel(t,t+.06,y+1,y+2.66,d+.015,frame);
               }
+              if(variant%2)panel(a,b,y+2.22,y+2.28,d+.02,frame);
               panel(a,b,y+2.62,y+step,d,'#756f66');
             } else {
               const w=front && side===3?.42:.85;
@@ -520,16 +523,34 @@ function buildings(ctx, visible) {
           yield;
         }
         panel(0,L,top-.32,top,0,color,wall,4);
+        for(const [a,b] of door?[[0,center-1.65],[center+1.65,L]]:[[0,L]])
+          ledge(a,b,floor+2.54,.089,.08,'#b89c53');
+        if(!front){
+          const [a,,b]=at(center,top,-4),start=wall.t.length;
+          wall.box(a-2,top,b-1.6,a+2,top+1.7,b+1.6,'#aba594');
+          for(let k=start;k<wall.t.length;k+=2)wall.t[k]=0;
+        }
         if(door) ctx.artistsEntry={position:at(center,floor,0),normal,floor,step};
         const h=door?floor:height(center);
         if(!door){
         panel(center-1,center+1,h-.2,h+2.35,.08,'#443f3b');
         panel(center,center+.07,h,h+2.35,.1,'#908781');
         }
-        ledge(center-1.6,center+1.6,h+(door?2.65:2.35),1.36,.19,'#969389');
+        ledge(center-1.6,center+1.6,h+(door?2.65:2.35),1.6,.18,'#777971');
         continue;
       }
-      if(artist) continue; // глухие торцы уже облицованы
+      if(artist){
+        if(!(middle && dz<0)){
+          const s=dz>0?2:L-2;
+          for(let j=0;j<9;j++){
+            const y=floor+j*step+.83;
+            panel(s-.61,s+.61,y,y+1.32,.03,'#ebe7da');
+            panel(s-.54,s+.54,y+.07,y+1.25,.05,'#667681',glass);
+            panel(s-.05,s+.02,y,y+1.32,.065,'#dddcd2');
+          }
+        }
+        continue;
+      }
       function canopy(mid,h,r,col){
         const reach=gym?3.5:1.45;
         for(let k=0;k<12;k++){
@@ -774,6 +795,7 @@ function* paving(ctx, original, street) {
     for (const p of points.slice(1)) c.lineTo(...p);
     c.strokeStyle=color; c.lineWidth=w; c.setLineDash(dash); c.stroke();
   }
+  paintYard(c,line);
   const road = Array.from({length:55},(_,i)=>[-490+i*4,streetZ(-490+i*4)]);
   road.splice(0,3,[-531,185],[-510,183],[-490,180],[-482,168]);
   line([[-557,148],[-508,185],[-480,200],[-435,227]],31,'#505052');
@@ -848,10 +870,10 @@ function* courtyard(ctx,node,edges) {
   // Стрела поперёк въезда. Обход со стороны северо-западной обочины.
   const a=.81;
   for(let i=0;i<8;i++){
-    const t=(i-3.5)*.45;
-    box(-451.8+t*Math.cos(a),g(-451.8,41.1)+1.03,41.1+t*Math.sin(a),.45,.16,.12,i%2?ivory:red,a);
+    const t=(i-3.5)*.4375;
+    box(-451.8+t*Math.cos(a),g(-451.8,41.1)+1.03,41.1+t*Math.sin(a),.438,.16,.12,i%2?ivory:red,a);
   }
-  box(-450.56,g(-450.56,42.4)+.61,42.4,.45,1.35,.47,red,a);
+  box(-450.56,g(-450.56,42.4)+.51,42.4,.45,1.08,.47,red,a);
   solid(-451.8,41.1,a,3.85,.25,2.6);
   for(const t of [-1.85,1.85]){
     const x=-380+t*.9,z=19.9-t*.435;
@@ -916,8 +938,8 @@ function* courtyard(ctx,node,edges) {
     if(planted.some(p=>Math.hypot(x-p[0],z-p[1])<4)) return;
     planted.push([x,z]);
     const y=g(x,z),a=x*1.7+z,b=.46*Math.sin(a),h=6+Math.cos(z);
-    beam(x,y-.25,z,x+b*.15,y+1.12,z+.05,.41,'#ddd9ca');
-    beam(x+b*.15,y+1,z+.05,x+b,y+3.6,z+.17,.35,'#443c30');
+    beam(x,y-.25,z,x+b*.15,y+.88,z+.05,.41,planted.length%3?'#d3d1bf':'#443c30');
+    beam(x+b*.15,y+.84,z+.05,x+b,y+3.6,z+.17,.35,'#443c30');
     beam(x+b,y+3.5,z+.17,x-b,y+h,z,.24,'#39332d');
     put(leaves,x-b,y+h+1,z,tall?1.85:4.1,tall?8.5:4.8,tall?1.85:4.1,'#627540',a);
     if(!lean) for(let j=0;j<4;j++){
@@ -949,6 +971,7 @@ function* courtyard(ctx,node,edges) {
     const x=-452+j*1.62,z=28-j*.68;
     put(leaves,x,g(x,z)+.8,z,1.7,1.32+.36*Math.sin(j),1.48,j%3?'#475c30':'#61713f',j);
   }
+  yield* garden({g,box,beam,solid,put,leaves,lean});
   const foliage=new T.InstancedMesh(source.geometry,source.material,leaves.length);
   leaves.forEach(([m,c],i)=>{foliage.setMatrixAt(i,m);foliage.setColorAt(i,new T.Color(c));});
   node.add(foliage);
@@ -1014,15 +1037,16 @@ function* courtyard(ctx,node,edges) {
   for(let i=0;i<15;i++){
     const x=-488+i*1.8,z=180-i*.74;
     box(x,g(x,z)+.22,z,1.93,.89,.53,i%2?'#696454':'#777362',-.39);
+    if(i>=6)continue;
     const u=-450+i*1.3,v=31-i*.55;
-    box(u,g(u,v)+.47,v,1.39,1.22,.34,'#919084',-.4);
+    box(u,g(u,v)+.29,v,1.39,.82,.34,'#919084',-.4);
     box(u,g(u,v)+.06,v+1.15,1.39,.24,.26,ivory,-.4);
   }
   const sy=g(-458,40);
-  box(-458,sy+1.44,40,.074,3.05,.074,metal);
-  box(-458,sy+2.65,40,.84,.84,.07,'#193e88',.44);
-  for(let i=0;i<9;i++) box(-457.97,sy+2.93-i*.07,39.94,.07+i*.075,.075,.03,ivory,.44);
-  box(-457.95,sy+2.57,39.91,.08,.26,.045,metal,.44);
+  box(-458,sy+1.22,40,.074,2.56,.074,metal);
+  box(-458,sy+2.5,40,.6,.6,.07,'#235396',.44);
+  for(let i=0;i<9;i++) box(-457.97,sy+2.71-i*.052,39.94,.045+i*.056,.056,.03,ivory,.44);
+  box(-457.95,sy+2.45,39.91,.08,.26,.045,metal,.44);
   yield* fence([[-351,88],[-344,85],[-338,82]],.54);
   for(const [x,z] of [[-359,92],[-360,90]]) {
     box(x,g(x,z)+.53,z,1.42,1.08,.88,'#415548',1.16);
@@ -1038,11 +1062,11 @@ function* courtyard(ctx,node,edges) {
   for(let j=0;j<18;j++)box(-538.95,21.4,155+j*5.15,.41,35,.35,'#aaa696');
   yield;
   const parked=[...[-397,-385,-331,-312,-295,-378,-363,-324,-304,-286].map(x=>[x,ctx.streetZ(x)+5.85]),
-    [-339,85],[-332,82],[-348,89],[-430,9],[-439,14],[-420,5],[-413,1],[-404,-3]];
+    [-339,85],[-332,82],[-348,89],[-430,9],[-439,14],[-420,5],[-413,1],[-404,-3],[-442,-24],[-448,-21],[-429,-29]];
   for(const [i,[x,z]] of parked.entries()) {
     const y=g(x,z),a=-.395;
     const part=(t,s,h,w,H,d,c)=>box(x+t*Math.cos(a)-s*Math.sin(a),y+h,z+t*Math.sin(a)+s*Math.cos(a),w,H,d,c,a);
-    const color=['#763c31','#999b97','#394963','#d2c8ae','#455950'][i%5];
+    const color=i>=18?['#a33935','#626566','#969999'][i-18]:['#763c31','#999b97','#394963','#d2c8ae','#455950'][i%5];
     part(0,0,.62,4.23,.73,1.81,color);
     part(-.15,0,1.23,2.48+.3*(i%3),.58,1.65,'#364551');
     part(-.15,0,1.55,2.42+.3*(i%3),.1,1.68,color);

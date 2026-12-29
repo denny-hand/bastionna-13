@@ -141,8 +141,16 @@ export default function install(ctx) {
         (horizontal?1.85:.32)*s,(horizontal?.32:1.8)*s,.012,cream,list);
     }
   }
-  const door=new T.Mesh(cube,new T.MeshStandardMaterial({color:0x424743}));
-  door.scale.set(1.87,2.36,.09);root.add(door);
+  const door=new T.Mesh(cube,new T.MeshStandardMaterial({color:0x393a32}));
+  door.scale.set(1.87,2.36,.09);
+  const hinge=new T.Group();
+  hinge.position.set(-.935,0,-.065);
+  door.position.set(.935,1.18,0);
+  hinge.add(door);root.add(hinge);
+  const paper=new T.Mesh(cube,new T.MeshBasicMaterial({color:0xf4efe5}));
+  paper.scale.set(.21,.3,.016);paper.position.set(.73,1.49,-.05);hinge.add(paper);
+  block(1.14,1.39,-.05,.17,.31,.11,'#77746d');
+  block(1.14,1.43,-.11,.1,.09,.02,iron);
   let opening=false,hum;
   const threshold=world(0,1.25,0);
   function toggle(){
@@ -167,6 +175,8 @@ export default function install(ctx) {
       const z=.36+j%4*.3,y=1+Math.floor(j/4)*.32;
       block(-1.39,y,z,.19,.3,.29,'#83908b');block(-1.285,y+.06,z,.022,.03,.19,iron);
     }
+    const chute=new T.Mesh(new T.CylinderGeometry(.2,.2,9*H,10),new T.MeshStandardMaterial({color:0x777b73}));
+    chute.position.set(-1.46,4.5*H,5.31);root.add(chute);
     for(let f=0;f<9;f++){
       const y=f*H;
       // Площадки, проход справа и поперечный коридор.
@@ -185,8 +195,8 @@ export default function install(ctx) {
       paint(3.5,y,2.84,.1,5.52);paint(4.5,y,3.6,2,.1);
       paint(3.9,y,.09,3.2,.12);
       if(f){
-        block(.3,y+.49,.075,4,.98,.15,green);
-        block(.3,y+2.39,.075,4,.82,.15,cream);
+        block(.3,y+.49,.12,4,.98,.15,green);
+        block(.3,y+2.39,.12,4,.82,.15,cream);
         for(const x of [-1.6,-.8,0,.8,1.6,2.3])block(x,y+1.49,.09,.055,1.02,.12,cream);
       } else {
         for(const x of [-1.32,1.32])paint(x,y,.08,.72,.11);
@@ -208,12 +218,13 @@ export default function install(ctx) {
       block(2.4,y+2.57,6.56,.46,.1,.46,'#ffffff',lamps);
       block(0,y+2.56,.9,.38,.08,.38,'#ffffff',lamps);
       if(f<8){
+        block(-1.26,y+2.32,5.31,.12,.37,.32,iron);
         block(0,y+1.325,4.82,3.4,.15,1.56,tile);
         for(const side of [-1,1]){
           for(let k=0;k<8;k++){
             const z=1.94+k*.28,h=y+(side<0?k+1:15-k)*H/16;
             block(side*.85,h-.1,z,1.68,.2,.28,tile);
-            if(!ctx.lean || k%2===0)block(side*.065,h+.44,z,.035,.91,.035,iron);
+            if(!ctx.lean || k%3===0)block(side*.065,h+.44,z,.035,.91,.035,iron);
             if(!ctx.lean)block(side*.85,h+.005,z-.115,1.65,.01,.038,'#554d43');
           }
           block(side*.065,y+(side<0?.79:2.01)+.9,2.92,.08,.08,2.66,'#513627',fixed,side*.559);
@@ -289,7 +300,7 @@ export default function install(ctx) {
     m.flat?.update(dt);
     if(!opening && p && Math.abs(local(p).z)<.35 && Math.abs(local(p).x)<1 && m.door>.99)opening=true;
     m.door=Math.max(0,Math.min(1,m.door+(opening?1:-1)*dt*1.8));
-    door.position.set(-m.door*1.96,1.18,-.065);
+    hinge.rotation.y=m.door*Math.PI/2;
     const phase=lift.phase;
     if(lift.phase==='idle' && lift.open===1 && p && !m.inside(p)){
       lift.phase='closing';
