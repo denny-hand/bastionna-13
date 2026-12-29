@@ -33,6 +33,7 @@ export default function west(ctx) {
   ctx.worldLimit = Math.max(ctx.worldLimit || 0, 560);
 
   // Ботсад подменяет groundAt и за границами сада. Здесь остаётся сетка двора.
+  const night = { value: 0 };
   const old = ctx.groundAt, yard = landGrid.land;
   let fine, active = false, compiled = false;
   ctx.groundAt = ctx.groundY = (x, z) => {
@@ -129,7 +130,7 @@ export default function west(ctx) {
     yield;
     g.computeVertexNormals();
     yield true;
-    const surface = yield* paving(ctx,base.material,street);
+    const surface = yield* paving(ctx,base.material,street,night);
     const mesh = new THREE.Mesh(g, surface);
     mesh.name = 'kurganovska:land'; mesh.receiveShadow = true;
     // Сменный индекс исключает исходные треугольники только на время прогулки.
@@ -173,7 +174,7 @@ export default function west(ctx) {
     if (want || base.geometry.index === fine.cut) base.geometry.setIndex(want ? fine.cut : fine.coarse);
     active = fine.mesh.visible = want;
   });
-  buildings(ctx, () => active);
+  buildings(ctx, () => active, night);
 }
 
 // Уточнённые контуры OSM, метры сцены. Индексы соответствуют district-data.
@@ -191,7 +192,7 @@ const outlines = {
   89: [[-339.9, 128.4], [-334.0, 143.2], [-367.2, 156.5], [-364.6, 164.6], [-359.4, 162.7], [-356.9, 173.5], [-356.0, 185.9], [-356.1, 193.5], [-356.1, 194.6], [-371.2, 194.7], [-371.2, 193.6], [-371.1, 186.8], [-372.3, 177.1], [-374.3, 168.5], [-376.8, 160.4], [-378.2, 156.9], [-382.3, 158.5], [-383.7, 155.0], [-386.8, 147.2]], // 117876721
 };
 
-function buildings(ctx, visible) {
+function buildings(ctx, visible, night) {
   const { THREE, Batch, scene, mats, lean, district: { homes, ranges } } = ctx;
   const ids = [52, 130, 23, 129, 54, 173, 18, 25, 91, 24, 89, homes.length - 1, 9, 16, 43, 46, 47, 48, 49, 51, 56, 96, 131, 156, 195];
   const root = new THREE.Group(), swaps = [], edges = [];
@@ -202,7 +203,7 @@ function buildings(ctx, visible) {
   const bars = [], stages = [], shopGlass = new Batch(), blinds = new Batch(), windows = new Batch(), closed = new Batch();
   let gymLit = false;
   // UV.x кодирует поверхность. Все меши неподвижны, position в метрах мира.
-  const facade = mats.pane.clone(), night = { value: 0 };
+  const facade = mats.pane.clone();
   facade.onBeforeCompile = shader => {
     shader.uniforms.westNight = night;
     shader.vertexShader = 'varying vec3 west;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
@@ -530,7 +531,13 @@ function buildings(ctx, visible) {
           wall.box(a-2,top,b-1.6,a+2,top+1.7,b+1.6,'#aba594');
           for(let k=start;k<wall.t.length;k+=2)wall.t[k]=0;
         }
-        if(door) ctx.artistsEntry={position:at(center,floor,0),normal,floor,step};
+        if(door){
+          ctx.artistsEntry={position:at(center,floor,0),normal,floor,step};
+          // Плафон под козырьком, тот же тёплый материал, что у окон.
+          const [a,h,b]=at(center,floor+2.65,.82),start=wall.t.length;
+          wall.box(a-.17,h-.12,b-.17,a+.17,h,b+.17,'#fff2d4');
+          for(let k=start;k<wall.t.length;k+=2)wall.t[k]=2;
+        }
         const h=door?floor:height(center);
         if(!door){
         panel(center-1,center+1,h-.2,h+2.35,.08,'#443f3b');
@@ -782,7 +789,7 @@ const walks = [[[-371.1,77.1],[-380.6,57.1],[-389.2,38.9]],[[-380.6,57.1],[-404.
 const approach = [[-426,-54.2],[-438.3,-47.4],[-440,-38],[-435.65,-24.55]];
 
 // Разметка в координатах земли, без второй поверхности над уклоном.
-function* paving(ctx, original, street) {
+function* paving(ctx, original, street, night) {
   const { THREE, streetZ } = ctx, canvas = document.createElement('canvas');
   const size = ctx.lean ? 1024 : 2048, k = size/300;
   canvas.width = canvas.height = size;
@@ -840,13 +847,20 @@ function* paving(ctx, original, street) {
   mat.onBeforeCompile=q=>{
     original.onBeforeCompile(q);
     q.uniforms.westPaint={value:map};
-    q.fragmentShader='uniform sampler2D westPaint;\n'+q.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    q.uniforms.westNight=night;
+    q.fragmentShader='uniform float westNight; uniform sampler2D westPaint;\n'+q.fragmentShader.replace('#include <roughnessmap_fragment>',`
       vec2 wpUV=(vHP.xz+vec2(560.,72.))/300.;
       vec4 paint=texture2D(westPaint,wpUV);
       float blendEdge=1.-smoothstep(.46,.5,max(abs(wpUV.x-.5),abs(wpUV.y-.5)));
       vec3 grain=texture2D(uAsp,vHP.xz/5.).rgb;
       diffuseColor.rgb=mix(diffuseColor.rgb,paint.rgb*paint.rgb*(.64+grain*1.25),paint.a*blendEdge);
-      #include <roughnessmap_fragment>`);
+      #include <roughnessmap_fragment>`).replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      // Центр на асфальте в 2.4 м от двери вдоль нормали фасада.
+      vec2 porch=vHP.xz-vec2(-436.112,-25.670);
+      float r2=dot(porch,porch);
+      totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.64,.29)*westNight*
+        (1.-smoothstep(1.,15.,r2))/(1.+.42*r2);`);
   };
   return mat;
 }

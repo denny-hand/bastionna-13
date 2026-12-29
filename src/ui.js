@@ -581,7 +581,14 @@ export default function (ctx) {
   const forget = () => { kept = null; if (!lost) try { localStorage.removeItem(RUN); } catch { /* закрыто */ } };
   if (lean) {
     setInterval(() => { if (lost || document.hidden || !p.active) return;
-      if (!p.ride && !p.sit && p.grounded && !ctx.places?.here && !p.pauses.has('patrol') && !p.pauses.has('place') && p.free(p.x, p.z, p.y)) kept = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch };
+      const home = ctx.artistsMotion;
+      if (home?.inside(p)) {
+        // При Continue этажи ещё не построены. Возвращаемся на землю лицом к двери.
+        const { x, y, z } = home.wait;
+        if (!p.free(x, z, y)) return forget();
+        const [dx, , dz] = ctx.artistsEntry.position;
+        kept = { x, y, z, yaw: Math.atan2(x - dx, z - dz), pitch: 0 };
+      } else if (!p.ride && !p.sit && p.grounded && !ctx.places?.here && !p.pauses.has('patrol') && !p.pauses.has('place') && p.free(p.x, p.z, p.y)) kept = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch };
       note(); }, 2000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) shownAt = performance.now(); if (!lost) note(); });
     addEventListener('pagehide', e => { if (!e.persisted) forget(); });
