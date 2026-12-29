@@ -541,7 +541,7 @@ export default function (ctx) {
   function goIn() {
     if (p.active) return; const to = back; resumed();
     const v = ctx.camera.view; entering = { t: 0, x: v?.offsetX ?? 0, y: v?.offsetY ?? 0 };
-    p.active = true; p.touch = root.classList.contains('touch');
+    p.active = true; ctx.emit('cover', false); p.touch = root.classList.contains('touch');
     if (to) { p.touch = true; p.warp(to.x, to.y, to.z, to.yaw, to.pitch); }
     p.tall(); cover.classList.add('gone'); hud.hidden = false; enter.blur(); p.lock();
     if (p.touch && !opts.taught) { opts.taught = true; save(); setTimeout(() => p.active && hint('Left thumb walks, right thumb looks around. Double tap to jump', 7), 1600); }
@@ -551,7 +551,7 @@ export default function (ctx) {
     inT.forEach(clearTimeout); entering = null; page = null;
     talk.close(); p.active = false; forget(); showMenu(false); ctx.emit('restart'); p.resume('menu'); p.respawn('start');
     hud.hidden = true; ask.hidden = true; label = null; place.classList.remove('on');
-    cover.hidden = false; cover.classList.add('still'); cover.classList.remove('gone'); layoutCover();
+    cover.hidden = false; cover.classList.add('still'); cover.classList.remove('gone'); layoutCover(); ctx.emit('cover', true);
     requestAnimationFrame(() => cover.classList.remove('still'));
     if (!p.touch) enter.focus({ preventScroll: true, focusVisible: false });
   }
@@ -603,7 +603,7 @@ export default function (ctx) {
   let shown = 0, label = null, stickOn = null, riding = false;
   ctx.updaters.push(dt => {
     if (shown < 3 && ctx.ready && ++shown === 3) { // первые кадры отрисованы, шейдеры собраны
-      cover.className = 'ready'; setTimeout(loaded, 3000); enter.disabled = false; enter.focus({ preventScroll: true, focusVisible: false });
+      cover.className = 'ready'; setTimeout(loaded, 3000); enter.disabled = false; ctx.emit('cover', true); enter.focus({ preventScroll: true, focusVisible: false });
     }
     if (!p.active) return;
     watch(performance.now());
