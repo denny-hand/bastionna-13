@@ -1,5 +1,5 @@
 // КОМНАТА: игра вшестером. Хост это вкладка одного из игроков, остальные соединяются с ней напрямую (WebRTC).
-// Чтобы браузеры нашли друг друга, нужен посредник PeerJS; он подгружается только по кнопке Host или Join.
+// Чтобы браузеры нашли друг друга, нужен посредник PeerJS; он подгружается на готовой обложке.
 // Слово-пароль никуда не уходит: из него считаются адрес комнаты и ответ на загадку хоста.
 // Общее для всех: где кто стоит, сидит и куда смотрит, кофе и сигарета в руке, чат, время суток, лампы, двери, Mini, белый бус и тревога.
 // Mini: положение шлёт тот, кто за рулём. Бус и тревогу ведёт хост. Квесты друга и касса магазина у каждого свои.
@@ -39,49 +39,226 @@ export default function room(ctx) {
   const form = $('room'), field = $('word'), line = $('roomline'), text = line.firstElementChild, quit = line.lastElementChild, together = $('together');
   const paint = (msg, bad) => { const busy = mode === 'wait'; form.hidden = R.on || form.dataset.open !== '1'; together.hidden = R.on || !form.hidden; for (const b of form.querySelectorAll('button:not(.quiet)')) b.disabled = busy; field.disabled = busy;
     enter.hidden = !R.on && !form.hidden; $('who').hidden = !R.on && !form.hidden; document.documentElement.classList.toggle('room', R.on); quit.hidden = !R.on;
+    const message = $('publicMessage');
+    message.textContent = !R.on && form.hidden ? msg ?? '' : '';
+    message.classList.toggle('bad', !!bad);
+    if (!R.on && form.hidden) msg = '';
     if (R.on && !msg) msg = `${mode === 'host' ? 'Your room is open. Keep this tab open' : 'You are in the room'}. ${taken.size} of ${HEROES.length} here`; text.textContent = msg ?? ''; line.hidden = !msg; line.classList.toggle('bad', !!bad);
-    for (const r of $('who').querySelectorAll('input')) { const l = r.closest('label'), h = r.value; l.hidden = false; r.disabled = R.on && taken.has(h) && h !== me; if (R.on) r.checked = h === me; } };
+    for (const r of $('who').querySelectorAll('input')) { const l = r.closest('label'), h = r.value; l.hidden = false; r.disabled = R.on && taken.has(h) && h !== me; if (R.on) r.checked = h === me; } publicMenu(); };
   together.addEventListener('click', () => { form.dataset.open = '1'; paint(); field.focus(); });
   form.addEventListener('click', e => { const k = e.target.dataset?.r; if (k === 'host') open(field.value, true); if (k === 'back') { stop(''); form.dataset.open = ''; paint(); } });
   form.addEventListener('submit', e => { e.preventDefault(); if (mode !== 'wait') open(field.value, false); });
   for (const t of ['keydown', 'keyup']) form.addEventListener(t, e => e.stopPropagation());
   quit.addEventListener('click', () => stop(''));
 
+  // Открытые комнаты: адреса не пересекаются с адресами по паролю.
+  const slots = Array.from({ length: 6 }, (_, i) => 'bastionna13-open-' + VER + '-' + i);
+  const valid = r => Array.isArray(r) && r.length > 0 && r.length <= HEROES.length &&
+    new Set(r).size === r.length && [...r].every(h => HEROES.includes(h));
+  const panel = $('publicRooms'), list = $('roomList'), status = $('roomStatus'), choices = $('choices'), cancel = $('cancelRoom');
+  let selected = null, publicRoom = false, wanted = '', scan = null, visible = false, deadline;
+  const button = (box, click) => {
+    const b = document.createElement('button'); b.type = 'button'; b.onclick = click; box.append(b); return b;
+  };
+  const rows = slots.map(id => {
+    const b = button(list, () => { selected = id; paint(); choose(b.roster); });
+    b.hidden = true; return b;
+  });
+  function choose(r) {
+    choices.replaceChildren();
+    for (const h of HEROES) {
+      const b = button(choices, () => open('', false, selected, h));
+      b.textContent = name(h); b.disabled = r.includes(h);
+      if (b.disabled) b.setAttribute('aria-label', name(h) + ', taken');
+    }
+    const first = choices.querySelector(':enabled');
+    if ($('publicMessage').textContent) first?.setAttribute('aria-describedby', 'publicMessage');
+    first?.focus();
+  }
+  choices.onkeydown = e => {
+    if (!/^Arrow/.test(e.code)) return;
+    e.preventDefault(); const free = [...choices.querySelectorAll(':enabled')];
+    free[(free.indexOf(e.target) + (/Left|Up/.test(e.code) ? -1 : 1) + free.length) % free.length]?.focus();
+  };
+  $('createRoom').onclick = () => open('', true, slots[0]);
+  cancel.onclick = () => { stop(''); enter.focus(); };
+  function publicMenu() {
+    const picking = !!selected, busy = publicRoom && mode === 'wait';
+    panel.hidden = R.on || !form.hidden;
+    if (picking || busy) together.hidden = enter.hidden = $('who').hidden = true;
+    $('browseRooms').hidden = picking || busy;
+    $('pickRoom').hidden = !picking || busy;
+    cancel.hidden = !picking && !busy;
+    if (busy) cancel.focus();
+    refresh();
+  }
+  function showRooms(results) {
+    let found = false;
+    rows.forEach((b, i) => {
+      const r = results?.[i]; b.roster = r; b.hidden = !r;
+      if (!r) return;
+      found = true; const free = HEROES.length - r.length;
+      b.disabled = !free;
+      const label = 'Room ' + (i + 1) + ' · ' + r.map(name).join(', ') + ' · ' + free + ' free';
+      if (b.textContent !== label) b.textContent = label;
+    });
+    const s = found ? '' : results === undefined ? 'Searching…' : results?.every(r => r === null) ? 'No open rooms' : 'Room list unavailable';
+    if (status.textContent !== s) status.textContent = s;
+  }
+
+  // Один посредник на всю обложку. В каждом круге ждём все шесть ответов.
+  function endScan() {
+    const s = scan; if (!s) return; scan = null;
+    clearTimeout(s.timer); for (const finish of s.pending.values()) finish();
+    s.peer?.destroy();
+  }
+  function refresh() {
+    if (!visible || document.hidden || p.active || mode || selected || !form.hidden) return endScan();
+    if (scan) return;
+    if (navigator.onLine === false) return showRooms(null);
+    showRooms();
+    const s = scan = { pending: new Map() };
+    function failed() {
+      if (scan !== s) return;
+      endScan(); showRooms(null);
+      const pause = scan = { pending: new Map() };
+      pause.timer = setTimeout(() => { if (scan === pause) { scan = null; refresh(); } }, 30000);
+    }
+    function probe(id) {
+      return new Promise(resolve => {
+        let c;
+        const timer = setTimeout(() => finish(), 4500);
+        function finish(r) {
+          if (s.pending.get(id) !== finish) return;
+          s.pending.delete(id); clearTimeout(timer); c?.close(); resolve(r);
+        }
+        s.pending.set(id, finish);
+        try {
+          c = s.peer.connect(id, { label: 'list', serialization: 'json' });
+          c.on('data', m => finish(m?.v === VER && valid(m.r) ? m.r : undefined));
+          c.on('close', () => finish()); c.on('error', () => finish());
+        } catch { finish(); }
+      });
+    }
+    async function round() {
+      if (scan !== s) return;
+      clearTimeout(s.timer);
+      const results = await Promise.all(slots.map(probe));
+      if (scan !== s) return;
+      showRooms(results); s.timer = setTimeout(round, 12000);
+    }
+    s.timer = setTimeout(failed, 12000);
+    lib().then(() => {
+      if (scan !== s) return;
+      const P = s.peer = new window.Peer({ debug: 0 });
+      P.on('open', round); P.on('disconnected', failed); P.on('close', failed);
+      P.on('connection', c => c.close()); P.on('call', c => c.close());
+      P.on('error', e => {
+        if (e?.type !== 'peer-unavailable') return failed();
+        // PeerJS пишет адрес отсутствующего узла в конце сообщения.
+        const id = slots.find(k => typeof e.message === 'string' && e.message.endsWith(k));
+        s.pending.get(id)?.(null);
+      });
+    }).catch(failed);
+  }
+  ctx.on('cover', on => { visible = on; refresh(); });
+  document.addEventListener('visibilitychange', refresh);
+  addEventListener('offline', () => { endScan(); showRooms(null); });
+  addEventListener('online', refresh);
+  addEventListener('pagehide', () => { endScan(); if (mode) stop('', true); });
+  addEventListener('pageshow', e => { if (e.persisted) paint(); else refresh(); });
+
+  // Опрос не попадает в гости и никогда не получает состояние игры.
+  const probes = new Map();
+  function answer(c) {
+    if (probes.size >= 12) return c.close();
+    function done() {
+      if (!probes.has(c)) return;
+      clearTimeout(probes.get(c)); probes.delete(c); c.close();
+    }
+    probes.set(c, setTimeout(done, 5000));
+    c.on('error', done); c.on('close', done);
+    c.on('open', () => {
+      if (!probes.has(c)) return;
+      send(c, { v: VER, r: R.taken() });
+      if (probes.has(c)) { clearTimeout(probes.get(c)); probes.set(c, setTimeout(done, 600)); }
+    });
+  }
+
   // ---------- соединение ----------
   let libP = null; const lib = () => libP ??= new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = LIB; s.integrity = SRI; s.crossOrigin = 'anonymous'; s.onload = () => ok(); s.onerror = () => { libP = null; s.remove(); no(new Error('lib')); }; document.head.append(s); });
   let turn = 0;                            // номер попытки: ответы от прошлой не слушаем
-  async function open(w, host) {
-    w = String(w ?? '').normalize('NFC').trim().toLowerCase(); if ([...w].length < MIN) return paint(`The password needs at least ${MIN} characters`, true);
-    if (!crypto?.subtle) return paint('Rooms only work on the https address of the site', true);
-    stop('', true); const my = ++turn; mode = 'wait'; word = w; tries = 0; paint(host ? 'Opening the room' : 'Looking for the room');
-    let id; try { [id] = await Promise.all([hex('bastionna13/room/' + w), lib()]); } catch { if (my === turn) stop('Could not reach the server that connects players. Check the internet or the ad blocker', false, true); return; } if (my !== turn) return;
-    id = 'bastionna13-' + id.slice(0, 32); const P = peer = host ? new window.Peer(id, { debug: 0 }) : new window.Peer({ debug: 0 }); const t = setTimeout(() => { if (my === turn && mode === 'wait') stop(host ? 'The server that connects players does not answer. Try again' : 'Could not connect. The room may be closed, or your network blocks direct connections', false, true); }, 20000);
-    P.on('open', () => { if (my !== turn) return; tries = 0; if (host) { if (mode !== 'wait') return; clearTimeout(t); mode = 'host'; claim(null, HEROES.includes(state.hero) ? state.hero : 'denis'); start(); } else if (!link) call(P, id, my, t); });
-    P.on('connection', c => { if (my === turn && host) greet(c); else c.close(); });
+  async function open(w, host, slot, hero) {
+    if (!slot) {
+      w = String(w ?? '').normalize('NFC').trim().toLowerCase(); if ([...w].length < MIN) return paint(`The password needs at least ${MIN} characters`, true);
+      if (!crypto?.subtle) return paint('Rooms only work on the https address of the site', true);
+    }
+    stop('', true); const my = ++turn; mode = 'wait'; word = w; tries = 0;
+    publicRoom = !!slot; wanted = hero; selected = host ? null : slot;
+    paint(host ? 'Opening the room' : 'Looking for the room');
+    const t = deadline = setTimeout(() => { if (my === turn && mode === 'wait') stop(host ? 'The server that connects players does not answer. Try again' : 'Could not connect. The room may be closed, or your network blocks direct connections', false, true); }, 20000);
+    let id, P;
+    try {
+      const [hash] = await Promise.all([slot ? null : hex('bastionna13/room/' + w), lib()]);
+      if (my !== turn) return;
+      id = slot || 'bastionna13-' + hash.slice(0, 32);
+      P = peer = host ? new window.Peer(id, { debug: 0 }) : new window.Peer({ debug: 0 });
+    } catch { if (my === turn) stop('Could not reach the server that connects players. Try again', false, true); return; }
+    P.on('open', () => { if (my !== turn) return; tries = 0; if (host) { if (mode !== 'wait') return; clearTimeout(t); mode = 'host'; claim(null, HEROES.includes(state.hero) ? state.hero : 'denis'); start(); } else if (!link) try { call(P, id, my, t); } catch { stop('Could not connect to the room', false, true); } });
+    P.on('call', c => c.close());
+    P.on('connection', c => { if (my !== turn || !host || mode !== 'host') return c.close();
+      if (c.label === 'list') return slot ? answer(c) : c.close();
+      if ((c.label === 'public') !== !!slot) return c.close();
+      greet(c); });
     P.on('disconnected', () => { if (my !== turn || P.destroyed) return; clearTimeout(retry); if (R.on) retry = setTimeout(() => { if (my === turn && !P.destroyed && P.disconnected) try { P.reconnect(); } catch { /* в следующий раз */ } }, Math.min(30000, 2000 * 2 ** tries++)); });  // игра идёт напрямую и без посредника, он нужен новым гостям
-    P.on('error', e => { if (my !== turn) return; const k = e?.type; if (k === 'unavailable-id' && mode === 'wait') stop('A room with this password is already open. Press Join instead', false, true); else if (k === 'peer-unavailable' && mode === 'wait') stop('No open room with this password. Ask the host to open it first', false, true); else if (mode === 'wait') stop('Could not reach the server that connects players. Try again', false, true); });
+    P.on('error', e => { if (my !== turn) return; const k = e?.type;
+      if (slot && mode === 'wait') {
+        if (host && k === 'unavailable-id') {
+          const next = slots[slots.indexOf(slot) + 1];
+          return next ? open('', true, next) : stop('All open room slots are in use. Try again later', false, true);
+        }
+        return stop(k === 'peer-unavailable' ? 'This room has closed' : 'Could not connect. Try again', false, true);
+      }
+      if (k === 'unavailable-id' && mode === 'wait') stop('A room with this password is already open. Press Join instead', false, true); else if (k === 'peer-unavailable' && mode === 'wait') stop('No open room with this password. Ask the host to open it first', false, true); else if (mode === 'wait') stop('Could not reach the server that connects players. Try again', false, true); });
   }
   const send = (c, m) => { if (c?.open) try { c.send(m); } catch { /* закрывается */ } };
   const all = (m, but) => { for (const c of guests) if (c !== but && c.hero) send(c, m); };
 
   // гость
-  function call(P, id, my, t) { const c = link = P.connect(id, { reliable: true, serialization: 'json' }); c.last = now();
+  function call(P, id, my, t) { const c = link = P.connect(id, { ...(publicRoom ? { label: 'public' } : {}), reliable: true, serialization: 'json' }); c.last = now();
+    if (publicRoom) c.on('open', () => { if (my === turn) send(c, { t: 'join', v: VER, hero: wanted }); });
+    c.on('error', () => { if (my === turn) stop('Lost the connection to the host', false, true); });
     c.on('data', async m => { if (my !== turn || !m || typeof m !== 'object') return; c.last = now();
-      if (m.t === 'nonce' && typeof m.n === 'string') { if (m.v !== VER) return stop('The host has another version of the game. Both should reload the page', false, true); const h = await hex(`bastionna13/key/${word}/${m.n}`); if (my === turn) send(c, { t: 'key', h, hero: HEROES.includes(state.hero) ? state.hero : 'denis' }); }
+      if (publicRoom && mode === 'wait' && m.t === 'taken' && valid(m.r) && m.r.includes(wanted) && m.r.length < HEROES.length) {
+        const id = selected; stop('', true); selected = id; paint('That hero was just taken. Choose another', true); choose(m.r); return;
+      }
+      if (!publicRoom && mode === 'wait' && m.t === 'nonce' && typeof m.n === 'string' && /^[0-9a-f]{16,32}$/.test(m.n)) { if (m.v !== VER) return stop('The host has another version of the game. Both should reload the page', false, true); const h = await hex(`bastionna13/key/${word}/${m.n}`); if (my === turn) send(c, { t: 'key', h, hero: HEROES.includes(state.hero) ? state.hero : 'denis' }); }
       else if (m.t === 'full') stop('The room is full', false, true);
-      else if (m.t === 'you' && HEROES.includes(m.h)) { const first = mode === 'wait'; me = m.h; if (first) { clearTimeout(t); mode = 'join'; } roster(m.r); if (first) { meet(m.w); start(); const v = vec(m.v, 3); if (v && Math.abs(v[0]) < 1000 && Math.abs(v[1]) < 1000) ctx.drive?.rest(v[0], v[1], v[2], true); } else { ctx.setHero(me, true); seat(); paint(); } }
+      else if (m.t === 'you' && valid(m.r) && m.r.includes(m.h) && (!publicRoom || mode !== 'wait' || m.h === wanted)) { const first = mode === 'wait'; me = m.h; if (first) { clearTimeout(t); selected = null; mode = 'join'; } roster(m.r); if (first) { meet(m.w); start(); const v = vec(m.v, 3); if (v && Math.abs(v[0]) < 1000 && Math.abs(v[1]) < 1000) ctx.drive?.rest(v[0], v[1], v[2], true); } else { ctx.setHero(me, true); seat(); paint(); } }
       else if (R.on) hear(m, null); });
-    c.on('close', () => { if (my === turn) stop(R.on ? 'The room is closed' : 'The room did not let you in. Check the password', false, true); });
+    c.on('close', () => { if (my === turn) stop(R.on || publicRoom ? 'The room is closed' : 'The room did not let you in. Check the password', false, true); });
   }
-  const roster = r => { if (!Array.isArray(r)) return; const was = R.on ? new Set(taken.keys()) : null; taken.clear(); for (const h of r) if (HEROES.includes(h)) taken.set(h, null); for (const [h, o] of [...others]) if (o.npc ? taken.has(h) : !taken.has(h) || h === me) drop(h); cull(); if (was) for (const h of taken.keys()) if (!was.has(h) && h !== me) note(`${name(h)} is here`); if (was) for (const h of was) if (!taken.has(h) && h !== me) note(`${name(h)} left`); paint(); };
+  const roster = r => { if (!valid(r) || !r.includes(me)) return; const was = R.on ? new Set(taken.keys()) : null; taken.clear(); for (const h of r) if (HEROES.includes(h)) taken.set(h, null); for (const [h, o] of [...others]) if (o.npc ? taken.has(h) : !taken.has(h) || h === me) drop(h); cull(); if (was) for (const h of taken.keys()) if (!was.has(h) && h !== me) note(`${name(h)} is here`); if (was) for (const h of was) if (!taken.has(h) && h !== me) note(`${name(h)} left`); paint(); };
 
   // хост
-  function greet(c) { if (guests.size >= 8) return void c.close(); guests.add(c); c.last = now(); c.n = 0; c.t0 = now(); const n = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16)).join('');
-    c.on('open', () => send(c, { t: 'nonce', n, v: VER })); c.wait = setTimeout(() => { if (!c.hero) c.close(); }, 15000);
-    const bye = () => { if (!guests.delete(c)) return; clearTimeout(c.wait); if (c.hero) { taken.delete(c.hero); drop(c.hero); note(`${name(c.hero)} left`); tellAll(); } }; c.bye = bye; c.on('close', bye); c.on('error', () => c.close());
+  function greet(c) { if (guests.size >= 8) return void c.close(); guests.add(c); c.last = now(); c.n = 0; c.t0 = now(); const n = publicRoom ? null : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16)).join('');
+    if (!publicRoom) c.on('open', () => send(c, { t: 'nonce', n, v: VER }));
+    c.wait = setTimeout(() => { if (!c.hero) { c.bye(); c.close(); } }, 15000);
+    const bye = () => { if (!guests.delete(c)) return; clearTimeout(c.wait); if (c.hero) { taken.delete(c.hero); drop(c.hero); note(`${name(c.hero)} left`); tellAll(); } }; c.bye = bye; c.on('close', bye); c.on('error', () => { bye(); c.close(); });
     c.on('data', async m => { if (!m || typeof m !== 'object' || !guests.has(c)) return; c.last = now(); if (now() - c.t0 > 1000) { c.t0 = now(); c.n = 0; } if (++c.n > 80) return void c.close();
-      if (c.hero) return hear(m, c); if (m.t !== 'key' || c.busy) return; c.busy = true; const h = await hex(`bastionna13/key/${word}/${n}`); if (m.h !== h || !guests.has(c)) return void c.close();
-      const want = HEROES.includes(m.hero) && !taken.has(m.hero) ? m.hero : HEROES.find(q => !taken.has(q)); if (!want) { send(c, { t: 'full' }); return void setTimeout(() => c.close(), 500); }
+      if (c.hero) return hear(m, c); if (c.busy) return;
+      if (publicRoom) {
+        if (m.t !== 'join' || m.v !== VER || !HEROES.includes(m.hero)) return c.close();
+        c.busy = true;
+      } else {
+        if (m.t !== 'key') return;
+        c.busy = true; const h = await hex(`bastionna13/key/${word}/${n}`); if (m.h !== h || !guests.has(c)) return void c.close();
+      }
+      const want = HEROES.includes(m.hero) && !taken.has(m.hero) ? m.hero : publicRoom ? null : HEROES.find(q => !taken.has(q));
+      if (!want) {
+        send(c, publicRoom && taken.size < HEROES.length ? { t: 'taken', r: R.taken() } : { t: 'full' });
+        clearTimeout(c.wait); c.wait = setTimeout(() => { bye(); c.close(); }, 500); return;
+      }
       clearTimeout(c.wait); claim(c, want); send(c, { t: 'you', h: want, r: R.taken(), w: world(), v: carNow() }); note(`${name(want)} is here`); tellAll(c); }); }
   function claim(c, h) { if (!HEROES.includes(h) || taken.has(h)) return false; const old = c ? c.hero : me; if (old) { taken.delete(old); drop(old); } if (others.get(h)?.npc) drop(h); taken.set(h, c); if (c) c.hero = h; else me = h; cull(); return true; }
   const cull = () => { for (const h of [...ctx.mates?.list.keys() ?? []]) if (taken.has(h)) ctx.mates.drop(h); }; // пришёл живой человек, компьютерный уходит
@@ -89,7 +266,7 @@ export default function room(ctx) {
   function pick(h) { if (!R.on || h === me) return; if (mode === 'host') { if (claim(null, h)) { ctx.setHero(me, true); seat(); tellAll(); } else paint(); } else { send(link, { t: 'pick', h }); paint(); } }
 
   // ---------- сообщения: чужому не верим, берём только знакомые поля ----------
-  function hear(m, c) { const h = c ? c.hero : m.h;
+  function hear(m, c) { if (typeof m.t !== 'string' || m.t.length > 8) return; const h = c ? c.hero : m.h;
     if (m.t === 'p') { const d = m.d; if (!HEROES.includes(h) || h === me || !vec(d, 11)) return; place(h, d); if (c) all({ t: 'p', h, d }, c); }
     else if (m.t === 'c') { if (typeof m.x !== 'string' || !HEROES.includes(h) || h === me) return; if (c) { if (now() - (c.said ?? -1e9) < 400) return; c.said = now(); } const x = clean(m.x); if (!x) return; heard(h, x); if (c) all({ t: 'c', h, x }, c); }
     else if (m.t === 'v') { const d = vec(m.d, 7); if (!d || !HEROES.includes(h) || h === me || Math.abs(d[0]) > 1000 || Math.abs(d[1]) > 1000 || Math.abs(d[3]) > 40) return; if (c && !(others.get(h)?.pose === -1 || d[6] && V.by === h)) return; const D = ctx.drive; if (D?.on && !D.seat && idx(me) < idx(h)) return; if (c) { const o = R.car.driver(); if (o && o !== h && idx(o) < idx(h)) return; } wheel(h, d); if (c) all({ t: 'v', h, d }, c); }
@@ -120,10 +297,12 @@ export default function room(ctx) {
   // ---------- вошли, вышли ----------
   const seat = () => { if (!p.active) p.respawn('start'); };
   function start() { if (ctx.drive?.on) ctx.drive.getOut(true); known = known0(); V.q.length = 0; V.by = null; V.parked = true; ctx.friend?.bench?.(true); ctx.setHero(me, true); seat(); ctx.emit('room', true); paint(); enter.focus({ preventScroll: true }); }
-  function stop(msg, quiet, bad) { const was = R.on, inside = p.active; turn++; clearTimeout(retry); const P = peer; peer = null; link = null; mode = ''; for (const c of guests) clearTimeout(c.wait); guests.clear(); taken.clear(); for (const h of [...others.keys()]) drop(h); me = ''; known = null; V.q.length = 0; V.parked = true; shut();
+  function stop(msg, quiet, bad) { const was = R.on, inside = p.active; turn++; clearTimeout(retry); clearTimeout(deadline);
+    for (const timer of probes.values()) clearTimeout(timer);
+    probes.clear(); selected = null; publicRoom = false; word = '';
+    const P = peer; peer = null; link = null; mode = ''; for (const c of guests) clearTimeout(c.wait); guests.clear(); taken.clear(); for (const h of [...others.keys()]) drop(h); me = ''; known = null; V.q.length = 0; V.parked = true; shut();
     try { P?.destroy(); } catch { /* уже закрыт */ }
     if (was) { ctx.setHero(null, true); ctx.friend?.bench?.(false); ctx.emit('room', false); if (inside && msg) note(msg, 6); } if (!quiet) paint(msg, bad); }
-  addEventListener('pagehide', () => { try { peer?.destroy(); } catch { /* закрывается */ } });
 
   // ---------- общий мир: время, лампы, двери ----------
   // Часы у всех идут сами, поэтому шлём только передвинутые стрелки, а хозяин раз в 10 секунд сверяет время.
