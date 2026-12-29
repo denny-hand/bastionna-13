@@ -27,6 +27,9 @@ export const LOOKS = {
   tamara: { name: 'Tamara', ru: 'Тамара', height: 1.70, build: .92, slim: 1, soft: 1, skin: '#d8a888', eyes: '#46321f', lips: '#a85f58', hair: { color: '#2a1d16', bob: 1, curls: 1, fall: .41, flow: 1.15 }, smile: .15, grin: 5, ring: '#d3d6da',
     beard: { amount: 0, len: 0 }, mustache: { amount: 0, len: 0 }, shirt: '#eeedf2', bare: 1, crop: 1, watch: 1, pants: '#c6baa0', shorts: 1, boots: 1, shoes: '#1b1b1e', sole: '#141416', socks: '#ecebe8',
     alt: { bare: 0, crop: 0, shorts: 0, boots: 0, bib: 1, pants: '#33548c', loose: .012, shoes: '#e9e7e1', sole: '#f2f0ea' } },
+  // гость, не герой: стоит у окна с красным креслом на плече. Кресло, поясная сумка и разговор в igorek.js
+  igorek: { name: 'Igorek', ru: 'Игорёк', height: 1.80, build: .92, skin: '#deb096', eyes: '#3d2c20', hair: { color: '#1b1614', top: .012, side: .003, back: .004, line: .15, wave: .1 }, smile: .35, grin: 6,
+    beard: { amount: .28, len: .0008, color: '#2a211d' }, mustache: { amount: .2, len: .0008 }, shirt: '#17181b', pants: '#8c9fb2', shorts: 1, shoes: '#e9e7e1', socks: '#f1efe9' },
   // гостья, не герой: приходит полежать. Юбка, длинная футболка, пучок и рисунки в maneshka.js
   maneshka: { name: 'Maneshka', ru: 'Манешка', height: 1.64, build: .9, soft: 1, skin: '#deb092', eyes: '#33241b', lips: '#a8605a', hair: { color: '#1c1512', top: .012, side: .006, back: .010, line: .05, wave: .08 }, smile: .3, grin: 5, ring: '#cfd2d6',
     beard: { amount: 0, len: 0 }, mustache: { amount: 0, len: 0 }, shirt: '#26262b', pants: '#17171a', shoes: '#141416', sole: '#1d1d20', socks: '#17171a' },
