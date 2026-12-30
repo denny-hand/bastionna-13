@@ -86,6 +86,26 @@ function match(ctx, changed) {
 }
 
 const xAt = i => ((i & 7) - 3.5) * CELL, zAt = i => (3.5 - (i >> 3)) * CELL;
+// Контуры в сетке 40×40. Общая подставка и отдельные детали внутри силуэта.
+const icons = {
+  p: ['M11 31Q16 26 16 20C7 13 14 5 20 5S33 13 24 20Q24 26 29 31Z','M15 21H25'],
+  r: ['M10 31L13 16L8 13V5H14V9H17V5H23V9H26V5H32V13L27 16L30 31Z','M13 16H27M11 28H29'],
+  n: ['M8 31Q8 16 19 10L18 4L24 8L29 5L28 12L35 21L31 25L23 21L20 31Z','M12 24Q14 16 20 13M25 14L26 15M30 20L31 21'],
+  b: ['M9 31Q11 27 16 24Q5 18 17 9C14 2 26 2 23 9L26 12L20 19L28 14Q34 20 24 24Q29 27 31 31Z','M15 24H25M13 28H27'],
+  q: ['M10 31L12 25L5 10L14 17L13 7L18 15L20 4L23 15L28 7L27 17L35 10L28 25L30 31Z','M12 24Q20 21 28 24M12 27H28'],
+  k: ['M11 31L12 25C-1 12 11 8 18 15V10H14V6H18V3H22V6H26V10H22V15C29 8 41 12 28 25L29 31Z','M20 15V23M12 25Q20 21 28 25M12 28H28']
+};
+function drawIcon(g,p,x,y,size) {
+  const white = color(p)==='w', [body,lines] = icons[p.toLowerCase()];
+  g.save(); g.translate(x-size/2,y-size/2); g.scale(size/40,size/40);
+  g.fillStyle = white ? '#fff6db' : '#291c19'; g.strokeStyle = white ? '#291c19' : '#fff2d4';
+  g.lineJoin = g.lineCap = 'round'; g.lineWidth = 2;
+  for (const path of [body,'M10 31H30L34 36H6Z']) {
+    const q = new Path2D(path); g.fill(q); g.stroke(q);
+  }
+  g.lineWidth = 1.6; g.stroke(new Path2D(lines)); g.restore();
+}
+
 function table(ctx) {
   const { THREE: T, Batch, mats } = ctx, root = new T.Group(), wood = new Batch();
   root.name = 'chess'; root.position.set(X, ctx.PLAN.YF + TOP, Z); ctx.scene.add(root);
@@ -95,7 +115,7 @@ function table(ctx) {
   for (let i = 0; i < 64; i++) {
     const x = xAt(i), z = zAt(i), h = CELL / 2;
     const light = ((i & 7) + (i >> 3)) % 2;
-    wood.box(x-h,-.0005,z-h,x+h,0,z+h, light ? '#edc893' : '#88472c');
+    wood.box(x-h,-.0005,z-h,x+h,0,z+h, light ? '#edc893' : '#8a5a38');
     // Тонкие волокна шпона, в том же меше, без карты текстуры.
     for (let j = 0; j < 5; j++) {
       const v = z + (j-2)*.007 + .002*Math.sin(i*11+j), u = v + .001*Math.cos(i+j);
@@ -103,7 +123,23 @@ function table(ctx) {
       wood.quad([a,.00004,v],[a,.00004,v+.0005],[b,.00004,u+.0002],[b,.00004,u],[0,1,0], light ? '#dfb57e' : '#794026');
     }
   }
-  root.add(wood.mesh(mats.paint, false));
+  const base = wood.mesh(mats.paint, false); root.add(base);
+  // Локальное освещение только в режиме игры. Не добавляем источники света в комнату.
+  const lit = new T.MeshBasicMaterial({ vertexColors:true, toneMapped:false });
+  const carved = new T.MeshBasicMaterial({ vertexColors:true, toneMapped:false });
+  carved.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 chessNormal;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      mat3 m = mat3(instanceMatrix);
+      chessNormal = normalMatrix * m * (normal / vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2])));
+    `);
+    shader.fragmentShader = 'varying vec3 chessNormal;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      vec3 n = normalize(chessNormal);
+      float sheen = pow(max(dot(n, normalize(vec3(-.4,.55,1.))),0.),18.);
+      diffuseColor.rgb = diffuseColor.rgb * (.76 + .38*n.y - .18*n.x) + vec3(.38,.31,.22)*sheen + .09*pow(1.-abs(n.z),3.);
+    `);
+  };
   const matrix = new T.Matrix4(), tint = new T.Color(), sets = {};
   // Профили токарных деталей в миллиметрах. По одному пакету на тип, включая превращения.
   for (const type of 'pnbrqk') {
@@ -114,26 +150,30 @@ function table(ctx) {
     part.geo(new T.TorusGeometry(12,.75,5,16).rotateX(Math.PI/2).translate(0,5,0), matrix.identity(), '#bc9964');
     if (type === 'p') bead(25,8);
     if (type === 'b') {
-      bead(40,9,1.25);
-      part.geo(new T.BoxGeometry(3,4,16).rotateY(.65).translate(0,49,0), matrix.identity());
+      const cap = new T.Shape();
+      cap.moveTo(-5,30); cap.bezierCurveTo(-16,38,-6,47,0,54);
+      cap.lineTo(5,48); cap.lineTo(-2,37); cap.lineTo(8,44);
+      cap.quadraticCurveTo(13,35,5,30);
+      part.geo(new T.ExtrudeGeometry(cap,{depth:10,bevelSize:.4,bevelThickness:1}).translate(0,0,-5),matrix.identity());
+      bead(55,2.5);
     }
-    if (type === 'k') { bead(42,9,.7); part.box(-2,46,-2,2,62,2); part.box(-8,53,-2,8,57,2); }
+    if (type === 'k') { bead(42,9,.7); part.box(-2,46,-2,2,65,2); part.box(-10,54,-2,10,59,2); }
     if (type === 'n') {
       const shape = new T.Shape(); shape.moveTo(-10,17);
-      for (const [x,y] of [[-10,32],[-6,42],[0,48],[2,41],[13,32],[11,26],[1,29],[5,17]]) shape.lineTo(x,y);
+      for (const [x,y] of [[-12,30],[-8,39],[-2,43],[-3,50],[4,45],[8,48],[8,41],[16,32],[13,27],[4,31],[2,25],[6,17]]) shape.lineTo(x,y);
       part.geo(new T.ExtrudeGeometry(shape,{ depth: 10, bevelSize: 1, bevelThickness: 1, bevelSegments: 1 }).translate(0,0,-5), matrix.identity());
     }
     if (type === 'q' || type === 'r') {
       const y = h + 8;
       part.geo(new T.CylinderGeometry(12,9,8,16).translate(0,h+4,0), matrix.identity());
       for (let j = 0; j < 6; j++) {
-        const tooth = type === 'q' ? new T.ConeGeometry(4,10,6) : new T.BoxGeometry(6,6,5);
-        part.geo(tooth.translate(0,y+3,9).rotateY(j*Math.PI/3), matrix.identity());
+        const tooth = type === 'q' ? new T.ConeGeometry(4,15,6) : new T.BoxGeometry(6,8,6);
+        part.geo(tooth.translate(0,y+4,10).rotateY(j*Math.PI/3), matrix.identity());
       }
       if (type === 'q') bead(y+6,5);
     }
     const set = sets[type] = new T.InstancedMesh(part.mesh(mats.paint).geometry, mats.paint, 20);
-    set.boundingSphere = new T.Sphere(new T.Vector3(), .45); root.add(set);
+    set.cells = []; set.boundingSphere = new T.Sphere(new T.Vector3(), .45); root.add(set);
   }
   const marks = new T.InstancedMesh(new T.PlaneGeometry(CELL*.96,CELL*.96).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({ transparent: true, opacity: .68, depthWrite: false }), 64);
@@ -147,15 +187,41 @@ function table(ctx) {
     marks.instanceMatrix.needsUpdate = true;
     if (marks.instanceColor) marks.instanceColor.needsUpdate = true;
   }
-  let pieces = [], time = 1;
+  let pieces = [], time = 1, flat = false;
+  const canvas = document.createElement('canvas'), pen = canvas.getContext('2d'), point = new T.Vector3();
+  canvas.id = 'chessIcons';
+  function mode(active, top = false) {
+    flat = top; canvas.hidden = !flat;
+    base.material = active ? lit : mats.paint;
+    for (const set of Object.values(sets)) set.material = active ? carved : mats.paint;
+    if (flat) {
+      canvas.width = innerWidth*2; canvas.height = innerHeight*2;
+      pen.scale(2,2);
+    }
+    render(time*time*(3-2*time));
+  }
+  function pick(ray) {
+    const hit = ray.intersectObjects(Object.values(sets),false)[0];
+    return hit?.object.cells[hit.instanceId];
+  }
   function render(k) {
     for (const set of Object.values(sets)) set.count = 0;
-    for (const { p,x,y,z,from } of pieces) {
+    if (flat) pen.clearRect(0,0,innerWidth,innerHeight);
+    for (const { p,x,y,z,from,i } of pieces) {
       const set = sets[p.toLowerCase()], white = color(p) === 'w';
-      matrix.makeScale(white ? .001 : -.001,.001,white ? .001 : -.001);
+      if (flat && i != null) {
+        const a = from ?? i;
+        point.set(xAt(a)*(1-k)+x*k,0,zAt(a)*(1-k)+z*k).add(root.position).project(ctx.camera);
+        const size = CELL * ctx.camera.projectionMatrix.elements[5]*innerHeight/(2*1.36);
+        drawIcon(pen,p,(1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2,size);
+        continue;
+      }
+      set.cells[set.count] = i;
+      const scale = white ? .00088 : -.00088;
+      matrix.makeScale(scale,.00056,scale);
       if (from != null && k < 1) matrix.setPosition(xAt(from)*(1-k)+x*k,y*k+.073*Math.sin(Math.PI*k),zAt(from)*(1-k)+z*k);
       else matrix.setPosition(x,y,z);
-      set.setMatrixAt(set.count, matrix); set.setColorAt(set.count++,tint.set(white ? '#fff0ca' : '#281820'));
+      set.setMatrixAt(set.count, matrix); set.setColorAt(set.count++,tint.set(white ? '#fff0ca' : '#3a2a22'));
     }
     for (const set of Object.values(sets)) if (set.count) {
       set.instanceMatrix.needsUpdate = true; set.instanceColor.needsUpdate = true;
@@ -178,7 +244,7 @@ function table(ctx) {
     time = m ? 0 : 1; render(time);
     if (m) ctx.sound?.play?.(captured ? 'latch' : 'click', { pos: [X,root.position.y,Z], gain:.23, rate:captured ? .85 : .64 });
   }
-  return { root, arrange, highlight, get moving() { return time < 1; }, tick(dt) {
+  return { root, arrange, highlight, mode, canvas, pick, get moving() { return time < 1; }, tick(dt) {
     time = Math.min(1,time+dt*3.8); render(time*time*(3-2*time));
   } };
 }
@@ -194,6 +260,7 @@ export default function chess(ctx) {
   ui.innerHTML = '<div class="squares" aria-label="Chessboard"></div><aside><div class="portrait"></div><article><strong aria-live="polite"></strong><div></div><small></small><footer></footer></article></aside>';
   document.body.append(ui);
   const [area, rail] = ui.children, [photo, card] = rail.children, [title, detail, record, actions] = card.children;
+  area.append(model.canvas);
   const online = matchState.online, mySide = () => online() ? matchState.mine() : 'w';
   const seats = t => sit.list.filter(s => !s.gone && Math.abs(s.y-ctx.PLAN.YF)<.05 &&
     Math.hypot(s.x-(t==='w' ? 6.32 : 6.14),s.z-(t==='w' ? 4.70 : 2.16)) < .12);
@@ -211,10 +278,11 @@ export default function chess(ctx) {
   function restore(q) { p.warp(q.x,q.y,q.z,q.yaw,q.pitch); }
   function leave() {
     if (!open) return;
+    photo.classList.remove('live');
     open = false; ui.hidden = true; document.body.classList.remove('playingChess');
     if (seated && p.sit === seated.q && !p.ride) restore(seated.from);
     seated = null; selected = cursor = -1; choices = null; confirm = false;
-    camera.zoom = 1; camera.clearViewOffset(); p.boardInput(false); highlight();
+    model.mode(false); camera.zoom = 1; camera.clearViewOffset(); p.boardInput(false); highlight();
   }
   function enter() {
     if (open || !p.active || p.paused || p.ride || p.sit) return;
@@ -232,13 +300,15 @@ export default function chess(ctx) {
   function frame() {
     if (!open) return;
     const a = area.getBoundingClientRect(), w = innerWidth, h = innerHeight;
-    const size = Math.min(a.width,a.height), angle = size < 480 ? .105 : .25, distance = 1.36;
+    const flat = w <= 900 || h < 500, angle = flat ? .08 : 35*Math.PI/180, distance = 1.36;
+    const size = flat ? Math.min(a.width,a.height) : Math.min(a.width*.92,a.height*1.09);
     facing = mySide() || 'w';
     camera.zoom = 2 * distance * Math.tan(camera.fov*Math.PI/360) * size / (.364*h);
     camera.setViewOffset(w,h,w/2-a.left-a.width/2,h/2-a.top-a.height/2,w,h);
     view.set(X,pos.y+distance*Math.cos(angle),Z+(facing==='w' ? 1 : -1)*distance*Math.sin(angle));
     camera.position.copy(view);
     camera.lookAt(pos); camera.updateMatrixWorld();
+    model.mode(true,flat);
     inset = photo.getBoundingClientRect();
   }
   ctx.on('resize',frame);
@@ -253,7 +323,9 @@ export default function chess(ctx) {
     if (!open || !online() || !mySide() || !inset?.width) return;
     const h = matchState.players[opposite(facing)], o = room.others.get(h);
     const actor = o?.fig?.root;
-    if (!actor?.visible || !actor.parent || !o.seen || !(o.pose > 0) || Math.hypot(o.x-X,o.z-Z,o.y-ctx.PLAN.YF)>2) return;
+    const live = !!actor?.visible && !!actor.parent && o.seen && o.pose>0 && Math.hypot(o.x-X,o.z-Z,o.y-ctx.PLAN.YF)<=2;
+    photo.classList.toggle('live',live);
+    if (!live) return;
     const height = o.y+o.pose+.69*(ctx.heroes[h]?.height ?? 1.75)/1.75;
     const yaw = actor.rotation.y;
     portrait.position.set(o.x+.96*Math.sin(yaw),height+.085,o.z+.96*Math.cos(yaw));
@@ -293,6 +365,7 @@ export default function chess(ctx) {
   }
   function button(text,act) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = text;
+    if (['White','Black','New game','Accept','Queen'].includes(text) || confirm && text==='Resign' || text==='Leave' && !actions.querySelector('.primary')) b.className = 'primary';
     b.onclick = () => { b.blur(); if (open && !p.paused) act(); }; actions.append(b);
   }
   const command = (text,a) => button(text,()=>matchState.send(a));
@@ -300,7 +373,9 @@ export default function chess(ctx) {
     const { board, players, turn, over, draw } = matchState, t = mySide(), net = online();
     const waiting = net && !(players.w && players.b);
     actions.replaceChildren();
-    title.textContent = over || (waiting ? 'Waiting for a player' : sideName(turn)+' to move'+(board.inCheck ? ' · Check' : ''));
+    const yours = net && matchState.canMove();
+    title.classList.toggle('mine',yours);
+    title.textContent = over || (waiting ? 'Waiting for a player' : (yours ? 'Your move' : sideName(turn)+' to move')+(board.inCheck ? ' · Check' : ''));
     detail.textContent = net ? (t ? 'You play '+sideName(t) : waiting ? 'Choose your side' : 'Watching') : 'Both sides · Invite via Play with friends';
     const rival = players[opposite(t)];
     if (net && t && rival) detail.textContent += ' · vs '+(ctx.heroes?.[rival]?.name ?? rival);
@@ -344,9 +419,11 @@ export default function chess(ctx) {
   area.addEventListener('pointerup',e=>{
     if (!open || e.button !== 0 || !e.isPrimary) return;
     ray.setFromCamera({ x:2*e.clientX/innerWidth-1, y:1-2*e.clientY/innerHeight },camera);
+    cursor = -1;
+    const piece = model.pick(ray);
+    if (piece != null) { choose(piece); return; }
     if (!ray.ray.intersectPlane(plane,hit)) return;
     const x = Math.floor((hit.x-X)/CELL+4), y = Math.floor((Z-hit.z)/CELL+4);
-    cursor = -1;
     if (x>=0 && x<8 && y>=0 && y<8) choose(y*8+x);
   });
   addEventListener('keydown',e=>{
