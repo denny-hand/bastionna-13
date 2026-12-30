@@ -6,7 +6,7 @@ import voicechat from './voicechat.js';
 // Общее для всех: где кто стоит, сидит и куда смотрит, кофе и сигарета в руке, чат, время суток, лампы, двери, Mini, белый бус и тревога.
 // Mini: положение шлёт тот, кто за рулём. Бус и тревогу ведёт хост. Квесты друга и касса магазина у каждого свои.
 const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const VER = 6, HEROES = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara', 'natasha'], COLOR = { denis: '#ffd27a', vlados: '#7db7ff', romanych: '#b9e07a', danych: '#ff9fb0', natusha: '#c9a2ff', yarik: '#7fe0d0', tamara: '#ff8a5c', natasha: '#f2dc9b' }, MIN = 5, SAYMAX = 160;
+const VER = 7, HEROES = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara', 'natasha'], COLOR = { denis: '#ffd27a', vlados: '#7db7ff', romanych: '#b9e07a', danych: '#ff9fb0', natusha: '#c9a2ff', yarik: '#7fe0d0', tamara: '#ff8a5c', natasha: '#f2dc9b' }, MIN = 5, SAYMAX = 160;
 const num = (v, a, b) => typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(a, v)) : null;
 const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
@@ -227,6 +227,7 @@ export default function room(ctx) {
   const send = (c, m) => { if (c?.open) try { c.send(m); } catch { /* закрывается */ } };
   const all = (m, but) => { for (const c of guests) if (c !== but && c.hero) send(c, m); };
 
+  R.chess = d => mode === 'host' ? all({ t: 'chess', d }) : send(link, { t: 'chess', d });
   // гость
   function call(P, id, my, t) { const c = link = P.connect(id, { ...(publicRoom ? { label: 'public' } : {}), reliable: true, serialization: 'json' }); c.last = now();
     if (publicRoom) c.on('open', () => { if (my === turn) send(c, { t: 'join', voice: true, v: VER, hero: wanted }); });
@@ -247,7 +248,7 @@ export default function room(ctx) {
   function greet(c) { if (guests.size >= 8) return void c.close(); guests.add(c); c.last = now(); c.n = 0; c.t0 = now(); const n = publicRoom ? null : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16)).join('');
     if (!publicRoom) c.on('open', () => send(c, { t: 'nonce', n, v: VER }));
     c.wait = setTimeout(() => { if (!c.hero) { c.bye(); c.close(); } }, 15000);
-    const bye = () => { if (!guests.delete(c)) return; clearTimeout(c.wait); if (c.hero) { taken.delete(c.hero); drop(c.hero); note(`${name(c.hero)} left`); tellAll(); } }; c.bye = bye; c.on('close', bye); c.on('error', () => { bye(); c.close(); });
+    const bye = () => { if (!guests.delete(c)) return; clearTimeout(c.wait); if (c.hero) { ctx.chess?.release(c.hero); taken.delete(c.hero); drop(c.hero); note(`${name(c.hero)} left`); tellAll(); } }; c.bye = bye; c.on('close', bye); c.on('error', () => { bye(); c.close(); });
     c.on('data', async m => { if (!m || typeof m !== 'object' || !guests.has(c)) return; c.last = now(); if (now() - c.t0 > 1000) { c.t0 = now(); c.n = 0; } if (++c.n > 80) return void c.close();
       if (c.hero) return hear(m, c); if (c.busy) return;
       if (publicRoom) {
@@ -264,8 +265,8 @@ export default function room(ctx) {
       }
       if (c.peer === peer.id || [...taken.values()].some(other => other?.peer === c.peer)) return c.close();
       c.voice = m.voice === true;
-      clearTimeout(c.wait); claim(c, want); send(c, { t: 'you', h: want, r: R.taken(), w: world(), v: carNow() }); note(`${name(want)} is here`); tellAll(c); }); }
-  function claim(c, h) { if (!HEROES.includes(h) || taken.has(h)) return false; const old = c ? c.hero : me; if (old) { taken.delete(old); drop(old); } if (others.get(h)?.npc) drop(h); taken.set(h, c); if (c) c.hero = h; else me = h; cull(); return true; }
+      clearTimeout(c.wait); claim(c, want); send(c, { t: 'you', h: want, r: R.taken(), w: world(), v: carNow() }); if (ctx.chess) send(c, { t: 'board', d: ctx.chess.snapshot() }); note(`${name(want)} is here`); tellAll(c); }); }
+  function claim(c, h) { if (!HEROES.includes(h) || taken.has(h)) return false; const old = c ? c.hero : me; if (old) { ctx.chess?.release(old); taken.delete(old); drop(old); } if (others.get(h)?.npc) drop(h); taken.set(h, c); if (c) c.hero = h; else me = h; cull(); return true; }
   const cull = () => { for (const h of [...ctx.mates?.list.keys() ?? []]) if (taken.has(h)) ctx.mates.drop(h); }; // пришёл живой человек, компьютерный уходит
   function tellAll(but) {
     all({ t: 'r', r: R.taken() }, but);
@@ -277,7 +278,12 @@ export default function room(ctx) {
 
   // ---------- сообщения: чужому не верим, берём только знакомые поля ----------
   function hear(m, c) { if (typeof m.t !== 'string' || m.t.length > 8) return; const h = c ? c.hero : m.h;
-    if (m.t === 'p') { const d = m.d; if (!HEROES.includes(h) || h === me || !vec(d, 11)) return; place(h, d); if (c) all({ t: 'p', h, d }, c); }
+    if (m.t === 'board' && !c) ctx.chess?.receive(m.d, true);
+    else if (m.t === 'chess') {
+      if (!c) ctx.chess?.receive(m.d, false);
+      else if (now() - (c.chessAt ?? -1000) >= 100) { c.chessAt = now(); ctx.chess?.request(h, m.d); }
+    }
+    else if (m.t === 'p') { const d = m.d; if (!HEROES.includes(h) || h === me || !vec(d, 11)) return; place(h, d); if (c) all({ t: 'p', h, d }, c); }
     else if (m.t === 'c') { if (typeof m.x !== 'string' || !HEROES.includes(h) || h === me) return; if (c) { if (now() - (c.said ?? -1e9) < 400) return; c.said = now(); } const x = clean(m.x); if (!x) return; heard(h, x); if (c) all({ t: 'c', h, x }, c); }
     else if (m.t === 'v') { const d = vec(m.d, 7); if (!d || !HEROES.includes(h) || h === me || Math.abs(d[0]) > 1000 || Math.abs(d[1]) > 1000 || Math.abs(d[3]) > 40) return; if (c && !(others.get(h)?.pose === -1 || d[6] && V.by === h)) return; const D = ctx.drive; if (D?.on && !D.seat && idx(me) < idx(h)) return; if (c) { const o = R.car.driver(); if (o && o !== h && idx(o) < idx(h)) return; } wheel(h, d); if (c) all({ t: 'v', h, d }, c); }
     else if (m.t === 'b' && !c) { const d = vec(m.d, 18); if (d && d[0] >= 1 && d[0] <= 5 && Math.abs(d[2]) < 1000 && Math.abs(d[3]) < 1000) { d[0] |= 0; ctx.patrol?.remote?.(d); } }

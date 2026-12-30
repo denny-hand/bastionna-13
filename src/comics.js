@@ -27,7 +27,7 @@ const DRAW = {
 // вещи: где лежит, размер в метрах, страницы (функция или путь к картинке)
 const ART = {
   door: [{ pages: [DRAW.robot], x: -.455, y: .27, a: .05 }, { pages: [DRAW.steam], x: -.285, y: .245, a: -.06 }, { pages: [DRAW.bench], x: -.125, y: .275, a: .03 }], // на дверце холодильника, под остальными бумажками
-  table: [{ pages: [DRAW.key0, DRAW.key1], x: 5.93, z: 3.12, a: .35 }, { pages: [DRAW.cat0, DRAW.cat1], x: 6.0, z: 2.95, a: -.5 }] };
+  table: [{ pages: [DRAW.key0, DRAW.key1], x: 5.875, y: .513, z: 2.88, a: .08 }, { pages: [DRAW.cat0, DRAW.cat1], x: 6.085, y: .513, z: 2.88, a: -.09 }] };
 const temp = 'Temporary sketch. The real ones are on the way'; // подпись, пока картинки не настоящие
 
 export default function comics(ctx) {
@@ -39,7 +39,7 @@ export default function comics(ctx) {
   const sheet = (o, i, w, h, curl) => { const q = new THREE.PlaneGeometry(w, h, 6, 8), P = q.attributes.position, U = q.attributes.uv; for (let j = 0; j < P.count; j++) { const v = P.getY(j) / h + .5, u = P.getX(j) / w + .5; P.setZ(j, curl * ((1 - v) ** 3 * (.4 + u) + .12 * sin(u * 5 + i))); U.setXY(j, (i + .004 + U.getX(j) * .992) / all.length, U.getY(j)); } q.computeVertexNormals(); const m = new THREE.Mesh(q, mat); m.receiveShadow = true; m.name = 'comics:' + i; return m; };
   const wp = new THREE.Vector3(), add = (o, pos, label, off) => ctx.interactables.push({ pos, r: 1.5, aim: .13, label, act: () => open(o), get off() { return !!off?.(); } });
   if (door) ART.door.forEach((o, i) => { const m = sheet(o, i, .135, .18, .009); m.position.set(o.x, o.y, .0578 + i * .0004); m.rotation.z = o.a; door.add(m); const b = new THREE.Mesh(new THREE.SphereGeometry(.0115, 14, 8, 0, 7, 0, PI / 2).rotateX(PI / 2).scale(1, 1, .7), ctx.magnet ??= new THREE.MeshStandardMaterial({ color: '#c9302c', roughness: .25 })); b.position.set(o.x - sin(o.a) * .076, o.y + cos(o.a) * .076, .0585 + i * .0004); door.add(b); door.updateMatrixWorld(true); add(o, m.getWorldPosition(new THREE.Vector3()), 'Look at the drawing', () => { m.getWorldPosition(wp); return Math.abs(door.rotation.y - PI) > .05; }); });
-  ART.table.forEach((o, j) => { const i = ART.door.length + j, m = sheet(o, i, .17, .227, .004), y = YF + (o.y ?? .515) + j * .004; m.rotation.set(-PI / 2, 0, o.a + PI, 'YXZ'); m.position.set(o.x, y, o.z); ctx.scene.add(m); m.updateMatrixWorld(); add(o, new THREE.Vector3(o.x, y, o.z), 'Read the comic'); });
+  ART.table.forEach((o, j) => { const i = ART.door.length + j, m = sheet(o, i, .17, .227, .004), y = YF + o.y; m.rotation.set(-PI / 2, 0, o.a + PI, 'YXZ'); m.position.set(o.x, y, o.z); ctx.scene.add(m); m.updateMatrixWorld(); add(o, new THREE.Vector3(o.x, y, o.z), 'Read the comic'); });
 
   // ---------- рассмотреть: лист во весь экран ----------
   document.head.insertAdjacentHTML('beforeend', '<style>#sheet{position:fixed;inset:0;z-index:40;display:grid;place-content:center;justify-items:center;gap:14px;background:rgba(14,14,18,.78);cursor:pointer}#sheet[hidden]{display:none}#sheet canvas{height:min(78vh,122vw);aspect-ratio:3/4;box-shadow:0 18px 60px rgba(0,0,0,.5);rotate:-.6deg}#sheet p{margin:0;color:#fff;font:600 15px/1.3 system-ui,sans-serif;text-align:center;opacity:.85}</style>');

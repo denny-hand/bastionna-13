@@ -385,6 +385,7 @@ export default function (ctx) {
   }
   // подъёмный стол, два монитора, системный блок, барный стул: со слов Дениса, фото нет.
   // dk, dx едут вместе со столешницей (y=0 её верх), dc это провода от пола до столешницы, они тянутся по высоте
+  const bar = { G: new Batch(), P: new Batch(), S: new Batch() };
   const dk = new Batch(), dx = new Batch(), dc = new Batch(), LOW = .74, HIGH = 1.11, BLK = '#1a1b1e'; {
     for (const z of [1.09, 1.93]) { box(P, 9.14, 0, z - .035, 9.74, .03, z + .035, BLK, .008); box(P, 9.42, .03, z - .04, 9.5, .6, z + .04, BLK, .006); box(dk, 9.43, -.66, z - .031, 9.49, -.062, z + .031, '#3a3c41'); }
     box(dk, 9.41, -.062, 1.03, 9.51, -.028, 1.99, BLK); box(dk, 9.1, -.028, .8, 9.78, 0, 2.2, '#202125', .006, 2);
@@ -400,11 +401,13 @@ export default function (ctx) {
     box(P, 9.665, 0, 1.36, 9.725, .038, 1.66, '#e6e4de', .006); tube(P, [[9.7, .025, 1.655], [9.72, .02, 1.7], [9.762, .008, 1.82], [9.762, .008, 2.0], [9.762, .008, 2.15], [9.765, .012, 2.24], [9.77, .06, 2.3]], .004, '#dedbd4', 24, 5);
     box(P, 9.31, .012, .815, 9.73, .45, 1.008, '#141518', .008); for (const x of [9.35, 9.69]) box(P, x - .02, 0, .83, x + .02, .012, .99, '#0b0b0c'); at(9.52, .23, 1.0095, 0, () => decal(X, .39, .41, [2 * 2048 + 1, 0, 2046, 2048], 2048)); for (let i = 0; i < 9; i++) box(P, 9.307, .06 + i * .04, .84, 9.311, .075 + i * .04, .985, '#2b2d32');
     tube(P, [[9.728, .3, .9], [9.765, .25, .95], [9.765, .03, 1.1], [9.75, .008, 1.25], [9.7, .03, 1.37]], .004, '#0d0d0f', 20, 5);
+    { const { G, P, S } = bar;
     const [x, z] = [8.25, 1.15], CR = '#8d9499'; loft(G, [[0, x, z, .205, .205], [.008, x, z, .205, .205], [.02, x, z, .16, .16], [.034, x, z, .06, .06], [.05, x, z, .034, .034], [.34, x, z, .034, .034], [.34, x, z, .024, .024], [.6, x, z, .024, .024]], CR, 32); cyl(P, x, .59, .612, z, .07, .1, '#1c1c1f', 18);
     put(G, new THREE.TorusGeometry(.12, .009, 8, 28), mat4(x - .1, .27, z, 0, PI / 2), CR); loft(P, [[.61, x, z, 0, 0], [.612, x, z, .165, .165], [.655, x, z, .17, .17], [.675, x, z, .145, .145], [.689, x, z, 0, 0]], '#1c1c1f', 24); rod(P, [x, .6, z + .05], [x + .02, .585, z + .19], .006, '#17181a', 6);
     surf(S, (u, v) => { const t = u * TAU, a = v * PI * .56, l = .006 * sin(t * 5 + 1) * v; return [x + cos(t) * (.198 * sin(a) + l), .63 + .062 * pow(max(0, cos(a)), .6) - .05 * smooth(.8, 1, v), z + sin(t) * (.198 * sin(a) + l)]; }, 40, 12, '#f1eee8', true); // бархатная накидка с ворсом по краю
     for (let i = 0; i < 420; i++) { const t = R(0, TAU), a = sqrt(R()) * PI * .54, r = .198 * sin(a), y = .63 + .062 * pow(max(0, cos(a)), .6) - .02 * smooth(1.3, 1.7, a), k = .55 * sin(a); surf(S, (u, v) => [x + cos(t) * (r - .003 + v * .02 * k) - sin(t) * (u - .5) * .011 * (1 - v), y - .003 + v * (.017 - .02 * k), z + sin(t) * (r - .003 + v * .02 * k) + cos(t) * (u - .5) * .011 * (1 - v)], 1, 1, i % 3 ? '#f6f4ef' : '#e4e0d8'); }
     col(x - .19, x + .19, z - .19, z + .19, .68); top(x - .17, x + .17, z - .17, z + .17, .68);
+    }
     at(9.788, 1.6, 2.47, -PI / 2, () => frame(.36, .48, '#1b1b1d', 'art', .01, .016)); loft(G, [[0, 9.58, 2.4, 0, 0], [0, 9.58, 2.4, .09, .09], [.27, 9.58, 2.4, .115, .115], [.27, 9.58, 2.4, .11, .11], [.012, 9.58, 2.4, .086, .086], [.012, 9.58, 2.4, 0, 0]], '#d9d8d4', 20); for (const [a, b, c] of [[9.55, .012, 2.38], [9.61, .012, 2.42], [9.548, .012, 2.437]]) crumple(a, b, c, .032); crumple(9.32, 0, 2.42, .03);
     blob(S, 7.52, .1615, 1.0, .17, .19, .13, '#2b2e35', { amp: .1 }); tube(S, [[7.42, .3, 1.12], [7.4, .2, 1.19], [7.44, .03, 1.2], [7.47, .012, 1.3], [7.55, .012, 1.24]], .011, '#17181b', 16, 5);
   }
@@ -493,6 +496,8 @@ export default function (ctx) {
   const mScr = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uMode: { value: 1 }, uMap: { value: screens() } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: SCREEN }), lampM = c => std({ color: '#efe6d2', roughness: .5, side: D2, emissive: c, emissiveIntensity: 0 });
   const add = (b, m, cast = true, rec = true) => { const o = b.mesh(m, cast, rec); root.add(o); return o; };
   chair.add(chS.mesh(mSoft), chG.mesh(mGloss)); root.add(chair);
+  const stool = new THREE.Group();
+  stool.add(bar.G.mesh(mGloss), bar.P.mesh(ctx.mats.paint), bar.S.mesh(mSoft)); root.add(stool);
   add(P, ctx.mats.paint); add(S, mSoft); add(G, mGloss); add(T, ctx.mats.cloth, false); add(C, asCloth(std({ vertexColors: true, roughness: .95, side: D2, map: tCloth }))); add(W, mWood); add(K9, mRug, false);
   // полосы снизу вверх: оранжевая, чёрная, оранжевая, чёрная, верхушка; чёрная краска местами стёрта и просвечивает
   const CONE = e => `vec3 pattern(vec2 uv){ float y=uv.y, k=max(smoothstep(.235,.245,y)*(1.-smoothstep(.395,.405,y)),smoothstep(.565,.575,y)*(1.-smoothstep(.735,.745,y)));
@@ -539,7 +544,7 @@ export default function (ctx) {
 
   // ---------- состояние ламп ----------
   state.floorLamp ??= true;
-  const sync = () => { for (const r in glow) glow[r].m.emissiveIntensity = state.lamps[r] ? 1.6 : 0; mShade.emissiveIntensity = state.floorLamp ? 1.1 : 0; if (fl.on !== !!state.floorLamp) fl.set ? fl.set({ on: !!state.floorLamp }) : fl.on = !!state.floorLamp; }; ctx.on('state', sync); sync();
+  const sync = () => { for (const r in glow) glow[r].m.emissiveIntensity = ctx.lobby?.rendering && (r === 'denis' || r === 'vlad') || state.lamps[r] ? 1.6 : 0; mShade.emissiveIntensity = state.floorLamp ? 1.1 : 0; if (fl.on !== !!state.floorLamp) fl.set ? fl.set({ on: !!state.floorLamp }) : fl.on = !!state.floorLamp; }; ctx.on('state', sync); sync();
   let scr = 1; const showScr = () => { mScr.uniforms.uMode.value = scr; }; updaters.push(dt => { mScr2.uniforms.uT.value = mScr.uniforms.uT.value += dt; });
 
   // ---------- звук ----------
@@ -596,6 +601,29 @@ export default function (ctx) {
   use(lampAt[0], 1.4, lampAt[1], () => state.floorLamp ? 'Turn off the floor lamp' : 'Turn on the floor lamp', () => { state.floorLamp = !state.floorLamp; ctx.emit('state'); });
   use(cone[0], .45, cone[1], () => coneOn ? 'Turn off the cone lamp' : 'Turn on the cone lamp', () => { coneOn = !coneOn; mCone.emissiveIntensity = coneOn ? .95 : 0; cl.set ? cl.set({ on: coneOn }) : cl.on = coneOn; }, 1.8);
   // подъёмный стол: едет столешница со всем, что на ней, вместе с коллайдером и поверхностью
+  let saved;
+  // Смена игрока может переставить рабочее кресло, пока открыто меню.
+  ctx.on('hero', () => queueMicrotask(() => {
+    if (!ctx.lobby?.rendering || !saved) return;
+    const s = ctx.lobby.spots.denis;
+    saved[0].copy(chair.position); saved[1] = chair.rotation.y;
+    chair.position.set(s.x, 0, s.z); chair.rotation.y = s.yaw; chair.updateMatrix();
+  }));
+  ctx.on('lobbyLight', view => {
+    sync();
+    if (view) {
+      saved = [chair.position.clone(), chair.rotation.y, lift.position.y];
+      const { denis, vlados } = ctx.lobby.spots;
+      chair.position.set(denis.x, 0, denis.z); chair.rotation.y = denis.yaw;
+      stool.position.set(vlados.x - ctx.sit.bar.x, 0, vlados.z - ctx.sit.bar.z);
+      lift.position.y = wires.scale.y = HIGH; deskC.y1 = YF + HIGH;
+      mScr.uniforms.uMode.value = 1;
+    } else if (saved) {
+      chair.position.copy(saved[0]); chair.rotation.y = saved[1]; stool.position.set(0, 0, 0);
+      lift.position.y = wires.scale.y = saved[2]; deskC.y1 = YF + saved[2]; showScr();
+    }
+    for (const g of [chair, stool, lift, wires]) g.updateMatrix();
+  });
   let goal = HIGH, frameN = 0; const upBtn = { pos: new THREE.Vector3(9.12, YF + HIGH - .02, 2.04), r: 1.6, label: () => goal === LOW ? 'Raise the desk' : 'Lower the desk', act: () => { goal = goal === LOW ? HIGH : LOW; noise(abs(goal - lift.position.y) / .13, 190, 190, .05, W3(9.44, .6, 1.5)); } }, scr2 = { pos: new THREE.Vector3(9.55, YF + HIGH + .44, 1.5), r: 1.6, label: () => mScr2.uniforms.uMode.value ? 'Turn off the monitors' : 'Turn on the monitors', act: () => { const u = mScr2.uniforms.uMode; u.value = u.value ? 0 : 1; } }; interactables.push(upBtn, scr2);
   updaters.push(dt => { const h = lift.position.y; if (h === goal) return; const n = h < goal ? min(goal, h + dt * .13) : max(goal, h - dt * .13); lift.position.y = wires.scale.y = n; deskC.y1 = deskS.y = YF + n; upBtn.pos.y = YF + n - .02; scr2.pos.y = YF + n + .44; if (n === goal || ++frameN % 5 === 0) ctx.shadowsDirty(); });
   // турник: повиснуть и трижды подтянуться; пробел прерывает

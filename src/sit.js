@@ -9,10 +9,11 @@ export default function sit(ctx) {
   const shift = (x, z, ry, dx, dz) => [x + cos(ry) * dx + sin(ry) * dz, z - sin(ry) * dx + cos(ry) * dz];
   const seat = (x, z, ry, h, dz, o) => { const [a, b] = shift(x, z, ry, 0, dz); return add(a, YF + (o?.up ?? 0), b, ry, h, o); };
   // квартира
-  seat(6.14, 2.16, -.10, .47, .02); seat(6.32, 4.70, PI + .72, .48, .02);                   // два кресла
-  for (const u of [.58, -.10]) { const [a, b] = shift(4.275, 3.70, PI / 2, u, .44); add(a, YF, b, PI / 2, .43, { fz: .56 }); } // диван, справа лежит подушка
-  seat(6.80, 4.13, PI - .12, .455, -.02); seat(3.19, 1.02, PI / 2, .445, -.02);                // старый стул, табурет у стола
-  seat(4.25, -.53, PI / 2, .40, .30, { up: .035, fz: .50 }); seat(8.25, 1.15, PI / 2, .67, 0, { fz: .24, fy: .29 }); // балкон; барный стул Владоса
+  const vladChair = seat(6.14, 2.16, -.10, .47, .02); const denisChair = seat(6.32, 4.70, PI + .72, .48, .02);                   // два кресла
+  const sofa = [];
+  for (const u of [.66, .22, -.22, -.66]) { const [a, b] = shift(4.275, 3.70, PI / 2, u, .48); sofa.push(add(a, YF, b, PI / 2, .45, { fz: .56 })); }
+  const oldChair = seat(6.80, 4.13, PI - .12, .455, -.02); seat(3.19, 1.02, PI / 2, .445, -.02);                // старый стул, табурет у стола
+  seat(4.25, -.53, PI / 2, .40, .30, { up: .035, fz: .50 }); const bar = seat(8.25, 1.15, PI / 2, .67, 0, { fz: .24, fy: .29 }); // балкон; барный стул Владоса
   const D = ctx.seats?.denis; if (D) { const s = seat(8.86, 8.36, PI / 2 + .55, .485, 0); s.live = () => { const g = D.g; s.x = g.position.x; s.z = g.position.z; s.yaw = g.rotation.y; s.it.pos.set(s.x, YF + s.h + .14, s.z); }; }
   // укрытие: две лавки у дальней стены и одна сбоку
   for (const x of [38.7, 39.5, 40.3, 41.7, 42.6]) add(x, 60, 5.43, PI, .45); for (const z of [2.4, 3.2, 3.9]) add(37.72, 60, z, PI / 2, .45);
@@ -27,9 +28,10 @@ export default function sit(ctx) {
 
   // ---------- занято ли место ----------
   function* people() { for (const o of ctx.room?.on ? ctx.room.others.values() : []) if (o.seen) yield o; for (const m of ctx.mates?.list.values() ?? []) if (m.on && m.vis) yield m; const f = ctx.friend; if (f && !f.gone) yield f.pos; }
-  function busy(s, but) { if (p.sit?.seat === s) return true; for (const q of people()) if (q !== but && (q.seat === s || hypot(q.x - s.x, q.z - s.z) < .42 && abs(q.y - s.y) < 1)) return true; return false; }
+  const radius = s => sofa.includes(s) ? .30 : .42;
+  function busy(s, but) { if (s.gone || p.sit?.seat === s) return true; for (const q of people()) if (q !== but && (q.seat === s || hypot(q.x - s.x, q.z - s.z) < radius(s) && abs(q.y - s.y) < 1)) return true; return false; }
   const free = (m, r = 4.5) => list.filter(s => !s.gone && abs(s.y - m.y) < .6 && hypot(s.x - m.x, s.z - m.z) < r && !busy(s, m)).sort((a, b) => hypot(a.x - m.x, a.z - m.z) - hypot(b.x - m.x, b.z - m.z))[0] ?? null;
-  const at = q => list.some(s => !s.gone && abs(q.y - s.y - s.h) < .14 && hypot(q.x - s.x, q.z - s.z) < .34);
+  const at = q => list.some(s => !s.gone && abs(q.y - s.y - s.h) < .14 && hypot(q.x - s.x, q.z - s.z) < Math.min(.34, radius(s)));
 
   // ---------- сесть и встать ----------
   const front = (s, d) => ({ x: s.x + sin(s.yaw) * d, z: s.z + cos(s.yaw) * d });
@@ -63,6 +65,6 @@ export default function sit(ctx) {
     if (mine) { camera.updateMatrixWorld(); camera.getWorldDirection(f); r.setFromMatrixColumn(camera.matrixWorld, 0); u.setFromMatrixColumn(camera.matrixWorld, 1); cig.position.copy(camera.position).addScaledVector(f, .075).addScaledVector(u, -.069).addScaledVector(r, .008); cig.quaternion.copy(camera.quaternion); const c = puffT; mats[2].color.setHSL(.045, 1, c < 1.1 && c > .3 ? .66 : .45);
       if ((puffT -= dt) < 0) { puffT = 5 + Math.random() * 3; n = 6; } if (n && puffT > 0) { const s = puffs.find(s => s.t > 2.6); if (s && (gap -= dt) < 0) { gap = .11; n--; s.t = 0; s.position.copy(camera.position).addScaledVector(f, .22).addScaledVector(u, -.075); s.v.copy(f).multiplyScalar(.55 + Math.random() * .25).addScaledVector(r, (Math.random() - .5) * .16).addScaledVector(u, .02 + Math.random() * .08); } } }
     for (const s of puffs) { if (s.t > 2.6) { s.visible = false; continue; } s.t += dt; s.v.multiplyScalar(exp(-dt * 1.5)); s.v.y += dt * .06; s.position.addScaledVector(s.v, dt); const k = s.t / 2.6; s.visible = !p.third; s.scale.setScalar(.03 + .30 * k); s.material.opacity = .30 * min(1, k * 12) * (1 - k) ** 1.4; } });
-  ctx.sit = { nap, list, at, free, busy, front, down, smoke, add };
+  ctx.sit = { bar, sofa, vladChair, denisChair, oldChair, nap, list, at, free, busy, front, down, smoke, add };
   ctx.on('restart', () => { if (p.smoking) smoke(false); });
 }

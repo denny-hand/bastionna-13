@@ -209,7 +209,7 @@ export default function (ctx) {
   // ---------- кадр ----------
   let tick = 0, label = null, side = 0;     // side: кадр отъезжает, чтобы предмет был рядом со снимком, а не под ним
   ctx.updaters.push(dt => {
-    const free = !!p?.active && !p.paused && !chosen;
+    const free = !!p?.active && !p.paused && !p.chess && !chosen;
     if (!free) aimed = null; else if (++tick % 4 === 0) aimed = pick();
     if (tick % 60 === 1 && free) mems.forEach(fresh); // подъёмный стол, дверцы
     ctx.pick = chosen ?? aimed;
