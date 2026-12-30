@@ -12,6 +12,9 @@ python3 tools/serve.py
 
 Потом открыть http://localhost:8140. three.js загружается из интернета.
 
+На обложке в Open rooms выбери комнату и свободного героя или нажми Create open room, чтобы играть своим героем. Войти сможет любой.
+Для игры по паролю есть Play with friends. Такие комнаты в списке не видны.
+
 ## Что где
 
 - `index.html`: заставка и загрузка
@@ -39,6 +42,8 @@ python3 tools/smoke.py
 ```
 
 ## Источники
+
+Маршрут по Бастионной и Кургановской и схема квартала — © OpenStreetMap contributors (ODbL).
 
 Карта ботанического сада, улицы и дома района: © OpenStreetMap contributors, лицензия ODbL. Высоты земли: Copernicus DEM GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, предоставлены по программе COPERNICUS Европейским союзом и ESA) и GEDTM30 (CC BY 4.0).
 

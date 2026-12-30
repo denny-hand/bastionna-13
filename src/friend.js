@@ -126,7 +126,10 @@ function materials(ctx, own) { // own: уже готовая фактура тк
 // ================= РЕПЛИКИ (список для Дениса: review/friend.md) =================
 
 export default function (ctx) {
-  const { PLAN, scene, camera, state } = ctx, { YF, STAIR: S5 } = PLAN, pl = () => ctx.player, M = materials(ctx), M2 = materials(ctx, M.wr), M3 = materials(ctx, M.wr), rnd = (a, b) => a + Math.random() * (b - a), gnd = (x, z) => ctx.groundY?.(x, z) ?? 0;
+  const { PLAN, scene, camera, state } = ctx, { YF, STAIR: S5 } = PLAN, pl = () => {
+    const p = ctx.player, home = ctx.artistsMotion;
+    return p && home?.inside(p) ? Object.assign(Object.create(p), home.wait) : p;
+  }, M = materials(ctx), M2 = materials(ctx, M.wr), M3 = materials(ctx, M.wr), rnd = (a, b) => a + Math.random() * (b - a), gnd = (x, z) => ctx.groundY?.(x, z) ?? 0;
   const FLAT = 0, STAIRS = 1, OUT = 2, zoneOf = (x, y, z) => y > YF - .6 && x > 1.12 && x < 10.2 && z > -1.1 && z < 12.7 ? FLAT : x > -1.2 && x < 1.5 && z > .3 && z < 6.8 ? STAIRS : OUT;
   // ---------- опора: пол, ступени, земля ----------
   const ST = ctx.surfaces.filter(s => s.x0 > -1.3 && s.x1 < 1.55 && s.z0 > .4 && s.z1 < 6.8), FL = [] , FT = ctx.stairFlights ?? []; for (const { x0, x1, zA, yA, zB, yB, n } of FT) FL.push({ x0, x1, zA, yA, d: (zB - zA) / (n - 1), h: (yB - yA) / n, n: n - 1, lo: min(yA, yB), hi: max(yA, yB) });
