@@ -355,3 +355,13 @@ html:not(.room) #tools .chat, #say[hidden] { display: none !important; }
   #cover.ready #together { margin-top: 2px; }
   #publicRooms { position: absolute; top: 0; right: 0; width: 40%; box-sizing: border-box; margin: 0; }
 }
+
+/* Голос остаётся доступен и в меню паузы. */
+#voicechat { position: fixed; z-index: 11; left: calc(154px + var(--l)); top: calc(12px + var(--t)); display: flex; gap: 4px; color: white; font: 700 16px/1 var(--cond); }
+#voicechat button, #voicechat > div { background: rgb(27 23 34 / .86); color: white; border: 1px solid #ffffff50; border-radius: 6px; padding: 0 10px; min-height: 44px; font: inherit; }
+#voicechat button[aria-pressed=true] { color: #241d2b; background: #ffd27a; }
+#voicechat > div { position: absolute; top: 48px; left: 0; width: 172px; max-height: calc(100dvh - 88px - var(--t) - var(--b)); overflow: auto; padding: 6px 10px; line-height: 44px; }
+#voicechat > div > div { display: flex; align-items: center; justify-content: space-between; padding: 2px 0; }
+.touch #voicechat { left: calc(12px + var(--l)); top: calc(122px + var(--t)); }
+.touch #voicechat > div { max-height: calc(100dvh - 194px - var(--t) - var(--b)); }
+:is(#tags, #voicechat) .speaking::after { content: ' 🔊'; font-size: .8em; }

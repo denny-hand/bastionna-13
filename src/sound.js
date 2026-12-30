@@ -216,8 +216,9 @@ export default function (ctx) {
  N.pan = A.createStereoPanner(); N.pan.connect(N.amb); N.wall = A.createBiquadFilter(); N.wall.frequency.value = 18000; N.wall.Q.value = .3; N.wall.connect(N.pan); N.out = G(0, N.wall);
  volumes(.01);
  }
+ let duck = 1;
  const vol = k => (cl(cfg[k]) / FULL[k]) ** 1.6;
- function volumes(k = .15) { if (!N) return; to(N.amb.gain, vol('ambience') * muffle(), k); to(N.mus.gain, vol('music'), k); to(N.menu.gain, vol('music'), k); to(N.ui.gain, vol('effects'), k); to(N.fx.gain, vol('effects'), k); to(N.main.gain, cfg.on && !document.hidden ? 1 : 0, k); }
+ function volumes(k = .15) { if (!N) return; to(N.amb.gain, vol('ambience') * muffle(), k); to(N.mus.gain, vol('music') * duck, k); to(N.menu.gain, vol('music') * duck, k); to(N.ui.gain, vol('effects') * duck, k); to(N.fx.gain, vol('effects') * duck, k); to(N.main.gain, cfg.on && !document.hidden ? 1 : 0, k); }
  // начальное меню (src/title.js): своя музыка, игра под ней молчит
  let where = ctx.title?.where ?? null, disc = null, deck = null, cutting = false;
  function menu(now) { where = now !== undefined ? now : ctx.title?.where !== undefined ? ctx.title.where : where;
@@ -406,6 +407,9 @@ export default function (ctx) {
  const s = document.body.classList.contains('shooting'); if (s && !scr) voice('shutter', { gain: .22 }); scr = s; slow = 0; }
  cost += performance.now() - t0; frames++; }
  let fails = 0; ctx.updaters.push(dt => { if (fails > 5) return; try { tick(dt); } catch (e) { fails++; console.warn('[sound]', e.message); } });
- ctx.sound = { play, loop, at, tune, ready, get out() { gesture(); return N?.fx ?? null; }, get on() { return cfg.on; }, set on(v) { cfg.on = !!v; ctx.emit('sound'); },
+ ctx.sound = {
+ get voiceOut() { return N?.main; }, get voiceVolume() { return vol('effects'); }, nodeAt,
+ duck(on) { duck = on ? .68 : 1; volumes(on ? .08 : .3); },
+ play, loop, at, tune, ready, get out() { gesture(); return N?.fx ?? null; }, get on() { return cfg.on; }, set on(v) { cfg.on = !!v; ctx.emit('sound'); },
  debug: { neon, boot, tick, bank, live: () => live, path, first, record, flocks, where: () => here, cost: () => ({ ms: cost / max(1, frames), bakeMs, voices: live.size, tunes: M.count }), } };
 }
