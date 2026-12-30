@@ -21,10 +21,10 @@ export const LOOKS = {
   yarik: { name: 'Yarik', ru: 'Ярик', height: 1.73, build: 1.1, skin: '#e3b296', eyes: '#6f93a3', hair: { color: '#80603f', top: .022, side: .005, back: .007, line: .15, wave: .15 }, smile: .45,
     beard: { amount: .85, len: .005, color: '#8f6238' }, mustache: { amount: .22, len: .001 }, long: 1, shirt: '#17181b', collar: '#101114', pants: '#8ba9c4', loose: .007, shoes: '#e4e5ea', sole: '#f4f4f2', socks: '#eceae6' },
   // curls длинные волны ниже плеч; bare майка без рукавов, заправлена в брюки; bag сумка через плечо; sandals; soft мягче челюсть, slim тоньше талия и руки.
-  natusha: { name: 'Natusha', ru: 'Натушка', height: 1.60, build: .90, slim: 1, soft: 1, skin: '#e6bca2', eyes: '#4a3022', lips: '#a8525a', hair: { color: '#33221a', bob: 1, curls: 1 }, smile: .7, grin: 9, ring: '#dcb75c',
+  natusha: { name: 'Natusha', ru: 'Натушка', height: 1.60, mod: './podrugi.js', build: .90, slim: 1, soft: 1, skin: '#e6bca2', eyes: '#4a3022', lips: '#a8525a', hair: { color: '#33221a', bob: 1, curls: 1 }, smile: .7, grin: 9, ring: '#dcb75c',
     beard: { amount: 0, len: 0 }, mustache: { amount: 0, len: 0 }, shirt: '#d8508c', bare: 1, pants: '#ebe6da', loose: .022, shoes: '#1d1d20', sole: '#1d1d20', sandals: 1, bag: '#ece7d8', socks: '#f0d6df' },
   // crop короткий топ, shorts широкие шорты с карманами, boots ботинки, watch часы; fall длина прядей, flow волнистость; alt второй наряд (gear, бит 4): bib комбинезон с лямками
-  tamara: { name: 'Tamara', ru: 'Тамара', height: 1.70, build: .92, slim: 1, soft: 1, skin: '#d8a888', eyes: '#46321f', lips: '#a85f58', hair: { color: '#2a1d16', bob: 1, curls: 1, fall: .41, flow: 1.15 }, smile: .15, grin: 5, ring: '#d3d6da',
+  tamara: { name: 'Tamara', ru: 'Тамара', height: 1.70, mod: './podrugi.js', build: .92, slim: 1, soft: 1, skin: '#d8a888', eyes: '#46321f', lips: '#a85f58', hair: { color: '#2a1d16', bob: 1, curls: 1, fall: .41, flow: 1.15 }, smile: .15, grin: 5, ring: '#d3d6da',
     beard: { amount: 0, len: 0 }, mustache: { amount: 0, len: 0 }, shirt: '#eeedf2', bare: 1, crop: 1, watch: 1, pants: '#c6baa0', shorts: 1, boots: 1, shoes: '#1b1b1e', sole: '#141416', socks: '#ecebe8',
     alt: { bare: 0, crop: 0, shorts: 0, boots: 0, bib: 1, pants: '#33548c', loose: .012, shoes: '#e9e7e1', sole: '#f2f0ea' } },
   // гость, не герой: стоит у окна с красным креслом на плече. Кресло, поясная сумка и разговор в igorek.js

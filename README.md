@@ -27,7 +27,8 @@ python3 tools/serve.py
 - `index.html`: заставка и загрузка
 - `src/main.js`: порядок загрузки и кадр
 - `src/`: по модулю на каждую часть (дом, свет, мебель, машина, друг, магазин, сад, звук)
-- `src/natasha.js`, `src/repair.js`: Наташа и ремонт Mini
+- `src/natasha.js`, `src/natasha-model.js` — Наташа в двух нарядах, `src/repair.js` — ремонт Mini
+- `src/podrugi.js`, `src/podrugi-motion.js`, `src/podrugi-model.js` — фигуры, движения и сетки Натушки и Томы. Общая распаковка в `src/natasha-mesh.js`
 - `src/comics.js`: рисунки на холодильнике и комиксы, пока временные; как заменить, написано вверху файла
 - `src/places/`: локации друзей
 - `memories/index.js`: предметы и подписи альбома
