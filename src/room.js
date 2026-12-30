@@ -68,7 +68,7 @@ export default function room(ctx) {
     choices.replaceChildren();
     for (const h of HEROES) {
       const b = button(choices, () => open('', false, selected, h));
-      b.textContent = name(h); b.disabled = r.includes(h);
+      b.textContent = name(h); b.disabled = r.includes(h); b.dataset.hero = h;
       if (b.disabled) b.setAttribute('aria-label', name(h) + ', taken');
     }
     const first = choices.querySelector(':enabled');
@@ -99,7 +99,7 @@ export default function room(ctx) {
       if (!r) return;
       found = true; const free = HEROES.length - r.length;
       b.disabled = !free;
-      const label = 'Room ' + (i + 1) + ' · ' + r.map(name).join(', ') + ' · ' + free + ' free';
+      const label = 'Room ' + (i + 1) + ' · ' + r.map(name).join(', ') + ' · ' + (free ? 'Join' : 'Full');
       if (b.textContent !== label) b.textContent = label;
     });
     const s = found ? '' : results === undefined ? 'Searching…' : results?.every(r => r === null) ? 'No open rooms' : 'Room list unavailable';
