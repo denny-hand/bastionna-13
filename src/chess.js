@@ -444,12 +444,12 @@ export default function chess(ctx) {
     highlight();
   },true);
   ctx.updaters.push(dt=>{
-    if (model.moving) model.tick(dt);
-    if (!open) return;
+    if (!open) { if (model.moving) model.tick(dt); return; }
     if (!p.active || p.ride || seated && p.sit!==seated.q || p.paused && (!p.pauses.has('chat') || p.pauses.size>1)) { leave(); return; }
     if (seated) { p.yaw=Math.atan2(p.x-X,p.z-Z); p.pitch=-.46; }
     camera.position.copy(view);
     camera.lookAt(pos); camera.updateMatrixWorld();
+    if (model.moving) model.tick(dt); // значки рисуются по камере, поэтому после неё
   });
   changed(false);
 }
