@@ -90,11 +90,14 @@ if (!q.has('nowarm')) {
 }
 boot(.96, 'Almost there'); await breathe();
 const clock = new THREE.Clock(), said = new Set(), guard = (f, a) => { try { f(a); return true; } catch (e) { if (!said.has(e.message)) { said.add(e.message); console.error('[frame]', e); } } }; // сбой одного модуля не должен вешать всю игру
-let lost = 0;
+let lost = 0, lobbyTime = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   for (const u of ctx.lobby?.rendering ? lobbyUpdates : ctx.updaters) guard(u, dt);
   if (document.hidden) return;
-  lost = guard(ctx.lobby?.rendering ? ctx.lobby.draw : ctx.renderFrame, dt) ? 0 : lost + 1; if (lost === 30) window.coverFail?.('The picture stopped drawing. Try again.', true); });
+  const menu = ctx.lobby?.rendering;
+  if (menu && (lobbyTime += dt) < .032) return;
+  const elapsed = menu ? lobbyTime : dt; lobbyTime = 0;
+  lost = guard(menu ? ctx.lobby.draw : ctx.renderFrame, elapsed) ? 0 : lost + 1; if (lost === 30) window.coverFail?.('The picture stopped drawing. Try again.', true); });
 if (LEAN) setInterval(() => freeCanvases(renderer), 3000);
 ctx.ready = true;

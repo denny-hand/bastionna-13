@@ -307,7 +307,8 @@ function makeDust() {
 }
 
 export default function (ctx) {
-  const { scene, camera, renderer, state } = ctx;
+  const { scene, renderer, state } = ctx;
+  let camera = ctx.camera, lobby = false;
   ctx.renderScale = 1; // 0..1: доля размера холста, в которой рисуется сцена на medium и high; холст при этом не меняется (ui.js)
   state.clouds ??= .25; state.lamps ??= {};
   const qp = presets.find(p => p.id === ctx.query?.get('preset'));
@@ -343,7 +344,7 @@ export default function (ctx) {
     o.set = (v = {}) => { Object.assign(o, v); if (v.color != null) soft(l.col.set(v.color), kind, o.room); if (v.pos) setPos(v.pos); dirty = true; return o; };
     return o;
   }
-  LAMPS.forEach(l => register({ pos: [l.x, YF + ceilH(l.z) - .42, l.z], color: l.c, power: l.p, room: l.room, size: .95, fill: l.room === 'kitchen' ? .55 : 1 }, () => state.lamps[l.room], 'ceil'));
+  LAMPS.forEach(l => register({ pos: [l.x, YF + ceilH(l.z) - .42, l.z], color: l.c, power: l.p, room: l.room, size: .95, fill: l.room === 'kitchen' ? .55 : 1 }, () => lobby && ['common', 'denis', 'vlad'].includes(l.room) || state.lamps[l.room], 'ceil'));
   register({ pos: [5.30, YF + .80, .70], color: '#e23cff', power: 1.1, room: 'common', size: .40, half: .15, fill: .5 }, () => state.magenta, 'mag');
   register({ pos: [5.30, YF + .34, .60], color: '#ff9c34', power: .36, room: 'common', size: .12, half: .52, fill: 2 }, () => state.garland, 'gar');
   ctx.addLight = o => register(o);
@@ -436,7 +437,7 @@ export default function (ctx) {
     L.forEach((l, i) => { U.uLP.value[i].fromArray(l, 0); U.uLC.value[i].fromArray(l, 4); U.uLK.value[i] = l[8]; U.uLR.value[i] = l[9]; }); U.uLN.value = L.length;
   }
   function recompute() {
-    const h = ((state.hour % 24) + 24) % 24, w = clamp(state.warmth ?? .5, 0, 1), cl = clamp(state.clouds ?? .25, 0, 1), ov = sst(cl, .4, 1);
+    const h = lobby ? 19.5 : ((state.hour % 24) + 24) % 24, w = clamp(state.warmth ?? .5, 0, 1), cl = clamp(state.clouds ?? .25, 0, 1), ov = sst(cl, .4, 1);
     sample(h); cover = ov;
     w > .5 ? tint.set(lerp(1, 1.14, w * 2 - 1), 1, lerp(1, .78, w * 2 - 1)) : tint.set(lerp(.88, 1, w * 2), lerp(.98, 1, w * 2), lerp(1.16, 1, w * 2));
     const day = h > 4.6 && h < 21.2; const sunAt = art ? sunDir : realSun; day ? sunAt(h, dir) : dir.copy(MOON); day ? realSun(h, dirR) : dirR.copy(MOON); dayK = sst(K.e, .15, 2.5);
@@ -504,6 +505,10 @@ export default function (ctx) {
       wb[c.idx] = f.map(v => v * n); });
     const fixC = (c, f) => { if (f) { c.r *= f[0]; c.g *= f[1]; c.b *= f[2]; } };
     for (const c of cells) fixC(amb[c.idx], wb[c.idx]); PARTS.forEach(p => amb[p.i].copy(amb[p.main]));
+    if (lobby) for (const id of ['denis', 'common']) {
+      const a = amb[roomIndex(id)], k = id === 'denis' ? .085 : .055;
+      a.r += k; a.g += k * .78; a.b += k * .55;
+    }
     windowsLit.forEach((o, i) => fixC(U.uWinL.value[i], wb[roomIndex(o.win)]));
     // с тёмной улицы освещённые комнаты ярче всего в кадре
     if (mode === 'house') { const k = 1 + 2.2 * (1 - dayK); for (const l of pool) if (l[9] !== iStair) { const g = l[10] ? k : 1 + (k - 1) * 2.2, cool = l[10] && l[9] === iKit; for (let q = 4; q < 7; q++) l[q] *= g * (cool ? COOL[q - 4] : 1); } for (const c of cells) if (c.idx !== iStair) { const a = amb[c.idx].multiplyScalar(lerp(1, c.V[0] > .001 ? k * 2 : k, .6)); if (c.idx === iKit) { const n = 1 - dayK; a.r *= lerp(1, COOL[0], n); a.b *= lerp(1, COOL[2], n); } } PARTS.forEach(p => amb[p.i].copy(amb[p.main]));
@@ -637,6 +642,14 @@ export default function (ctx) {
     const lowV = ctx.quality === 'low' ? viewK : 1; sky.material.uniforms.uBoost.value = lowV; hemi.intensity = hemiIn * (1 + 1.05 * od) * lowV;
     sky.material.uniforms.uT.value += dt * .0012; const du = dust.material.uniforms; du.uT.value += dt; du.uPx.value = renderer.domElement.height * .7 * (ctx.quality === 'low' ? 1 : ctx.renderScale || 1);
   }
+  // Камера меню пользуется теми же лампами и отсечением комнат. Часы и выключатели не трогаем.
+  ctx.on('lobbyLight', view => {
+    lobby = !!view; camera = view || ctx.camera;
+    for (const l of lights) if (['common', 'denis', 'vlad'].includes(l.o.room)) l.lvl = isOn(l) ? 1 : 0;
+    inside = null; eye = 1; dirty = true; ctx.shadowsDirty();
+    step(0);
+  });
+  ctx.renderLobby = () => { cull(); lookRooms(); drawScene(); };
   ctx.updaters.push(step); step(0);
   ctx.lightReady = true;
 }

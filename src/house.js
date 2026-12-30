@@ -882,14 +882,23 @@ export default async function (ctx) {
   { const o = own.car.onBeforeCompile, t = B.car; own.car.onBeforeCompile = q => { o(q); q.vertexShader = q.vertexShader.replace('vHN=normal;', 'vHN=normal*(1.+max(uv.y,0.));'); }; for (let i = 0; i < t.t.length / 2; i++) t.t[i * 2 + 1] = t.p[i * 3 + 1] - gy(t.p[i * 3], t.p[i * 3 + 2]); }
   const flat = { glass: 1, far: 1 };
   // со двора не видно того, что за домом у улицы, и наоборот: отрезок между двумя точками в пределах длины дома всегда упирается в дом
-  const hid = [], stairHid = ['near', 'bush', 'trunks', 'pops', 'under']; let sideWas = 0; ctx.updaters.push(() => { const c = ctx.camera.position, k = c.x > BLD.x0 && c.x < BLD.x1 && Math.abs(c.x) < 1.12 && c.z > .3 && c.z < 6.6 && c.y < TOP ? 3 : c.y < 14 ? c.z < -.05 ? 1 : c.z > Z1 + .05 ? 2 : 0 : 0; if (k === sideWas) return; if ((k === 3) !== (sideWas === 3)) for (const n of stairHid) { const o = scene.getObjectByName('house:' + n + '-street'); if (o) o.visible = k !== 3; } sideWas = k; for (const [i, n] of hid) n.visible = i !== (k === 3 ? 1 : k); // 3: в подъезде видно только двор
-    ctx.shadowsDirty?.(); });
+  const hid = [], stairHid = ['near', 'bush', 'trunks', 'pops', 'under']; let sideWas = 0;
+  function visibleSides(c) { const k = c.x > BLD.x0 && c.x < BLD.x1 && Math.abs(c.x) < 1.12 && c.z > .3 && c.z < 6.6 && c.y < TOP ? 3 : c.y < 14 ? c.z < -.05 ? 1 : c.z > Z1 + .05 ? 2 : 0 : 0; if (k === sideWas) return; if ((k === 3) !== (sideWas === 3)) for (const n of stairHid) { const o = scene.getObjectByName('house:' + n + '-street'); if (o) o.visible = k !== 3; } sideWas = k; for (const [i, n] of hid) n.visible = i !== (k === 3 ? 1 : k); // 3: в подъезде видно только двор
+    ctx.shadowsDirty?.(); }
   const split = m => { const g = m.geometry, P = g.attributes.position, I = g.index.array, S = [[], [], []], side = i => { const x = P.getX(i), z = P.getZ(i); return x <= BLD.x0 || x >= BLD.x1 ? 0 : z > Z1 ? 1 : z < 0 ? 2 : 0; }; for (let i = 0; i < I.length; i += 3) { const k = side(I[i]); S[k === side(I[i + 1]) && k === side(I[i + 2]) ? k : 0].push(I[i], I[i + 1], I[i + 2]); }
     S.forEach((ix, k) => { const q = new THREE.BufferGeometry(), b = new THREE.Box3(), v = V(); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); q.setIndex(ix); for (const i of ix) b.expandByPoint(v.fromBufferAttribute(P, i)); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); if (!k) m.geometry = q; else { const n = m.clone(); n.geometry = q; n.name += k > 1 ? '-yard' : '-street'; scene.add(n); hid.push([k, n]); } }); };
   for (const k in B) if (B[k].i.length) { await tick(); const m = B[k].mesh(own[k === 'det' ? 'ext' : k] || mats[k], !flat[k], k !== 'glass'); m.name = 'house:' + k; if (k === 'glass') m.renderOrder = 2; scene.add(m); if (k === 'ext' || k === 'car') { await tick(); split(m); } }
 
   // начинку квартиры снаружи не видно: пока игрок во дворе, на улице или ниже 4 этажа, не рисуем (слоем, visible остаётся хозяевам мешей)
-  let inner = null, out = false; ctx.updaters.push(() => { if (!ctx.ready) return; const c = ctx.camera.position, o = c.x < BLD.x0 - .5 || c.x > BLD.x1 + .5 || c.z < -2.2 || c.z > Z1 + 1.5 || c.y < YF - 2.5; if (o === out) return; out = o;
+  let inner = null, out = false;
+  function visibility() {
+    if (!ctx.ready) return;
+    const c = (ctx.lobby?.rendering ? ctx.lobby.camera : ctx.camera).position;
+    visibleSides(c);
+    const o = c.x < BLD.x0 - .5 || c.x > BLD.x1 + .5 || c.z < -2.2 || c.z > Z1 + 1.5 || c.y < YF - 2.5; if (o === out) return; out = o;
     if (!inner) { inner = []; const b = new THREE.Box3(); scene.traverse(m => { if (!m.isMesh || m.isInstancedMesh || !m.geometry.attributes.position) return; let n = '', q = m; while (q && !n) { n = q.name; q = q.parent; } const g = m.geometry; if (/^(house|mini|botsad|shell)/.test(n) || (g.index || g.attributes.position).count < 2100) return; g.boundingBox || g.computeBoundingBox(); m.updateWorldMatrix(true, false); b.copy(g.boundingBox).applyMatrix4(m.matrixWorld); if (b.min.y > YF - .4 && b.max.y < YF + 3.2 && b.min.z > -.05 && b.max.z < Z1 + .1 && b.min.x > BLD.x0 && b.max.x < BLD.x1) inner.push(m); }); }
-    for (const m of inner) o ? m.layers.disable(0) : m.layers.enable(0); if (!o) ctx.shadowsDirty(); });
+    for (const m of inner) o ? m.layers.disable(0) : m.layers.enable(0); if (!o) ctx.shadowsDirty();
+  }
+  ctx.updaters.push(visibility);
+  ctx.on('lobbyLight', visibility);
 }

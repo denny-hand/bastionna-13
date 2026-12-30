@@ -74,9 +74,10 @@ export default function nightKitchen(ctx) {
   const it = { pos: V(TABLE.x, TABLE.y + .13, TABLE.z), r: 1.9, aim: .16, label: () => 'Take a hit', act: () => { if (take(state.hero, null)) turn = max(turn, 9); }, get off() { return !G.visible || !!hit || !!p.ride; } }; ctx.interactables.push(it);
 
   // ночной табурет для игрока: стоит у стола, пока там бутылка
-  const ST = new THREE.Group(); ST.name = 'night:stool'; ST.position.set(3.30, Y, 1.82); ST.rotation.y = 2.78; scene.add(ST); { const w = std({ color: '#eceae3', roughness: .55 }), b = (x, y, z, a, h, d, m = w) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, h, d), m); o.position.set(x, y, z); o.receiveShadow = true; ST.add(o); }; b(0, .436, 0, .33, .022, .33); b(0, .455, 0, .30, .016, .30, std({ color: '#b9b7b1', roughness: .9 })); for (const i of [-1, 1]) { for (const j of [-1, 1]) b(i * .14, .213, j * .14, .034, .426, .034); b(i * .14, .39, 0, .02, .06, .25); b(0, .39, i * .14, .25, .06, .02); } }
-  const stBox = { x0: 3.13, x1: 3.47, z0: 1.65, z1: 1.99, y0: Y, y1: Y + .465, off: true }, stSeat = ctx.sit?.add(3.30, Y, 1.82, 2.78, .455); ctx.colliders.push(stBox);
-  const stool = () => { const on = G.visible || p.sit?.seat === stSeat; ST.visible = on; stBox.off = !on; if (stSeat) stSeat.gone = !on; };
+  const ST = new THREE.Group(); ST.name = 'night:stool'; ST.position.set(3.36, Y, 1.58); ST.rotation.y = 2.78; scene.add(ST); { const w = std({ color: '#eceae3', roughness: .55 }), b = (x, y, z, a, h, d, m = w) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, h, d), m); o.position.set(x, y, z); o.receiveShadow = true; ST.add(o); }; b(0, .436, 0, .33, .022, .33); b(0, .455, 0, .30, .016, .30, std({ color: '#b9b7b1', roughness: .9 })); for (const i of [-1, 1]) { for (const j of [-1, 1]) b(i * .14, .213, j * .14, .034, .426, .034); b(i * .14, .39, 0, .02, .06, .25); b(0, .39, i * .14, .25, .06, .02); } }
+  // У двери оставляем проход для игрока диаметром .44 м.
+  const stSeat = ctx.sit?.add(ST.position.x, Y, ST.position.z, ST.rotation.y, .455);
+  const stool = () => { const on = G.visible || p.sit?.seat === stSeat; ST.visible = on; if (stSeat) stSeat.gone = !on; };
 
   // ================= РОМАНЫЧ =================
   const m = { mode: 'off', t: 0, x: 0, y: Y, z: 0, yaw: 0, path: [], talk: 0, sit: null, st: 0, nap: 0, napAt: 0, clk: 0, lid: 0, bow: 0 }; let R = null, seat = null, was = false, turn = 6, last = '', plan = -1, look = V();
