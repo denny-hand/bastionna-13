@@ -5,7 +5,8 @@ import { makeMaterials, Batch, U, windowsLit, LEAN, freeCanvases } from './mater
 
 const q = new URLSearchParams(location.search);
 if (q.has('cold')) THREE.ShaderChunk.common = THREE.ShaderChunk.common.replace('3.141592653589793', '3.14159265' + (1e5 + Math.random() * 9e5 | 0)); // ?cold: первый запуск, без кеша шейдеров
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+renderer.setClearAlpha(1);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(renderer.domElement);
@@ -25,7 +26,7 @@ export const ctx = {
 };
 window.ctx = ctx;
 // Порядок важен: геометрия -> свет -> персонаж
-const MODULES = ['shell', 'props-common', 'props-rooms', 'house', 'mini', 'light', 'player', 'ui', 'hud', 'memories', 'peephole', 'friend', 'sound', 'botsad', 'kurganovska', 'shop', 'drive', 'sit', 'patrol', 'life', 'dinos', 'speaker', 'voice', 'alarm', 'phone', 'ford', 'mates', 'repair', 'comics', 'maneshka', 'nightkitchen', 'igorek', 'places', 'room'];
+const MODULES = ['shell', 'props-common', 'props-rooms', 'house', 'mini', 'light', 'player', 'ui', 'hud', 'memories', 'peephole', 'friend', 'sound', 'botsad', 'kurganovska', 'shop', 'drive', 'sit', 'patrol', 'life', 'dinos', 'speaker', 'voice', 'alarm', 'phone', 'ford', 'mates', 'repair', 'comics', 'maneshka', 'nightkitchen', 'igorek', 'places', 'room', 'lobby'];
 for (const m of q.get('add')?.split(',') ?? []) if (!MODULES.includes(m)) MODULES.push(m); // ?add=botsad,shop: проверить модуль до подключения
 const only = q.get('only')?.split(',');
 // Полоска на обложке идёт по настоящим шагам: сборка сцены до 45 %, шейдеры до 95 %, потом первые кадры.
@@ -35,10 +36,13 @@ const STEP = { shell: [2, 'Putting up the walls'], 'props-common': [3, 'Bringing
 const boot = (f, text) => window.bootStep?.(f, text), breathe = () => new Promise(r => { const t = setTimeout(r, 80); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); })); });
 const LIST = MODULES.filter(m => !only || only.includes(m)), CORE = ['shell', 'house', 'light', 'player', 'ui'], cost = m => STEP[m]?.[0] ?? .3, all = LIST.reduce((s, m) => s + cost(m), 0);
 for (const m of LIST) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = new URL(`./${m}.js`, import.meta.url); document.head.append(l); } // качаем разом, собираем по порядку
+const lobbyUpdates = [];
 let done = 0;
 for (const m of LIST) {
   boot(.05 + .4 * done / all, STEP[m]?.[1]); await breathe();
+  const first = ctx.updaters.length;
   try { await (await import(`./${m}.js`)).default(ctx); } catch (e) { console.warn(`[${m}]`, e.message); if (!only && CORE.includes(m)) window.coverFail?.(`Something broke while loading (${m}). Try again in a minute.`, true); }
+  if (['light', 'ui', 'room', 'voice', 'sound', 'speaker'].includes(m)) lobbyUpdates.push(...ctx.updaters.slice(first));
   done += cost(m);
 }
 if (!ctx.lightReady) { // временный свет, пока нет light.js
@@ -87,6 +91,10 @@ if (!q.has('nowarm')) {
 boot(.96, 'Almost there'); await breathe();
 const clock = new THREE.Clock(), said = new Set(), guard = (f, a) => { try { f(a); return true; } catch (e) { if (!said.has(e.message)) { said.add(e.message); console.error('[frame]', e); } } }; // сбой одного модуля не должен вешать всю игру
 let lost = 0;
-renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); for (const u of ctx.updaters) guard(u, dt); lost = guard(ctx.renderFrame) ? 0 : lost + 1; if (lost === 30) window.coverFail?.('The picture stopped drawing. Try again.', true); });
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  for (const u of ctx.lobby?.rendering ? lobbyUpdates : ctx.updaters) guard(u, dt);
+  if (document.hidden) return;
+  lost = guard(ctx.lobby?.rendering ? ctx.lobby.draw : ctx.renderFrame, dt) ? 0 : lost + 1; if (lost === 30) window.coverFail?.('The picture stopped drawing. Try again.', true); });
 if (LEAN) setInterval(() => freeCanvases(renderer), 3000);
 ctx.ready = true;

@@ -1,6 +1,6 @@
 // Интерфейс: обложка, настройки, план, подсказки, снимки, качество картинки.
 const KEY = 'kvartira.settings', RUN = 'kvartira.run', LOAD = 'kvartira.load'; // RUN: где стоит игрок, на случай если браузер закроет вкладку; LOAD: игра ещё грузится
-const NAME = { denis: 'Denis', vlados: 'Vlados', romanych: 'Romanych', danych: 'Danych', natusha: 'Natusha', yarik: 'Yarik', tamara: 'Tamara', natasha: 'Natasha' }, CAST = Object.keys(NAME);
+const NAME = { denis: 'Denis', vlados: 'Vlados', romanych: 'Romanych', danych: 'Danych', natusha: 'Natusha', yarik: 'Yarik', tamara: 'Tamara', natasha: 'Natasha' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICON = {
@@ -262,7 +262,6 @@ export default function (ctx) {
   const known = () => { const go = k => all.find(b => b.dataset.go === k), r = !!ctx.room?.on; go('hero').hidden = r; go('full').hidden = !lean || !document.fullscreenEnabled; go('full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; const x = ctx.room?.extras?.() ?? []; go('wear').hidden = !x.length; go('wear').textContent = x[0]?.menu ?? ''; go('nap').hidden = state.hero !== 'tamara'; go('room').hidden = !r; go('flat').hidden = !opts.been; items = all.filter(b => !b.hidden); };
   known();
   // ---------- за кого играем ----------
-  const other = (d = 1) => CAST[(CAST.indexOf(state.hero) + d + CAST.length) % CAST.length];
   // «моя» комната у каждого своя; эти имена читают план, подпись места и подсказки у дверей
   function naming() {
     for (const [id, door, who] of [['denis', 'dDenis', 'denis'], ['vlad', 'dVlad', 'vlados']]) {
@@ -283,12 +282,6 @@ export default function (ctx) {
   // комната: герой на время, в настройки не пишем; null возвращает своего
   ctx.setHero = h => { h ??= opts.hero; if (h !== state.hero) { p.leave(); talk.close(); state.hero = h; ctx.emit('hero'); } heroShown(); };
   ctx.on('room', known);
-  cover.addEventListener('keydown', e => { // стрелки выбирают героя и тогда, когда выделена кнопка Start; Enter начинает
-    if (p.active || enter.disabled) return;
-    if (/^Arrow/.test(e.code)) { if (ctx.room?.on || /^(text|button)$/.test(e.target.type) && e.target !== enter) return; e.preventDefault(); setHero(other(/Left|Up/.test(e.code) ? -1 : 1)); if (e.target.name === 'hero') $('who').querySelector(':checked').focus(); }
-    else if (/Enter$/.test(e.code) && e.target.name === 'hero') { e.preventDefault(); goIn(); }
-  });
-
   // ---------- реплики ----------
   // ctx.talk.say({ who, text, options, time }) -> Promise<номер варианта | 0, реплика закрыта | -1, прервана>.
   // options (до 4): вопрос, игрок стоит. time: слова на ходу, уходят сами. Без обоих: закрывается по E, щелчку, касанию.
