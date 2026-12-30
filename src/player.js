@@ -250,11 +250,11 @@ export default function (ctx) {
   // ---------- мышь: захват курсора, а при отказе обзор движением без кнопки ----------
   let refused = false, worked = false, asking = 0; // отказали в захвате; хоть раз получилось; когда просили
   const mouse = { in: false, x: 0, y: 0, fresh: true }; // курсор в режиме без захвата
-  const freeLook = () => p.active && !p.paused && !p.touch && !p.locked();
+  const freeLook = () => !p.chess && p.active && !p.paused && !p.touch && !p.locked();
   const deny = () => { refused = true; asking = 0; };
   function lock() {
     // после Esc Chrome около секунды отказывает: просто просим снова при следующем щелчке или шаге
-    if (!p.active || p.paused || p.touch || p.locked() || performance.now() - asking < 250) return;
+    if (p.chess || !p.active || p.paused || p.touch || p.locked() || performance.now() - asking < 250) return;
     asking = performance.now();
     try { const q = el.requestPointerLock ? el.requestPointerLock() : deny(); q?.catch?.(deny); } catch { deny(); }
   }
@@ -269,8 +269,14 @@ export default function (ctx) {
       // Esc при захвате съедает браузер. Ждём чуть-чуть: при смене окна или вкладки фокуса уже не будет
       if (!ours) setTimeout(() => { if (p.active && !p.paused && !p.locked() && !document.hidden && document.hasFocus()) ctx.emit('escape'); }, 80);
     }
-    if (p.locked() && p.paused) unlock(); // захват пришёл, когда уже открыта карточка
+    if (p.locked() && (p.paused || p.chess)) unlock(); // захват пришёл, когда уже открыта карточка
   });
+  // Доске нужен курсор, но время и события в комнате продолжаются.
+  p.boardInput = on => {
+    p.chess = on; release(); still(); mouse.in = false; mouse.fresh = true;
+    if (on && p.locked()) unlock();
+    if (!on) lock();
+  };
   // Пауза для карточек и панелей: ходьба и обзор стоят, курсор свободен. why различает, кто попросил.
   const pauses = p.pauses = new Set();
   function pause(why = 'card') {
@@ -298,7 +304,7 @@ export default function (ctx) {
   });
   // Без захвата: поворот по смещению курсора, у края окна он продолжается сам (см. edge)
   document.addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse' || !p.active || p.paused || p.locked()) return;
+    if (p.chess || e.pointerType !== 'mouse' || !p.active || p.paused || p.locked()) return;
     if (p.touch) { p.touch = false; ctx.emit('pointer'); }
     if (e.target.closest?.('button')) { mouse.in = false; mouse.fresh = true; return; } // даём попасть по кнопке
     if (!mouse.fresh) look(e.clientX - mouse.x, e.clientY - mouse.y, 0.0038);
@@ -612,7 +618,7 @@ export default function (ctx) {
     camera.position.x += slide * cs; camera.position.z -= slide * sn; camera.position.y += (0.35 + Math.sin(time * 0.19) * 0.25) * w;
     camera.rotation.set(p.pitch, p.yaw + Math.sin(time * 0.13) * 0.03 * w, 0);
     eyeAt.copy(camera.position); if (!film) follow(dt, eyeY); else if (shownFig) { shownFig.visible = false; shownFig = null; }
-    p.target = p.active && !p.paused ? pick() ?? p.sit?.stand ?? null : null;
+    p.target = p.active && !p.paused && !p.chess ? pick() ?? p.sit?.stand ?? null : null;
   }
   ctx.updaters.push(update);
   update(0);
