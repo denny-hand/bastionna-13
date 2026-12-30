@@ -526,14 +526,14 @@ export default function (ctx) {
   // ---------- обложка: живой кадр внутри фотографии ----------
   const shot = cover.querySelector('.shot');
   function layoutCover() {
-    if (p.active) return;
+    if (p.active || ctx.lobby) return;
     const w = innerWidth, h = innerHeight, r = shot.getBoundingClientRect();
     ctx.camera.setViewOffset(w, h, w / 2 - (r.left + r.right) / 2, h / 2 - (r.top + r.bottom) / 2, w, h);
   }
   let entering = null, inT = [];
   function goIn() {
     if (p.active) return; const to = back; resumed();
-    const v = ctx.camera.view; entering = { t: 0, x: v?.offsetX ?? 0, y: v?.offsetY ?? 0 };
+    const v = ctx.camera.view; entering = ctx.lobby ? null : { t: 0, x: v?.offsetX ?? 0, y: v?.offsetY ?? 0 };
     p.active = true; ctx.emit('cover', false); p.touch = root.classList.contains('touch');
     if (to) { p.touch = true; p.warp(to.x, to.y, to.z, to.yaw, to.pitch); }
     p.tall(); cover.classList.add('gone'); hud.hidden = false; enter.blur(); p.lock();

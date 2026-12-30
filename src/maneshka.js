@@ -79,13 +79,13 @@ export default function maneshka(ctx) {
   const SPOTS = [ // куда ложится: середина тела, высота, лицом куда, откуда подойти
     { id: 'sofa', x: 4.80, z: 3.70, y: Y + .43, yaw: PI / 2, gates: [[5.45, 3.7], [5.45, 3.2], [5.5, 2.7], [5.45, 4.2]] },
     { id: 'bed', x: 8.20, z: 3.98, y: Y + .25, yaw: -PI / 2, gates: [[8.3, 2.70], [7.8, 2.70], [8.8, 2.70], [9.45, 3.3]] } ];
-  const m = { mode: 'off', t: FIRST, x: 0, y: 0, z: 0, yaw: 0, k: 0, path: [], spin: 0, talk: 0, spot: null }; let G = null, dress1 = null, next = null, sofa = null;
+  const m = { mode: 'off', t: FIRST, x: 0, y: 0, z: 0, yaw: 0, k: 0, path: [], spin: 0, talk: 0, spot: null }; let G = null, dress1 = null, next = null;
   const say = (k, force) => { if (!force && (ctx.talk?.open || F.talking || p.paused)) return; const text = any(SAY[k]); m.talk = .6 + text.length * .055; ctx.talk?.say?.({ who: ctx.heroes.maneshka.ru, text, time: 2 + text.length * .05 }); };
   const near = (r = 9) => hypot(p.x - m.x, p.z - m.z) < r && abs(p.y - m.y) < 2.5, go = (mode, t = 0) => { m.mode = mode; m.t = t; }, sound = (n, gain, o) => ctx.sound?.play?.(n, { pos: [m.x, m.y + .5, m.z], gain, ...o });
-  const seats = on => { sofa ??= ctx.sit?.list.filter(s => abs(s.y - Y) < .1 && s.x < 4.95 && abs(s.z - 3.7) < 1.1 && s.x > 4.2) ?? []; for (const s of sofa) s.gone = on; }; // пока лежит, на диван не садятся
+  const seats = on => { for (const s of ctx.sit?.sofa ?? []) s.gone = on; }; // пока лежит, на диван не садятся
   const door = open => { const D = ctx.doors?.entry; if (!D) return true; if (open) { D.to = 1; D.box.off = D.wait = true; return D.k > .85; } D.to = 0; D.wait = true; return true; };
   const crowd = () => { const a = [p]; if (!F.gone) a.push(F.pos); for (const q of ctx.mates?.list.values() ?? []) if (q.on && q.vis) a.push(q); return a; };
-  const taken = s => crowd().some(q => abs(q.y - Y) < 1.2 && hypot(q.x - s.x, q.z - s.z) < 1.05);
+  const taken = s => s.id === 'sofa' && ctx.sit?.sofa.some(q => ctx.sit.busy(q)) || crowd().some(q => abs(q.y - Y) < 1.2 && hypot(q.x - s.x, q.z - s.z) < 1.05);
   const route = (x, z) => F.path(m.x, m.y, m.z, x, z);
   function choose() { for (const s of [...SPOTS].sort(() => random() - .5)) { if (taken(s)) continue; for (const [x, z] of s.gates) { if (!p.free(x, z, Y)) continue; const w = route(x, z); if (w) { m.spot = s; m.path = [...w.map(q => [q[0], q[1]]), [x, z]]; return true; } } } return false; }
   function hide(t) { seats(false); m.k = 0; m.spin = 0; m.spot = null; go('off', t); G?.update(0, { visible: false }); }

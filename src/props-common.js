@@ -441,7 +441,7 @@ export default function (ctx) {
     side(B.tweed, s, -L + .06, .12, TW); side(B.tweed, s, L - .06, .12, TW); rb(B.tweed, -L + .1, .09, .05, L - .1, .30, .85, .03, TW); rb(B.tweed, -L + .1, .26, .10, L - .1, .42, .875, .05, TW);
     rb(B.tweed, -L + .1, .36, .06, L - .1, .90, .23, .07, TW, 2, [-.2, 0, 0]); for (const a of [-.9, .9]) for (const b of [.12, .78]) leg(a, b);
     drape(B.quilt, [[.012, .74], [.024, .945], [.13, .972], [.225, .905], [.29, .66], [.345, .485], [.43, .45], [.80, .45], [.885, .425], [.906, .39], [.909, .315]], -L + .125, L - .125, '#c0ded2', undefined, .009, 26);
-    at(-.70, .535, .47, .35, () => pillow(B.linen, .42, .18, .30, '#c0474f'), .30, .04); // маленькая красная, у двери в прихожую (IMG_6052)
+    at(-.95, .68, .48, HP, () => pillow(B.linen, .36, .16, .17, '#c0474f'), .30, .04); // маленькая красная, у двери в прихожую (IMG_6052)
   });
   col(4.26, 5.17, 0, .47, 2.67, 4.73); col(4.26, 4.50, 0, .95, 2.67, 4.73); for (const z of [2.67, 4.61]) col(4.50, 5.16, 0, .605, z, z + .12);
   // буква «А» над диваном и выключатель
@@ -745,8 +745,8 @@ export default function (ctx) {
   const ledMat = lampMat('#f4f4ff', '#f3f1ff'); one(ledB, ledMat);
 
   // ---------- состояние и анимация ----------
-  const sync = () => { const L = state.lamps; comMat.emissiveIntensity = L.common ? 1.7 : 0; kitMat.emissiveIntensity = L.kitchen ? 1.8 : 0; magMat.emissiveIntensity = state.magenta ? 1.5 : 0; garMat.emissiveIntensity = state.garland ? 4 : 0; deskBulb.material.emissiveIntensity = state.deskLamp ? 3 : 0; deskL({ on: !!state.deskLamp }); ledMat.emissiveIntensity = state.counterLight ? 3 : 0; ledL({ on: !!state.counterLight }); };
-  state.deskLamp ??= false; state.counterLight ??= true; ctx.on('state', sync); sync(); tvDraw();
+  const sync = () => { const lobby = ctx.lobby?.rendering, L = state.lamps; comMat.emissiveIntensity = lobby || L.common ? 1.7 : 0; kitMat.emissiveIntensity = L.kitchen ? 1.8 : 0; magMat.emissiveIntensity = state.magenta ? 1.5 : 0; garMat.emissiveIntensity = state.garland ? 4 : 0; deskBulb.material.emissiveIntensity = lobby || state.deskLamp ? 3 : 0; deskL({ on: lobby || !!state.deskLamp }); ledMat.emissiveIntensity = state.counterLight ? 3 : 0; ledL({ on: !!state.counterLight }); };
+  state.deskLamp ??= false; state.counterLight ??= true; ctx.on('state', sync); ctx.on('lobbyLight', sync); sync(); tvDraw();
   let fd = 0, time = 0;
   ctx.updaters.push(dt => {
     time += dt;
