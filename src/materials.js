@@ -371,4 +371,5 @@ export class Batch {
     f('position', this.p, 3); f('normal', this.n, 3); f('uv', this.t, 2); if (mat.vertexColors) f('color', this.c, 3);
     g.setIndex(this.i); const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = receive; m.matrixAutoUpdate = false; return m;
   }
+  free() { for (const k of 'pntci') this[k] = []; } // сетка готова, черновик больше не нужен: на телефоне они вместе занимали десятки мегабайт
 }

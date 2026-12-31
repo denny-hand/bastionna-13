@@ -887,7 +887,7 @@ export default async function (ctx) {
     ctx.shadowsDirty?.(); }
   const split = m => { const g = m.geometry, P = g.attributes.position, I = g.index.array, S = [[], [], []], side = i => { const x = P.getX(i), z = P.getZ(i); return x <= BLD.x0 || x >= BLD.x1 ? 0 : z > Z1 ? 1 : z < 0 ? 2 : 0; }; for (let i = 0; i < I.length; i += 3) { const k = side(I[i]); S[k === side(I[i + 1]) && k === side(I[i + 2]) ? k : 0].push(I[i], I[i + 1], I[i + 2]); }
     S.forEach((ix, k) => { const q = new THREE.BufferGeometry(), b = new THREE.Box3(), v = V(); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); q.setIndex(ix); for (const i of ix) b.expandByPoint(v.fromBufferAttribute(P, i)); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); if (!k) m.geometry = q; else { const n = m.clone(); n.geometry = q; n.name += k > 1 ? '-yard' : '-street'; scene.add(n); hid.push([k, n]); } }); };
-  for (const k in B) if (B[k].i.length) { await tick(); const m = B[k].mesh(own[k === 'det' ? 'ext' : k] || mats[k], !flat[k], k !== 'glass'); m.name = 'house:' + k; if (k === 'glass') m.renderOrder = 2; scene.add(m); if (k === 'ext' || k === 'car') { await tick(); split(m); } }
+  for (const k in B) if (B[k].i.length) { await tick(); const m = B[k].mesh(own[k === 'det' ? 'ext' : k] || mats[k], !flat[k], k !== 'glass'); m.name = 'house:' + k; if (k === 'glass') m.renderOrder = 2; scene.add(m); B[k].free(); if (k === 'ext' || k === 'car') { await tick(); split(m); } }
 
   // начинку квартиры снаружи не видно: пока игрок во дворе, на улице или ниже 4 этажа, не рисуем (слоем, visible остаётся хозяевам мешей)
   let inner = null, out = false;

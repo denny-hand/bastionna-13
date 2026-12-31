@@ -284,31 +284,36 @@ export default function (ctx) {
   ctx.on('room', known);
   // ---------- реплики ----------
   // ctx.talk.say({ who, text, options, time }) -> Promise<номер варианта | 0, реплика закрыта | -1, прервана>.
+  // bg: 'кто': фоновая болтовня. Показывается одна, только когда на экране тихо, и не чаще раза в 14 секунд; иначе молча пропускается (-1).
+  // Имя с плюсом ('duo+', 'cards+') это беседа: следующая реплика паузы не ждёт. Важные слова (без bg) фон перебивают, он их нет. Заранее спросить: talk.free('кто').
   // options (до 4): вопрос, игрок стоит. time: слова на ходу, уходят сами. Без обоих: закрывается по E, щелчку, касанию.
   const talkBox = $('talk'), answers = talkBox.querySelector('div'), log = talkBox.querySelector('ol'), RU = Object.fromEntries(['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara', 'natasha'].map((k, i) => [k, ['Денис', 'Владос', 'Романыч', 'Даныч', 'Натушка', 'Ярик', 'Тамара', 'Наташа'][i]]));
   // переписка облачками: герой игрока справа, остальные слева; остаются последние реплики
   let fadeT; const wipe = () => { clearTimeout(fadeT); talkBox.hidden = true; log.replaceChildren(); };
-  function bubble(who, text) { ctx.voice?.(who, text); const li = document.createElement('li'), was = log.lastElementChild; li.dataset.who = who; if (who === RU[state.hero]) li.className = 'me'; if (who && was?.dataset.who !== who) { const b = document.createElement('b'); b.textContent = who; li.append(b); } li.append(text); log.append(li); while (log.children.length > 4) log.firstElementChild.remove(); }
+  function bubble(who, text) { ctx.voice?.(who, text); const li = document.createElement('li'), was = log.lastElementChild; li.dataset.who = who; if (who === RU[state.hero]) li.className = 'me'; if (who) { const b = document.createElement('b'); b.textContent = who; li.append(b); li.classList.toggle('more', was?.dataset.who === who); } li.append(text); log.append(li); while (log.children.length > 4) log.firstElementChild.remove(); }
   // слова в мужском роде, когда играют за Натушку или Тамару: и свои, и обращённые к ним
   const HER = [['Выспался!', 'Выспалась!'], ['Поспал.', 'Поспала.'], ['за кофе шёл', 'за кофе шла'], ['Я думал, это', 'Я думала, это'], ['Ты первый,', 'Ты первая,'], ['дорогой гость', 'дорогая гостья'], ['Живой!', 'Живая!'], ['гонщик', 'гонщица'], ['Молодой человек', 'Девушка'], ['Ушёл. Ну', 'Ушла. Ну'], ['Рендер подождёт', 'Работа подождёт']], her = s => /^(natusha|tamara|natasha)$/.test(state.hero) ? HER.reduce((q, [a, b]) => q.replace(a, b), s) : s;
-  let line = null, freeT;                  // { done, n, left, at }: n вариантов, left секунд осталось
+  let hushT = 0, holder = '', line = null, freeT;                  // { done, n, left, at }: n вариантов, left секунд осталось
   function endLine(v) {
     if (!line) return;
-    const { done } = line; line = null; answers.replaceChildren(); talkBox.dataset.kind = 'done'; clearTimeout(fadeT); fadeT = setTimeout(wipe, v < 0 ? 900 : 4500); hud.classList.remove('asking');
+    const { done, bg } = line; line = null; answers.replaceChildren(); talkBox.dataset.kind = 'done'; hushT = performance.now() + 14000; clearTimeout(fadeT); fadeT = setTimeout(wipe, v < 0 ? 900 : bg ? 700 : 4500); hud.classList.remove('asking');
     if (talkBox.contains(document.activeElement)) document.activeElement.blur();
     clearTimeout(freeT);                   // ждём чуть-чуть: следующий вопрос может прийти сразу, курсор не должен мигать
     if (v < 0) p.resume('talk'); else freeT = setTimeout(() => p.resume('talk'), 120);
     done(v);
   }
   const talk = ctx.talk = {
-    chat(who, text) { clearTimeout(fadeT); bubble(who, text); talkBox.hidden = false; if (!line) { talkBox.dataset.kind = 'pass'; fadeT = setTimeout(wipe, 5000 + text.length * 60); } }, // слова живых игроков (room.js)
+    chat(who, text) { if (holder) wipe(); holder = ''; hushT = performance.now() + 14000; clearTimeout(fadeT); bubble(who, text); talkBox.hidden = false; if (!line) { talkBox.dataset.kind = 'pass'; fadeT = setTimeout(wipe, 5000 + text.length * 60); } }, // слова живых игроков (room.js)
     get open() { return !!line; },
+    get asking() { return !!line && !line.bg; },
+    free: key => key.endsWith('+') && holder === key ? !line || !!line.bg : !line && talkBox.hidden && !tip.classList.contains('on') && performance.now() > hushT,
     close: () => endLine(-1),
-    say({ who = '', text = '', options = [], time = 0 }) {
+    say({ who = '', text = '', options = [], time = 0, bg = '' }) {
+      if (bg && !talk.free(bg)) return Promise.resolve(-1);
       const asked = p.pauses.has('talk'); text = her(text); if (line) { const { done } = line; line = null; done(-1); }
       if (!p.active) { wipe(); hud.classList.remove('asking'); clearTimeout(freeT); if (asked) p.resume('talk'); return Promise.resolve(-1); }
       const opt = options.slice(0, 4);
-      clearTimeout(fadeT); bubble(who, text);
+      clearTimeout(fadeT); if (bg || holder) log.replaceChildren(); holder = bg; bubble(who, text);
       answers.replaceChildren(...opt.map((t, i) => {
         const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<kbd class="for-mouse">${i + 1}</kbd>`; b.append(t);
         b.onclick = () => answer(i); return b;
@@ -316,7 +321,7 @@ export default function (ctx) {
       talkBox.dataset.kind = opt.length ? 'ask' : time ? 'pass' : 'line';
       hud.classList.toggle('asking', !!opt.length); talkBox.hidden = false;
       clearTimeout(freeT); if (opt.length) p.pause('talk'); else if (asked) p.resume('talk');
-      return new Promise(done => { line = { done, opt, n: opt.length, left: opt.length ? 0 : time, at: performance.now() }; });
+      return new Promise(done => { line = { done, opt, n: opt.length, left: opt.length ? 0 : time, bg, at: performance.now() }; });
     },
   };
   const fresh = () => performance.now() - line.at < 200; // нажатие, которым начали разговор, реплику не закрывает
@@ -414,7 +419,7 @@ export default function (ctx) {
   const S = PLAN.STAIR, B = PLAN.BALCONY, D = PLAN.BLD;
   const inside = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
   function where() {
-    const { x, y, z } = p; if (ctx.hud?.inGarden()) return 'Botanical garden';
+    const { x, y, z } = p; if (ctx.dacha?.here) return 'Dacha'; if (ctx.hud?.inGarden()) return 'Botanical garden';
     if (Math.abs(y - PLAN.YF) < 0.6) {
       const r = PLAN.ROOMS.find(q => inside(q, x, z));
       if (r && !opts.been) { opts.been = true; known(); save(); }
@@ -581,7 +586,7 @@ export default function (ctx) {
         if (!p.free(x, z, y)) return forget();
         const [dx, , dz] = ctx.artistsEntry.position;
         kept = { x, y, z, yaw: Math.atan2(x - dx, z - dz), pitch: 0 };
-      } else if (!p.ride && !p.sit && p.grounded && !ctx.places?.here && !p.pauses.has('patrol') && !p.pauses.has('place') && p.free(p.x, p.z, p.y)) kept = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch };
+      } else if (!p.ride && !p.sit && p.grounded && !ctx.places?.here && !ctx.dacha?.here && !p.pauses.has('patrol') && !p.pauses.has('place') && p.free(p.x, p.z, p.y)) kept = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch };
       note(); }, 2000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) shownAt = performance.now(); if (!lost) note(); });
     addEventListener('pagehide', e => { if (!e.persisted) forget(); });
@@ -606,12 +611,12 @@ export default function (ctx) {
       else { ctx.camera.clearViewOffset(); entering = null; }
     }
     if (riding !== !!p.ride) {
-      riding = !!p.ride; root.classList.toggle('riding', riding);
-      if (!riding) { if (tip.textContent !== LOOK) tip.classList.remove('on'); } else if (!drove && !p.touch) { drove = !ctx.drive?.seat; hint(drove ? 'W S drive, A D steer, Space handbrake, V view, E get out' : 'V view, E get out', drove ? 8 : 4); }
+      riding = !!p.ride; root.classList.toggle('riding', riding); $('brake').textContent = p.ride?.hit ?? 'Brake'; root.classList.toggle('gaming', !!p.ride?.hit);
+      if (!riding) { if (tip.textContent !== LOOK) tip.classList.remove('on'); } else if (!drove && !p.touch && !p.ride.film) { drove = !ctx.drive?.seat; hint(p.ride.tip ?? (drove ? 'W S drive, A D steer, Space handbrake, V view, E get out' : 'V view, E get out'), drove ? 8 : 4); }
     }
     // подсказка
     if (line?.left && !halted() && (line.left -= dt) <= 0) endLine(0);
-    const t = p.target && !waits() ? (typeof p.target.label === 'function' ? p.target.label() : p.target.label) : riding && p.touch && !p.paused && !line ? 'Get out' : null, text = t && `${p.touch ? '' : 'E'}|${t}`;
+    const t = p.target && !waits() ? (typeof p.target.label === 'function' ? p.target.label() : p.target.label) : riding && !p.ride.film && p.touch && !p.paused && !line ? p.ride.out ?? 'Get out' : null, text = t && `${p.touch ? '' : 'E'}|${t}`;
     ask.classList.toggle('off', riding && !p.target); // на ходу и там, где не выйти, кнопка бледная
     if (text !== label) {
       label = text; ask.hidden = !t; dot.classList.toggle('on', !!t);

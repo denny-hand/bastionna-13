@@ -29,7 +29,7 @@ html:not(.figure):not(.riding).hudded #tools [data-do=view], .touch.hudded #tool
 @media (orientation: portrait) { .touch.hudded #place { top: calc(98px + var(--t)); font-size: 22px; } }
 @media (max-height: 480px) { .touch.hudded #task { left: calc(50% + 40px); top: calc(14px + var(--t)); bottom: auto; max-width: calc(100vw - 420px); font-size: 21px; } }
 #task { position: absolute; left: 50%; bottom: calc(26px + var(--b)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 480px); text-align: center; color: ${C.sun}; font: 800 30px/1.15 ${COND}; -webkit-text-stroke: 5px ${C.ink}; paint-order: stroke fill; text-wrap: balance; }
-.asking #task { visibility: hidden; } #task.opt { color: #fff; } #task.opt::after { content: " (optional)"; font-weight: 600; font-size: .72em; }
+.asking #task, .away #task:not(.here) { visibility: hidden; } #task.opt { color: #fff; } #task.opt::after { content: " (optional)"; font-weight: 600; font-size: .72em; }
 #done { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: max-content; max-width: 86vw; text-align: center; color: #fff; font: italic 400 clamp(32px, 5vw, 58px)/1.15 var(--serif); -webkit-text-stroke: 6px ${C.ink}; paint-order: stroke fill; opacity: 0; transition: opacity .7s; } #done.on { opacity: 1; }
 #speed { position: absolute; left: calc(22px + var(--l)); bottom: calc(208px + var(--b)); width: 178px; text-align: center; color: #fff; font: 800 34px/1 ${COND}; font-variant-numeric: tabular-nums; -webkit-text-stroke: 5px ${C.ink}; paint-order: stroke fill; } #speed small { font-size: .6em; }
 .touch #speed { left: auto; bottom: auto; right: calc(14px + var(--r)); top: calc(62px + var(--t)); width: auto; text-align: right; font-size: 28px; }
@@ -71,7 +71,9 @@ export default function (ctx) {
   const park = () => ctx.botsad?.map?.garden ?? ctx.botsad?.GARDEN; // граница сада целиком, если есть, иначе ближний кусок
   const span = new WeakMap(), bounds = l => { let b = span.get(l); if (!b) { b = [1e9, 1e9, -1e9, -1e9]; for (const [x, z] of l) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); } span.set(l, b); } return b; };
   // R: [x0, z0, x1, z1], что попадёт на холст; остальное не рисуем
+  const DA = () => ctx.dacha?.here ? ctx.dacha.yard?.chart : null; // на даче своя карта: dacha-chart.js
   function paintLand(c, m, R = [-1e9, -1e9, 1e9, 1e9]) {
+    const da = DA(); if (da) return da.paint(c, m);
     const M = ctx.botsad?.map, seen = l => { const b = bounds(l); return b[2] > R[0] - 12 && b[0] < R[2] + 12 && b[3] > R[1] - 12 && b[1] < R[3] + 12; };
     const all = (k, f) => { for (const l of LINES[k] || []) if (seen(l)) f(l); (M?.[MORE[k]] || []).forEach((l, i) => { if (seen(l)) f(l, k === 's' ? M.roadW?.[i] : 0); }); }, fill = (k, col) => all(k, l => { c.fillStyle = col; trace(c, l, true); c.fill(); });
     c.lineJoin = c.lineCap = 'round';
@@ -123,29 +125,49 @@ export default function (ctx) {
     home(c) { c.moveTo(-6, 0); c.lineTo(0, -6.5); c.lineTo(6, 0); c.lineTo(4.3, 0); c.lineTo(4.3, 5.5); c.lineTo(-4.3, 5.5); c.lineTo(-4.3, 0); c.closePath(); },
     car(c) { c.moveTo(-7, 3); c.lineTo(-7, 0); c.lineTo(-4.6, -.8); c.lineTo(-3, -4.4); c.lineTo(3.4, -4.4); c.lineTo(5.2, -.6); c.lineTo(7, .2); c.lineTo(7, 3); c.closePath(); c.moveTo(-1.9, 3.4); c.arc(-3.8, 3.4, 1.9, 0, TAU); c.moveTo(5.7, 3.4); c.arc(3.8, 3.4, 1.9, 0, TAU); },
     van(c) { c.moveTo(-7.5, 3.4); c.lineTo(-7.5, -4.6); c.lineTo(3.6, -4.6); c.lineTo(6.4, -1); c.lineTo(7.5, -.4); c.lineTo(7.5, 3.4); c.closePath(); c.moveTo(-2.3, 3.8); c.arc(-4.2, 3.8, 1.9, 0, TAU); c.moveTo(6, 3.8); c.arc(4.1, 3.8, 1.9, 0, TAU); },
+    stop(c) { c.moveTo(-6, 5); c.lineTo(-6, -5); c.quadraticCurveTo(-6, -7.4, -3.6, -7.4); c.lineTo(3.6, -7.4); c.quadraticCurveTo(6, -7.4, 6, -5); c.lineTo(6, 5); c.closePath(); c.rect(-5, 5, 2.6, 2.4); c.rect(2.4, 5, 2.6, 2.4); c.moveTo(-4.4, -5); c.lineTo(-4.4, .4); c.lineTo(4.4, .4); c.lineTo(4.4, -5); c.closePath(); c.moveTo(-2.4, 2.9); c.arc(-3.5, 2.9, 1.1, 0, TAU, true); c.moveTo(4.6, 2.9); c.arc(3.5, 2.9, 1.1, 0, TAU, true); },
     cup(c) { c.moveTo(-5, -3.6); c.lineTo(5, -3.6); c.lineTo(3.6, 7); c.lineTo(-3.6, 7); c.closePath(); c.moveTo(-6, -7); c.lineTo(6, -7); c.lineTo(6, -5); c.lineTo(-6, -5); c.closePath(); },
     hole(c) { c.moveTo(-7, 6); c.lineTo(-7, -5); c.lineTo(-4.4, -5); c.lineTo(-4.4, 6); c.closePath(); c.moveTo(7, 6); c.lineTo(7, -5); c.lineTo(4.4, -5); c.lineTo(4.4, 6); c.closePath(); c.moveTo(2, 0); c.arc(0, 0, 2, 0, TAU); },
     dot(c) { c.arc(0, 0, 6.5, 0, TAU); },
+    rail(c) { c.moveTo(-4.8, 4); c.lineTo(-4.8, -4); c.quadraticCurveTo(-4.8, -7, 0, -7); c.quadraticCurveTo(4.8, -7, 4.8, -4); c.lineTo(4.8, 4); c.closePath(); c.moveTo(-3.6, 4.6); c.lineTo(-6, 7.4); c.lineTo(-3.8, 7.4); c.lineTo(-1.8, 4.6); c.closePath(); c.moveTo(3.6, 4.6); c.lineTo(6, 7.4); c.lineTo(3.8, 7.4); c.lineTo(1.8, 4.6); c.closePath(); c.rect(-3, -4.6, 6, 3.4); },
+    bike(c) { for (const x of [-4.6, 4.6]) { c.moveTo(x + 3.2, 2.6); c.arc(x, 2.6, 3.2, 0, TAU); } c.moveTo(-4.6, 2.6); c.lineTo(-1.8, -3); c.lineTo(3, -3); c.lineTo(4.6, 2.6); c.lineTo(3.4, 2.6); c.lineTo(2, -1.4); c.lineTo(-.6, 3.2); c.closePath(); c.rect(-3.4, -5, 3.6, 1.5); c.rect(2, -5.6, 3.4, 1.4); },
+    bag(c) { c.moveTo(-5.6, -2.6); c.lineTo(5.6, -2.6); c.lineTo(6.6, 6.8); c.lineTo(-6.6, 6.8); c.closePath(); c.moveTo(-3.4, -2.6); c.arc(0, -2.8, 3.4, Math.PI, 0); c.lineTo(1.8, -2.6); c.arc(0, -2.8, 1.8, 0, Math.PI, true); c.closePath(); },
+    bread(c) { c.moveTo(-7, 1.5); c.bezierCurveTo(-7, -6.5, 7, -6.5, 7, 1.5); c.quadraticCurveTo(7, 5, 3.6, 5); c.lineTo(-3.6, 5); c.quadraticCurveTo(-7, 5, -7, 1.5); c.closePath(); },
+    cross(c) { c.moveTo(-2.3, -6.8); c.lineTo(2.3, -6.8); c.lineTo(2.3, -2.3); c.lineTo(6.8, -2.3); c.lineTo(6.8, 2.3); c.lineTo(2.3, 2.3); c.lineTo(2.3, 6.8); c.lineTo(-2.3, 6.8); c.lineTo(-2.3, 2.3); c.lineTo(-6.8, 2.3); c.lineTo(-6.8, -2.3); c.lineTo(-2.3, -2.3); c.closePath(); },
+    tent(c) { c.moveTo(-7.4, -1); c.lineTo(-5, -6); c.lineTo(5, -6); c.lineTo(7.4, -1); c.lineTo(5.6, -1); c.lineTo(5.6, 6); c.lineTo(-5.6, 6); c.lineTo(-5.6, -1); c.closePath(); },
+    stair(c) { c.moveTo(-6.5, 6); c.lineTo(-6.5, 2.4); c.lineTo(-2.2, 2.4); c.lineTo(-2.2, -1.2); c.lineTo(2.2, -1.2); c.lineTo(2.2, -5); c.lineTo(6.5, -5); c.lineTo(6.5, 6); c.closePath(); },
+    tree(c) { c.moveTo(0, -8); c.lineTo(5.4, -.4); c.lineTo(3, -.4); c.lineTo(6.4, 4.6); c.lineTo(1.3, 4.6); c.lineTo(1.3, 7.6); c.lineTo(-1.3, 7.6); c.lineTo(-1.3, 4.6); c.lineTo(-6.4, 4.6); c.lineTo(-3, -.4); c.lineTo(-5.4, -.4); c.closePath(); },
+    sun(c) { for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, r = i % 2 ? 4.6 : 7.4; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); },
+    paw(c) { c.moveTo(4, 3.4); c.ellipse(0, 3, 4.2, 3.6, 0, 0, TAU); for (const [x, y] of [[-5, -1.2], [-1.9, -4.4], [1.9, -4.4], [5, -1.2]]) { c.moveTo(x + 1.7, y); c.ellipse(x, y, 1.7, 2.3, 0, 0, TAU); } },
+    cock(c) { c.moveTo(-1.8, 3.4); c.lineTo(-5.4, -6.4); c.lineTo(5.4, -6.4); c.lineTo(1.8, 3.4); c.closePath(); c.moveTo(2.4, 5); c.arc(0, 5, 2.4, 0, TAU); },
+    fire(c) { c.moveTo(0, -8); c.bezierCurveTo(1.5, -4, 5.6, -2.4, 5.6, 2.2); c.bezierCurveTo(5.6, 8.8, -5.6, 8.8, -5.6, 2.2); c.bezierCurveTo(-5.6, -.4, -4, -2, -3.2, -3.6); c.bezierCurveTo(-2.4, -2.4, -1.6, -2, -1.2, -2); c.bezierCurveTo(-1.6, -4.4, -1, -6.6, 0, -8); c.closePath(); },
+    cards(c) { c.moveTo(-6.6, -4.4); c.lineTo(-.4, -6.6); c.lineTo(3.4, 4.4); c.lineTo(-2.8, 6.6); c.closePath(); c.moveTo(1.4, -7); c.lineTo(7, -5.6); c.lineTo(4.8, 3.4); c.closePath(); },
+    eye(c) { c.moveTo(-7.6, 0); c.quadraticCurveTo(0, -8.4, 7.6, 0); c.quadraticCurveTo(0, 8.4, -7.6, 0); c.closePath(); c.moveTo(2.5, 0); c.arc(0, 0, 2.5, 0, TAU, true); },
+    flag(c) { c.rect(-5.4, -7.2, 1.7, 14.6); c.moveTo(-3, -7); c.lineTo(6.6, -3.4); c.lineTo(-3, .4); c.closePath(); },
+    ask(c) { c.moveTo(-2, -7.4); c.lineTo(2, -7.4); c.lineTo(1.3, 2.2); c.lineTo(-1.3, 2.2); c.closePath(); c.moveTo(2, 5.6); c.arc(0, 5.6, 2, 0, TAU); },
     goal(c) { c.moveTo(0, -8); c.lineTo(7, 0); c.lineTo(0, 8); c.lineTo(-7, 0); c.closePath(); },
     pin(c) { c.moveTo(0, 8); c.bezierCurveTo(-2, 3, -6, 1, -6, -3); c.arc(0, -3, 6, Math.PI, 0); c.bezierCurveTo(6, 1, 2, 3, 0, 8); c.closePath(); c.moveTo(2, -3); c.arc(0, -3, 2, 0, TAU, true); },
   };
   let pin = null, task = null;             // своя метка; задание { text, x, z, y }, координаты числом или функцией
-  const goal = () => { if (!task) return null; const q = typeof task.x === 'function' ? task.x() : task.at?.() ?? task; return q && isFinite(q.x) && isFinite(q.z) ? q : null; };
+  const goal = () => { if (!task || ctx.dacha?.here && !task.dacha) return null; const q = typeof task.x === 'function' ? task.x() : task.at?.() ?? task; return q && isFinite(q.x) && isFinite(q.z) ? q : null; };
   const xz = q => ({ x: q.x, z: q.z }), shopAt = () => { const d = ctx.shopShell?.door; return ctx.shop?.pos ? xz(ctx.shop.pos) : d ? { x: (d.x0 + d.x1) / 2, z: d.z } : { x: (PLAN.SHOP.x0 + PLAN.SHOP.x1) / 2, z: D.z1 }; };
   // метка: { x, z, icon, color, text? }; кто её видит, решает список ниже
-  const marks = () => [
+  const near = q => q && Math.abs(q.x - p.x) + Math.abs(q.z - p.z) < 1500 ? q : null; // метка, поставленная на другой карте, не видна
+  const marks = (big, k) => DA() ? [...DA().marks(big, k), ...(ctx.room?.on ? ctx.room.marks() : []).filter(near), near(pin) && { ...pin, icon: 'pin', color: '#ff8fa3', far: true, name: pin.name ?? 'Your marker' }].filter(Boolean) : [
     { x: -435, z: -17, icon: 'home', color: '#f2ce92', name: "Artists' House", label: 1 },
     { x: -264, z: 16, icon: 'home', color: '#b9e07a', name: 'School 133', label: 1 },
     { x: -373.6, z: 100.6, icon: 'cup', color: '#ffd9a0', name: 'Espresso bar', label: 1 },
     { x: 0, z: .3, icon: 'home', color: '#fff', far: true, name: 'Home' },
     ctx.mini?.box && !ctx.drive?.on && { ...(isFinite(ctx.mini.x) && isFinite(ctx.mini.z) ? xz(ctx.mini) : mid(ctx.mini.box)), icon: 'car', color: '#8fd0c4', name: 'Mini' },
+    ctx.dacha?.kiaAt && { ...ctx.dacha.kiaAt, icon: 'car', color: '#cfd6dc', name: 'Old car' },
     { ...shopAt(), icon: 'cup', color: '#ffd9a0', name: 'Supermarket' },
     { ...xz(ctx.botsad?.iona ?? IONA), icon: 'cup', color: '#b9e07a', name: 'Iona', label: 1 },
+    ctx.dacha?.stop && { ...ctx.dacha.stop, icon: 'stop', color: '#8fc4ff', name: 'Bus to Hlevakha', label: 1 },
     ctx.botsad?.HOLE && { ...ctx.botsad.HOLE, icon: 'hole', color: '#e6e0d2', name: 'Hole in the fence' },
-    ...(ctx.room?.on ? ctx.room.marks() : []), ...(ctx.mates?.marks() ?? []),
+    ...(ctx.room?.on ? ctx.room.marks() : []).filter(near), ...(ctx.mates?.marks() ?? []),
     ctx.friend?.pos && !ctx.friend.gone && { x: ctx.friend.pos.x, z: ctx.friend.pos.z, icon: 'dot', color: '#7db7ff', text: state.hero === 'vlados' ? 'D' : 'V', far: true, name: state.hero === 'vlados' ? 'Denis' : 'Vlados' },
     ctx.patrol?.near && { ...xz(ctx.patrol.pos), icon: 'van', color: '#fff', far: true, name: 'White van' },
-    pin && { ...pin, icon: 'pin', color: '#ff8fa3', far: true, name: 'Your marker' },
+    near(pin) && { ...pin, icon: 'pin', color: '#ff8fa3', far: true, name: 'Your marker' },
     (q => q && { x: q.x, z: q.z, icon: 'goal', color: C.sun, far: true, name: 'Where to go' })(goal()),
   ].filter(Boolean);
   function icon(c, m, x, y, s) {
@@ -174,9 +196,9 @@ export default function (ctx) {
     g.lineWidth = 7; g.strokeStyle = C.ink; g.beginPath(); g.arc(0, 0, R + 1, 0, TAU); g.stroke();
     g.lineWidth = 1.6; g.strokeStyle = C.paper; g.beginPath(); g.arc(0, 0, R - 2, 0, TAU); g.stroke();
     const at = (x, z) => [x * cs - z * sn, x * sn + z * cs], e = R - 5, f = size / 178;
-    const [nx, nz] = at(...NORTH); g.fillStyle = C.ink; g.beginPath(); g.arc(nx * (R - 1), nz * (R - 1), 9.5 * Math.max(f, .8), 0, TAU); g.fill();
+    const [nx, nz] = at(...(DA() ? [0, -1] : NORTH)); g.fillStyle = C.ink; g.beginPath(); g.arc(nx * (R - 1), nz * (R - 1), 9.5 * Math.max(f, .8), 0, TAU); g.fill();
     g.fillStyle = C.paper; g.font = `800 ${14 * Math.max(f, .8)}px ${COND}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx * (R - 1), nz * (R - 1) + .8);
-    for (const m of M) { let [x, y] = at((m.x - p.x) * zoom, (m.z - p.z) * zoom); const d = Math.hypot(x, y); if (d > e) { if (!m.far && d > e * 3) continue; x *= e / d; y *= e / d; } if ((home || up) && !/dot|goal|pin/.test(m.icon)) continue; icon(g, m, x, y, Math.max(f, .8)); }
+    for (const m of M) { let [x, y] = at((m.x - p.x) * zoom, (m.z - p.z) * zoom); const d = Math.hypot(x, y); if (d > e) { if (!m.far && (DA() || d > e * 3)) continue; x *= e / d; y *= e / d; } if ((home || up) && !/dot|goal|pin/.test(m.icon)) continue; icon(g, m, x, y, Math.max(f, .8)); }
     g.scale(f, f); g.beginPath(); g.moveTo(0, -9); g.lineTo(7, 8); g.lineTo(0, 4.5); g.lineTo(-7, 8); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = C.ink; g.stroke(); g.fillStyle = '#fff'; g.fill();
     if (up) { const n = Math.max(1, Math.min(PLAN.FLOORS, Math.round((p.y - PLAN.PLINTH) / PLAN.STOREY) + 1)); g.font = `800 20px ${COND}`; g.lineWidth = 5; g.strokeText('Floor ' + n, 0, 56); g.fillText('Floor ' + n, 0, 56); }
     g.restore();
@@ -190,7 +212,7 @@ export default function (ctx) {
   // optional: true — строка белая и с пометкой: шаг можно пропустить.
   // done(text): спокойное сообщение посередине, задание снимается. Гулять можно и без них.
   let doneT;
-  function setTask(o) { task = o?.text ? { ...o } : null; taskBox.hidden = !task; taskBox.textContent = task?.text ?? ''; taskBox.classList.toggle('opt', !!task?.optional); key = ''; }
+  function setTask(o) { task = o?.text ? { ...o } : null; taskBox.hidden = !task; taskBox.textContent = task?.text ?? ''; taskBox.classList.toggle('opt', !!task?.optional); taskBox.classList.toggle('here', !!task?.dacha); key = ''; }
   function done(text) { setTask(null); doneBox.textContent = text; doneBox.classList.add('on'); clearTimeout(doneT); doneT = setTimeout(() => doneBox.classList.remove('on'), 4200); }
   // белый бус (patrol.js): что делать прямо сейчас
   const ALARM = { stop: 'They spotted you. Run to the yard!', chase: 'They spotted you. Run to the yard!', wait: 'Safe here' }, alarmBox = $('#alarm'), speedBox = $('#speed');
@@ -201,17 +223,17 @@ export default function (ctx) {
   ctx.on('shoot', () => { cone.visible = false; }); // в снимок по P метка не попадает
   let turn = 0;
   function sign(dt) {
-    const q = p.active && !p.pauses.has('talk') && !p.pauses.has('patrol') && !document.body.classList.contains('nohud') ? goal() ?? pin : null; cone.visible = !!q; if (!q) return;
+    const q = p.active && !p.pauses.has('talk') && !p.pauses.has('patrol') && !document.body.classList.contains('nohud') ? goal() ?? near(pin) : null; cone.visible = !!q; if (!q) return;
     turn += dt; const d = Math.hypot(q.x - p.x, q.z - p.z), y = q.y ?? (inFlat() && d < 12 ? YF : ctx.groundAt?.(q.x, q.z) ?? 0);
     cone.position.set(q.x, y + 2.25 + Math.sin(turn * 2.4) * .09, q.z); cone.rotation.y = turn * 1.3; cone.scale.setScalar(d < 4 ? Math.max(.3, d / 4) : Math.max(1, Math.min(6, d / 14))); if (d < 1.2) cone.visible = false; // вблизи меньше, вплотную не нужна
   }
-  const goalTick = () => { if (pin && Math.hypot(pin.x - p.x, pin.z - p.z) < 2) { pin = null; key = ''; } }; // дошли до своей метки
+  const goalTick = () => { if (pin && Math.hypot(pin.x - p.x, pin.z - p.z) < (DA() ? 4 : 2)) { pin = null; key = ''; } }; // дошли до своей метки
 
   // ---------- большая карта ----------
   // Перетаскивание, колесо, щипок, стрелки и + −; щелчок ставит свою метку, щелчок по ней убирает. Крупно видна планировка квартиры.
   const box = document.getElementById('bigmap'), cv = box?.querySelector('canvas'), bc = cv?.getContext('2d');
   const PLACES = [[10, 31, 'Bastionna Street'], [-54, -11, 'Old cinema'], [95, 84, 'Kindergarten'], [-66, 138, 'School'], [-72, -131, 'House of Artists'], [190, -235, 'Botanical garden', 1]];
-  const view = { x: 0, z: 0, k: 3 }; let W = 0, H = 0, ask = 0;
+  const view = { x: 0, z: 0, k: 3 }; let W = 0, H = 0, ask = 0, pile = [];
   const big = !!box, draw = () => { ask ||= requestAnimationFrame(() => { ask = 0; paintBig(); }); };
   const sx = x => W / 2 + (x - view.x) * view.k, sz = z => H / 2 + (z - view.z) * view.k;
   function word(c, t, x, y, px, it) { c.font = it ? `italic ${px}px "PT Serif", Georgia, serif` : `700 ${px}px ${COND}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = px / 4; c.strokeStyle = 'rgb(251 250 245 / .85)'; c.strokeText(t, x, y); c.fillStyle = C.ink; c.fillText(t, x, y); }
@@ -220,30 +242,37 @@ export default function (ctx) {
     if (box.hidden) return;
     const d = Math.min(devicePixelRatio || 1, 2), k = view.k, c = bc; W = box.clientWidth; H = box.clientHeight;
     if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
-    c.setTransform(k * d, 0, 0, k * d, sx(0) * d, sz(0) * d); paintLand(c, 1 / k, [view.x - W / 2 / k, view.z - H / 2 / k, view.x + W / 2 / k, view.z + H / 2 / k]); if (k > 9) paintFlat(c, true); c.setTransform(d, 0, 0, d, 0, 0);
-    if (k > 24) { for (const r of PLAN.ROOMS) if (!r.part) word(c, r.name, sx((r.x0 + r.x1) / 2), sz((r.z0 + r.z1) / 2), Math.min(20, k * .42)); word(c, B.name, sx((B.x0 + B.x1) / 2), sz((B.z0 + B.z1) / 2), Math.min(18, k * .4)); }
+    c.setTransform(k * d, 0, 0, k * d, sx(0) * d, sz(0) * d); paintLand(c, 1 / k, [view.x - W / 2 / k, view.z - H / 2 / k, view.x + W / 2 / k, view.z + H / 2 / k]); const da = DA(); if (k > 9 && !da) paintFlat(c, true); c.setTransform(d, 0, 0, d, 0, 0);
+    const put = [], free = (x, y, a, b) => { if (put.some(q => Math.abs(q[0] - x) < q[2] + a && Math.abs(q[1] - y) < q[3] + b)) return false; put.push([x, y, a, b]); return true; }; // на даче подписи не лезут друг на друга
+    if (da) put.push([sx(p.x), sz(p.z), 13, 13]);
+    else if (k > 24) { for (const r of PLAN.ROOMS) if (!r.part) word(c, r.name, sx((r.x0 + r.x1) / 2), sz((r.z0 + r.z1) / 2), Math.min(20, k * .42)); word(c, B.name, sx((B.x0 + B.x1) / 2), sz((B.z0 + B.z1) / 2), Math.min(18, k * .4)); }
     else for (const [x, z, t, main] of [...PLACES, ...(ctx.botsad?.map?.places || []).map(q => [q.x, q.z, q.name])]) if (k > 1.25 || main) word(c, t, sx(x), sz(z), main ? 24 : 17, main);
-    for (const m of marks()) { if (k > 9 && m.icon === 'home' && !m.label) continue; icon(c, m, sx(m.x), sz(m.z), 1.5); if (m.label) word(c, m.name, sx(m.x), sz(m.z) + 24, 17); }
+    if (da) { const q = []; pile = []; for (const m of marks(1, k)) { const X = sx(m.x), Y = sz(m.z), o = m.icon !== 'home' && q.find(o => Math.abs(sx(o.x) - X) < 24 && Math.abs(sz(o.z) - Y) < 24 && o.icon !== 'pin' && m.icon !== 'pin'); /* значки в куче: рисуем один и число */ if (o) { let P = pile.find(P => P.o === o); if (!P) pile.push(P = { o, L: [o] }); P.L.push(m); } else { q.push(m); put.push([X, Y, 12, 12]); } } for (const m of q) icon(c, m, sx(m.x), sz(m.z), 1.4); for (const m of q) { const Y = sz(m.z) + 24, t = 15; c.font = `700 ${t}px ${COND}`; const w2 = c.measureText(m.name).width / 2 + 3, X0 = sx(m.x), X = X0 > 0 && X0 < W ? Math.max(w2 + 4, Math.min(W - w2 - 4, X0)) : X0; if (free(X, Y, w2, 9)) word(c, m.name, X, Y, t); } for (const { o, L } of pile) { const X = sx(o.x) + 11, Y = sz(o.z) - 10; c.fillStyle = C.ink; c.beginPath(); c.arc(X, Y, 9, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.font = `800 13px ${COND}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.length, X, Y + .8); } for (const [x, z, t, a, b] of da.words) if (k >= a && k < (b ?? 99) && free(sx(x), sz(z), t.length * 4 + 4, 9)) word(c, t, sx(x), sz(z), a ? 13 : 17, !a); }
+    else for (const m of marks()) { if (k > 9 && m.icon === 'home' && !m.label) continue; icon(c, m, sx(m.x), sz(m.z), 1.5); if (m.label) word(c, m.name, sx(m.x), sz(m.z) + 24, 17); }
     arrow(c, sx(p.x), sz(p.z), 1.6);
     const n = [W - 46, 104 + (parseFloat(getComputedStyle(box).getPropertyValue('--t')) || 0)]; c.fillStyle = C.ink; c.beginPath(); c.arc(n[0], n[1], 21, 0, TAU); c.fill(); // компас: север не вверху, дом стоит ровно
-    c.save(); c.translate(...n); c.rotate(Math.atan2(NORTH[0], -NORTH[1])); c.fillStyle = C.sun; c.beginPath(); c.moveTo(0, -19); c.lineTo(5, -9); c.lineTo(-5, -9); c.closePath(); c.fill(); c.restore();
+    c.save(); c.translate(...n); c.rotate(da ? 0 : Math.atan2(NORTH[0], -NORTH[1])); c.fillStyle = C.sun; c.beginPath(); c.moveTo(0, -19); c.lineTo(5, -9); c.lineTo(-5, -9); c.closePath(); c.fill(); c.restore();
     c.fillStyle = '#fff'; c.font = `800 17px ${COND}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', n[0], n[1] + 1);
   }
   function legend() {
-    const f = box.querySelector('footer'); f.replaceChildren(...marks().map(m => { const s = document.createElement('span'), q = document.createElement('canvas'); q.width = q.height = 40; const c = q.getContext('2d'); icon(c, m, 20, 20, 2); s.append(q, m.name); return s; }));
-    const s = document.createElement('small'); s.textContent = `${p.touch ? 'Tap' : 'Click'} to set or remove your marker. © OpenStreetMap contributors`; f.append(s);
+    const f = box.querySelector('footer'), da = DA(), pic = m => { const q = document.createElement('canvas'); q.width = q.height = 40; const c = q.getContext('2d'); icon(c, m, 20, 20, 2); return q; };
+    f.replaceChildren(...da ? da.groups().filter(g => g.n).map(g => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', g.on); b.append(pic(g), g.name, Object.assign(document.createElement('b'), { textContent: g.n })); b.onclick = () => { da.toggle(g.id); if (!g.on) show(g.all()); key = ''; legend(); draw(); }; return b; }) : marks().map(m => { const s = document.createElement('span'); s.append(pic(m), m.name); return s; }));
+    const s = document.createElement('small'); s.textContent = `${p.touch ? 'Tap' : 'Click'} to set or remove your marker. ${da ? '' : '© OpenStreetMap contributors'}`; f.append(s);
   }
-  const edge = { x0: -480, x1: 480, z0: -480, z1: 480 }; // дальше ничего не нарисовано
-  const spread = () => { const M = ctx.botsad?.map; for (const l of [park(), ...(M?.roads || []), ...(M?.steps || []), ...(M?.buildings || [])]) if (l) { const b = bounds(l); edge.x0 = Math.min(edge.x0, b[0]); edge.z0 = Math.min(edge.z0, b[1]); edge.x1 = Math.max(edge.x1, b[2]); edge.z1 = Math.max(edge.z1, b[3]); } };
+  const city = { x0: -480, x1: 480, z0: -480, z1: 480 }; // дальше ничего не нарисовано
+  let edge = city; const spread = () => { edge = DA()?.edge ?? city; if (edge !== city) return; const M = ctx.botsad?.map; for (const l of [park(), ...(M?.roads || []), ...(M?.steps || []), ...(M?.buildings || [])]) if (l) { const b = bounds(l); edge.x0 = Math.min(edge.x0, b[0]); edge.z0 = Math.min(edge.z0, b[1]); edge.x1 = Math.max(edge.x1, b[2]); edge.z1 = Math.max(edge.z1, b[3]); } };
   const keep = () => { view.x = Math.max(edge.x0, Math.min(edge.x1, view.x)); view.z = Math.max(edge.z0, Math.min(edge.z1, view.z)); draw(); };
   function zoomAt(f, X = W / 2, Y = H / 2) { const k = Math.max(.45, Math.min(70, view.k * f)), x = view.x + (X - W / 2) / view.k, z = view.z + (Y - H / 2) / view.k; view.k = k; view.x = x - (X - W / 2) / k; view.z = z - (Y - H / 2) / k; keep(); }
-  const me = () => { view.x = p.x; view.z = p.z; view.k = inFlat() ? Math.min(46, innerWidth / 10, innerHeight / 14) : 3.4; keep(); };
+  // открыли раздел, а его метки за краем: отъезжаем ровно настолько, чтобы было видно
+  function show(L, must) { const X = [p.x, ...L.map(m => m.x)], Z = [p.z, ...L.map(m => m.z)], a = Math.min(...X), b = Math.max(...X), u = Math.min(...Z), v = Math.max(...Z), low = H < 480 ? 112 : 190, top = H < 480 ? 76 : 100; if (!must && L.every(m => sx(m.x) > 30 && sx(m.x) < W - 30 && sz(m.z) > top && sz(m.z) < H - low)) return; view.k = Math.max(.45, Math.min(6, (W - 90) / Math.max(20, b - a), (H - top - low) / Math.max(20, v - u))); view.x = (a + b) / 2; view.z = (u + v) / 2 + (low - top) / 2 / view.k; keep(); }
+  const me = () => { view.x = p.x; view.z = p.z; view.k = DA() ? 2 : inFlat() ? Math.min(46, innerWidth / 10, innerHeight / 14) : 3.4; keep(); };
   function tapMap(X, Y) {
-    const x = view.x + (X - W / 2) / view.k, z = view.z + (Y - H / 2) / view.k;
-    pin = pin && Math.hypot(sx(pin.x) - X, sz(pin.z) - Y) < 22 ? null : { x, z }; key = ''; legend(); draw();
+    const x = view.x + (X - W / 2) / view.k, z = view.z + (Y - H / 2) / view.k, hit = DA() ? marks(1, view.k).filter(m => m.icon !== 'pin').map(m => [Math.hypot(sx(m.x) - X, sz(m.z) - Y), m]).sort((a, b) => a[0] - b[0])[0] : null; // попал в значок: метка встаёт точно на него
+    const heap = hit?.[0] < 24 && pile.find(P => P.L.some(m => m.x === hit[1].x && m.z === hit[1].z)); if (heap && view.k < 6) { zoomAt(Math.max(1.6, Math.min(6 / view.k, 40 / (view.k * Math.max(1, ...heap.L.map(m => Math.hypot(m.x - heap.o.x, m.z - heap.o.z)))))), X, Y); return; } // куча значков: приближаем, пока не разойдутся
+    pin = pin && Math.hypot(sx(pin.x) - X, sz(pin.z) - Y) < 22 ? null : hit?.[0] < 24 ? { x: hit[1].x, z: hit[1].z, name: hit[1].name } : { x, z }; key = ''; legend(); draw();
   }
   if (big) {
-    ctx.on('bigmap', on => { if (on) { W = box.clientWidth; H = box.clientHeight; spread(); me(); legend(); ctx.botsad?.loadMap?.()?.catch?.(() => {}); } }); // сад целиком; придёт событие 'map'
+    ctx.on('bigmap', on => { if (on) { W = box.clientWidth; H = box.clientHeight; spread(); const da = DA(); box.classList.toggle('da', !!da); if (da) show(da.marks(1), 1); else me(); legend(); ctx.botsad?.loadMap?.()?.catch?.(() => {}); } }); // сад целиком; придёт событие 'map'
     ctx.on('map', () => { next = null; stale = true; spread(); draw(); });
     const F = new Map(); let gone = 0;
     cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button) return; try { cv.setPointerCapture(e.pointerId); } catch { /* отпущен */ } if (!F.size) gone = 0; F.set(e.pointerId, [e.clientX, e.clientY]); });
@@ -269,8 +298,8 @@ export default function (ctx) {
   // ---------- карта на экране паузы ----------
   ctx.on('menu', on => {
     const cv = document.getElementById('menumap'); if (!on || !cv?.clientWidth) return;
-    const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2), k = h / 210; cv.width = w * d; cv.height = h * d;
-    const c = cv.getContext('2d'), cx = Math.max(-60, Math.min(edge.x1, p.x)), cz = Math.max(edge.z0, Math.min(20, p.z - 30));
+    const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2), da = DA(), k = h / (da ? 330 : 210); spread(); cv.width = w * d; cv.height = h * d;
+    const c = cv.getContext('2d'), cx = da ? p.x : Math.max(-60, Math.min(edge.x1, p.x)), cz = da ? p.z : Math.max(edge.z0, Math.min(20, p.z - 30));
     c.setTransform(k * d, 0, 0, k * d, (w / 2 - cx * k) * d, (h / 2 - cz * k) * d); paintLand(c, 1 / k); c.setTransform(d, 0, 0, d, 0, 0);
     const X = x => w / 2 + (x - cx) * k, Y = z => h / 2 + (z - cz) * k;
     for (const m of marks()) icon(c, m, X(m.x), Y(m.z), 1.3);

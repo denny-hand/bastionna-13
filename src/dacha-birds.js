@@ -1,0 +1,68 @@
+// ДАЧА, птицы: воробьи, синицы, голуби и дрозд. Прилетают стайками, клюют траву, сидят на заборах и коньке, поют и улетают.
+// Подойдёшь быстро или прибежит Дуня: вся стайка вспархивает. Дуня узнаёт про них через ground() и flying().
+// Каждый вид: одна сшитая фигурка на всех (InstancedMesh), крылья складываются и машут в шейдере.
+import * as THREE from 'three';
+const { sin, cos, PI, min, max, abs, hypot, atan2, exp, random } = Math, TAU = PI * 2;
+const rr = (a, b) => a + random() * (b - a), pick = a => a[random() * a.length | 0], lerp = (a, b, k) => a + (b - a) * k, near = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt)), wrap = a => a - TAU * Math.round(a / TAU), C = h => new THREE.Color(h);
+
+// k: рост (воробей 1), v: скорость полёта, song: чем поёт, far/run: пугливость
+const KIND = [
+  { id: 'sparrow', n: 6, k: 1, v: 6.5, song: 'sparrow', gain: .13, back: '#6e4a2e', wing: '#5a3c28', belly: '#b3a890', head: '#6b5a4c', cheek: '#c9c0ae', bib: '#2a2320', beak: '#3a332c', leg: '#a07860', site: ['g', 'g', 'f', 'f', 'away'] },
+  { id: 'tit', n: 3, k: 1, v: 7, song: 'tit', gain: .13, back: '#6f7d4a', wing: '#5c6f80', belly: '#d9c342', head: '#15161a', cheek: '#eeeeea', bib: '#15161a', beak: '#22242a', leg: '#5c6672', site: ['f', 'f', 'tree', 'tree', 'g'] },
+  { id: 'pigeon', n: 4, k: 2.25, v: 9.5, song: 'coo', gain: .24, back: '#8a929c', wing: '#9aa2ab', belly: '#8d8f9c', head: '#566070', cheek: '#4c5a66', bib: '#5a7a6c', beak: '#3c3a3a', leg: '#b4503e', bars: 1, site: ['g', 'g', 'r', 'r', 'away'] },
+  { id: 'blackbird', n: 1, k: 1.75, v: 8, song: 'blackbird', gain: .12, back: '#17171a', wing: '#1c1b1e', belly: '#1a1a1d', head: '#17171a', cheek: '#17171a', bib: '#17171a', beak: '#e09a26', leg: '#4a3a30', site: ['g', 'r', 'f', 'tree'] }];
+// куда садятся: g трава и дорога, f заборы, качели и сарай, r коньки крыш, tree прячутся в крону
+const SITES = { g: [[13.2, -16.2, 1.1], [13, -19.4, 1.2], [8.3, -23.4, .9], [16.6, -12.2, 1], [15.3, -30.4, 1], [14.8, -3.4, 1], [13, 3.1, 1.2], [6.2, 3.1, 1.4], [18, 3.1, 1.4]],
+  f: [[[2.08, 1.53, .04], [8.08, 1.52, .04], [9.88, 1.5, .04]], [[10.25, 2, 0], [11.25, 2, 0], [16.06, 2, 0]], [[17.58, 1.52, .04], [19.08, 1.54, .04]], [[19.98, 1.53, -4], [19.98, 1.53, -9], [20.02, 1.52, -14.08]], [[20.02, 1.54, -20.04], [20.02, 1.53, -26.92]], [[13.68, 2.33, -25.4], [13.68, 2.33, -27.2]], [[1.88, 2.97, -26.08], [5.08, 1.27, -33.08], [11.96, 1.21, -33.08]], [[8.08, 2.45, 8.58]]],
+  r: [[[6.05, 6.6, -5.4], [6.05, 6.6, -8.4]], [[6.2, 7.87, -12.6], [6.2, 7.87, -19.4]], [[9.92, 7.69, 17.74]]], tree: [[10.7, 5.6, -26], [17, 6.5, 9.4], [18.3, 3.2, -15.2], [18, 3, -18.8], [-3.4, 6, -4.4]] };
+
+function figure(K) {
+  const P = [], N = [], Q = [], W = [], IX = [], v = new THREE.Vector3(), sm = K.k > 1.5 ? .86 : 1;
+  const add = (g, m, part, col) => { const q = g.clone().applyMatrix4(m), p = q.attributes.position, n = q.attributes.normal, o = P.length / 3; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); P.push(v.x, v.y, v.z); N.push(n.getX(i), n.getY(i), n.getZ(i)); const c = typeof col === 'function' ? col(v) : col; Q.push(c.r, c.g, c.b); W.push(part); } if (q.index) for (const i of q.index.array) IX.push(i + o); else for (let i = 0; i < p.count; i++) IX.push(i + o); };
+  const T = (x, y, z, a, b, c, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(a, b, c)), S = new THREE.SphereGeometry(1, 10, 7), c = Object.fromEntries(['back', 'wing', 'belly', 'head', 'cheek', 'bib', 'beak', 'leg'].map(k => [k, C(K[k])]));
+  add(S, T(0, .06, 0, .0255, .0275, .05, -.42), 0, p => p.z > .028 && abs(p.x) < .012 && K.id !== 'pigeon' ? c.bib : p.y > .062 - p.z * .1 ? c.back : p.z > .03 ? c.bib.clone().lerp(c.belly, .6) : c.belly); // тело чуть задрано вперёд
+  add(S, T(0, .079, .03, .0165 * sm, .02, .02, -.7), 0, p => p.z > .036 ? c.bib : c.head); add(S, T(0, .096, .04, .0185 * sm, .0175 * sm, .0205 * sm), 0, p => p.y < .099 && abs(p.x) > .009 ? c.cheek : p.y < .089 ? c.bib : c.head);
+  add(new THREE.ConeGeometry(.0045, .016, 5), T(0, .094, .04 + .025 * sm, 1, 1, 1, PI / 2), 0, c.beak); for (const s of [-1, 1]) { add(new THREE.SphereGeometry(.0031, 5, 4), T(s * .0155 * sm, .099, .05, 1, 1, 1), 0, C('#060606')); for (const [r, z, y0, y1] of [[.0016, .004, 0, .04]]) add(new THREE.CylinderGeometry(r, r, y1 - y0, 4), T(s * .0105, (y0 + y1) / 2, z, 1, 1, 1), 1, c.leg); for (const a of [-.5, 0, .5]) add(new THREE.BoxGeometry(.0018, .0018, .014), T(s * .0105 + a * .009, .001, .009, 1, 1, 1, 0, a), 1, c.leg);
+    add(S, T(s * .0225, .064, -.012, .0065, .0185, .049, -.3, 0, s * .14), 1, p => K.bars && (abs(p.z + .03) < .004 || abs(p.z + .043) < .004) ? C('#2a2c32') : p.z < -.035 ? c.wing.clone().multiplyScalar(.62) : c.wing);
+    // раскрытое крыло: четыре перьевых клина
+    const w = new THREE.BufferGeometry(), a = [], n = []; const X = [.014, .055, .1, .135], F = [.03, .036, .024, -.002], B = [-.03, -.034, -.03, -.018]; for (let i = 0; i < 3; i++) { const p = [[X[i], F[i]], [X[i + 1], F[i + 1]], [X[i + 1], B[i + 1]], [X[i], B[i]]].map(([x, z]) => [s * x, .072, z]); for (const j of s > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { a.push(...p[j]); n.push(0, 1, 0); } } w.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); w.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); add(w, T(0, 0, 0, 1, 1, 1), 2, p => c.wing.clone().multiplyScalar(abs(p.x) > .11 ? .55 : .95)); }
+  add(new THREE.BoxGeometry(.017, .004, .055), T(0, .05, -.066, 1, 1, 1, .12), 0, p => p.z < -.08 ? c.wing.clone().multiplyScalar(.6) : c.wing);
+  const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', P, 3], ['normal', N, 3], ['color', Q, 3], ['aPart', W, 1]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); g.setIndex(IX); return g;
+}
+
+export default function birds(ctx, { OX, OZ, root, hgt, zone, inside, dog, cat }) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide }); mat.customProgramCacheKey = () => 'dacha:bird';
+  mat.onBeforeCompile = q => { q.vertexShader = q.vertexShader.replace('#include <common>', '$&\nattribute float aPart; attribute vec2 aF;').replace('#include <begin_vertex>', `vec3 transformed=position;
+    if(aPart>.5&&aPart<1.5&&aF.x>.5||aPart>1.5&&aF.x<.5) transformed=vec3(0.,.06,0.); else if(aPart>1.5){ float s=sign(position.x), X=abs(position.x)-.014; transformed.x=s*(.014+X*cos(aF.y)); transformed.y+=X*sin(aF.y); }`); };
+  const M = new THREE.Object3D(), flocks = KIND.map(K => { const g = figure(K), a = new THREE.InstancedBufferAttribute(new Float32Array(K.n * 2), 2); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aF', a); const m = new THREE.InstancedMesh(g, mat, K.n); m.name = 'dacha:' + K.id; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; root.add(m);
+    return { K, m, a, T: rr(2, 12), sing: rr(2, 9), site: 'away', at: null, b: Array.from({ length: K.n }, () => ({ x: 0, y: -9, z: 0, yaw: rr(0, TAU), pitch: 0, hide: true, fly: null, t: rr(0, 2), hop: null, peck: 0, ph: rr(0, 6), s: K.k * rr(.93, 1.06) })) }; });
+  const play = (b, n, gain, rate = 1) => ctx.sound?.play?.(n, { pos: [OX + b.x, b.y + .1, OZ + b.z], gain, rate: rate * rr(.95, 1.06), ref: 3 });
+  // полёт: дуга от a к b, мелкие ныряют волной
+  function send(f, b, to, hide, delay = 0) { const from = b.hide && b.y < -5 ? [to[0] + pick([-1, 1]) * rr(18, 30), rr(7, 12), to[2] + rr(-24, 24)] : [b.x, b.y, b.z], d = hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]); b.fly = { a: from, b: to, t: -delay, d: max(.5, d / f.K.v), h: min(3.2, .5 + d * .11), hide }; b.hop = null; b.peck = 0; }
+  function place(f, kind) { const l = SITES[kind], c = pick(l), out = []; if (kind === 'g') { for (let i = 0; i < f.b.length; i++) { let q = null; for (let j = 0; j < 12 && !q; j++) { const x = c[0] + rr(-1, 1) * c[2], z = c[1] + rr(-1, 1) * c[2]; if (zone(x, z) && !inside(x, z)) q = [x, hgt(x, z), z]; } out.push(q); } }
+    else if (kind === 'tree') for (let i = 0; i < f.b.length; i++) out.push([c[0] + rr(-.8, .8), c[1] + rr(-.6, .6), c[2] + rr(-.8, .8)]);
+    else if (kind === 'r') { const [a, b] = c; for (let i = 0; i < f.b.length; i++) { const k = b ? (i + rr(.1, .9)) / f.b.length : 0; out.push(b ? [a[0], lerp(a[1], b[1], k), lerp(a[2], b[2], k)] : [a[0] + (i - 1.5) * .35, a[1], a[2]]); } }
+    else { const n = [...c].sort(() => random() - .5); f.b.forEach((_, i) => out.push(n[i % n.length])); const o = {}; out.forEach((q, i) => { const k = o[q] = (o[q] ?? -1) + 1, side = q[0] > 19.5 || q[0] < .5; out[i] = side ? [q[0], q[1], q[2] + k * .17] : abs(q[2]) < .1 ? [q[0] + k * .16, q[1], q[2]] : [q[0], q[1], q[2] + k * .17]; }); }
+    return { c, out }; }
+  function move(f, kind, fast) { if (kind === 'away') { const a = rr(0, TAU); for (const b of f.b) send(f, b, [10 + sin(a) * rr(36, 46), rr(9, 14), -14 + cos(a) * rr(36, 46)], true, rr(0, fast ? .25 : 1.4)); f.T = rr(14, 40); f.at = null; }
+    else { const p = place(f, kind); f.b.forEach((b, i) => p.out[i] ? send(f, b, p.out[i], kind === 'tree', rr(0, fast ? .28 : 1.6)) : send(f, b, [10, 12, 30], true)); f.at = kind === 'g' ? [p.c[0], p.c[1]] : null; f.T = kind === 'tree' ? rr(10, 25) : rr(16, 45); }
+    f.site = kind; f.down = 0; }
+  const down = f => f.site === 'g' && f.b.some(b => !b.fly && !b.hide); let last = null, px = 0, pz = 0, pv = 0, on = false, shy = 0;
+  function scare(f, who) { last = { f, t: 0 }; shy++; play(f.b.find(b => !b.hide) ?? f.b[0], f.K.k > 2 ? 'flap' : 'flapFew', f.K.k > 2 ? .3 : .16, f.K.k > 2 ? 1 : 1.5); if (f.K.id === 'blackbird') play(f.b[0], 'sparrow', .16, .8); move(f, pick(who === 'dog' ? ['r', 'r', 'tree', 'away'] : ['f', 'r', 'tree']), true); }
+
+  function step(dt) { const p = ctx.player, x = p.x - OX, z = p.z - OZ, h = ctx.state?.hour ?? 14, day = h > 5 && h < 21; if (!on) { on = true; px = x; pz = z; flocks.forEach((f, i) => { f.T = 1 + i * 3; f.site = 'away'; for (const b of f.b) { b.hide = true; b.y = -9; b.fly = null; } }); } pv = near(pv, min(8, hypot(x - px, z - pz) / max(dt, .001)), 6, dt); px = x; pz = z; const E = [['me', x, z, 1.5 + pv * .5], ['dog', dog.x, dog.z, 1.9 + dog.vel * .35], ['cat', cat.gone ? 99 : cat.x, cat.z, .9 + cat.vel * .6]]; if (last) last.t += dt;
+    for (const f of flocks) { const K = f.K; if ((f.T -= dt) < 0) { let s = day ? pick(K.site) : 'away'; if (s === f.site && s !== 'g') s = pick(K.site); move(f, day ? s : 'away'); }
+      for (const [who, ex, ez, r] of E) if (f.site === 'g' || f.site === 'f') { if (f.b.some(b => !b.fly && !b.hide && b.y < (who === 'cat' ? .5 : 1.7) && hypot(b.x - ex, b.z - ez) < (b.y > 1 ? r * .7 : r))) { scare(f, who); break; } }
+      if ((f.sing -= dt) < 0) { f.sing = rr(4, 13) * (K.id === 'pigeon' ? 1.6 : 1); const b = pick(f.b); if (f.site !== 'away' && !b.fly) play(b, K.song, K.gain); }
+      f.b.forEach((b, i) => { let flap = 0, ang = 0;
+        if (b.fly) { const q = b.fly; q.t += dt / (q.t < 0 ? 1 : q.d); if (q.t >= 0) { const k = min(1, q.t), e = k < .15 ? k * k / .255 : k > .8 ? 1 - (1 - k) * (1 - k) / .4 * 1 : lerp(.0882, .9, (k - .15) / .65), X = b.x, Y = b.y, Z = b.z, small = K.k < 1.5; b.hide = false; b.x = lerp(q.a[0], q.b[0], e); b.z = lerp(q.a[2], q.b[2], e); b.y = lerp(q.a[1], q.b[1], e) + 4 * q.h * e * (1 - e) + (small ? .22 * sin(q.t * q.d * 5) * sin(PI * e) : 0); const dx = b.x - X, dz = b.z - Z; if (hypot(dx, dz) > .001) b.yaw += wrap(atan2(dx, dz) - b.yaw) * min(1, dt * 12); b.pitch = near(b.pitch, k > .88 ? -.55 : -max(-.6, min(.8, (b.y - Y) / max(.01, hypot(dx, dz)))) * .7, 10, dt);
+            b.ph += dt * (small ? 62 : 38) * (k > .85 || k < .2 ? 1.15 : 1); flap = 1; ang = small && sin(q.t * q.d * 5) < -.45 && k < .8 && k > .15 ? -.9 : .25 + sin(b.ph) * (small ? .95 : .85); if (k >= 1) { b.x = q.b[0]; b.y = q.b[1]; b.z = q.b[2]; b.fly = null; b.pitch = 0; b.t = rr(.1, .8); if (q.hide) { b.hide = true; if (f.site === 'away') b.y = -9; } } } }
+        else if (!b.hide) { b.t -= dt; if (b.hop) { const q = b.hop; q.t = min(1, q.t + dt / q.d); b.x = lerp(q.x, q.X, q.t); b.z = lerp(q.z, q.Z, q.t); b.y = hgt(b.x, b.z) + (K.id === 'pigeon' ? 0 : .035 * K.k * sin(PI * q.t)); if (q.t === 1) b.hop = null; } else if (b.t < 0) { const r = random(); if (f.site === 'g' && r < .5) { b.peck = 1; b.t = rr(.5, 1.4); } else if (f.site === 'g' && r < .8) { const a = b.yaw + rr(-1.1, 1.1), l = K.id === 'pigeon' ? rr(.15, .45) : rr(.06, .16), X = b.x + sin(a) * l, Z = b.z + cos(a) * l; b.yaw = a; if (zone(X, Z)) b.hop = { x: b.x, z: b.z, X, Z, t: 0, d: K.id === 'pigeon' ? l / .32 : .13 }; b.t = rr(.15, .9); } else { b.yaw += rr(-1.3, 1.3); b.t = rr(.5, 2.4); } }
+          if (b.peck > 0) { b.peck -= dt * 1.7; b.pitch = .95 * abs(sin(b.peck * PI * 2)); } else b.pitch = near(b.pitch, 0, 10, dt); }
+        M.position.set(b.x, b.y, b.z); M.rotation.set(b.pitch, b.yaw, 0, 'YXZ'); M.scale.setScalar(b.hide || b.fly && b.fly.t < 0 && b.y < -5 ? 0 : b.s); M.updateMatrix(); f.m.setMatrixAt(i, M.matrix); f.a.setXY(i, flap, ang); });
+      f.m.instanceMatrix.needsUpdate = f.a.needsUpdate = true; } }
+  return { flocks, step, move, scared: () => shy, leave() { on = false; },
+    // ближайшая стайка на земле: её видит Дуня
+    ground(x, z, r) { let best = null, d = r; for (const f of flocks) if (down(f)) { const e = hypot(f.at[0] - x, f.at[1] - z); if (e < d) { d = e; best = f; } } return best; }, down,
+    flying() { const b = last && last.t < 4 && last.f.b.find(b => b.fly && b.fly.t > 0); return b ? [b.x, b.y, b.z] : null; } };
+}
