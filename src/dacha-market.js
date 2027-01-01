@@ -10,7 +10,7 @@ const { sin, cos, PI, min, max, abs, floor, hypot, atan2 } = Math, W = 22.4, D =
 let seed = 77; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + R() * (b - a), pick = a => a[floor(R() * a.length)];
 export const TILL = [10.85, 2.75], GUARD = [13.3, .75];
 const GOODS = [ // что можно взять: имя, цена, где стоит
-  ['an ice cream', 42, 16.3, 9, .95], ['a lemonade', 38, .9, 7.6, 1.2], ['a warm pie', 27, 18.2, 13.1, 1.1], ['a sausage for Dunya', 64, 7.2, 13, 1.2], ['marinated meat', 240, 9.4, 13, 1.2], ['a jar of honey', 120, 12.5, 4.7, 1.1], ['sunflower seeds', 35, 6.6, 8.2, 1.2], ['some apples', 31, 21, 6.2, .9]];
+  ['an ice cream', 42, 16.3, 9, .95], ['a lemonade', 38, .9, 7.6, 1.2], ['a warm pie', 27, 18.2, 13.1, 1.1], ['a sausage for Busya', 64, 7.2, 13, 1.2], ['marinated meat', 240, 9.4, 13, 1.2], ['a jar of honey', 120, 12.5, 4.7, 1.1], ['sunflower seeds', 35, 6.6, 8.2, 1.2], ['some apples', 31, 21, 6.2, .9]];
 
 export default function market(ctx, J) {
   const { act, solid, floorAt, signs, canvas, text, OX, OZ } = J, p = ctx.player, root = new THREE.Group(); root.name = 'dacha:market'; root.position.set(U0, 0, V0); root.rotation.y = PI / 2;

@@ -1,6 +1,7 @@
 // ДАЧА, карта для людей: мини-карта, большая карта и пауза рисуют её через hud.js, когда игрок на даче; телефон показывает общую схему Киев и Глеваха.
 // Местность берётся из dacha-map.js, дома из dacha-town.js. Номера линий придуманы: считаем от магазинов к лесу, наша пятая.
 // Соседям: ctx.dacha.yard.chart { paint(c, m, R), marks(), words, edge, scheme(c, w, h) }.
+import { OLD, swap } from './dacha-which.js';
 import { MX, MZ, LAND, GLADES, PATHS, LANES, ROWS, NROW, S0, SOUTH as Q, south, zone, curve } from './dacha-map.js';
 import { homes, FLATS, SHEDS } from './dacha-edge.js';
 export const LINES = [...ROWS].reverse().concat(4.9, NROW).map((z, i) => ({ n: i + 1, z: MZ - z })); // z двора
@@ -18,10 +19,11 @@ export default async function chart(ctx, J) {
     // юг своими осями
     c.save(); c.translate(S0.x, S0.z); c.rotate(S0.a); c.fillStyle = COL[0]; c.fillRect(-700, 3, 1400, 700); c.fillStyle = COL[7]; for (const [a, b, d, e] of [[-600, -84, 10, 38], [-58, 33, 29, 36], [-600, -72, 54, 66], [-56, 34, 54, 66], [-600, 600, 90, 400]]) c.fillRect(a, d, b - a, e - d); c.restore();
     for (const pass of [1, 0]) for (const P of roads) { const [col, rim] = RK[P.k]; if (pass && !rim) continue; c.strokeStyle = pass ? rim : col; c.lineWidth = Math.max(P.w, (P.k === 'trail' ? 1.3 : 2) * m) + (pass ? 1.6 * m : 0); if (P.k === 'trail') c.setLineDash([2.6, 2.6]); line(c, P.l); c.setLineDash([]); }
+    c.fillStyle = '#7a5a34'; for (const [x, z] of [[-29, -47], [-36, -22], [31, -41], [-14, -58], [44, -19], [-8, -44], [27, -14]]) { c.beginPath(); c.arc(x, z, Math.min(1.6, 2.2 * m), 0, 7); c.fill(); }
     for (const [a, b, z0, z1] of huts) box(c, a, z0, b - a, z1 - z0, '#d9b99a', m);
     for (const [x, z, , a, b] of homes) box(c, x - a / 2, z - b / 2, a, b, '#cdbfa6', m); // соседние кооперативы и село: туда не пройти, поэтому бледнее
     // наш участок
-    c.fillStyle = '#d5e8a4'; c.strokeStyle = '#7a5a34'; c.lineWidth = Math.max(.4, 1.4 * m); c.fillRect(-2.4, -33, 22.4, 33); c.strokeRect(-2.4, -33, 22.4, 33); box(c, 2.4, -19.5, 8, 8.5, '#f2a65a', m);
+    c.fillStyle = '#d5e8a4'; c.strokeStyle = '#7a5a34'; c.lineWidth = Math.max(.4, 1.4 * m); c.fillRect(-2.4, -33, 22.4, 33); c.strokeRect(-2.4, -33, 22.4, 33); if (OLD) box(c, 2.4, -19.5, 8, 8.5, '#f2a65a', m); else { box(c, -.85, -30.5, 9.9, 10, '#f2a65a', m); box(c, 16.4, -12.6, 3.4, 6.6, '#d8b27a', m); }
     c.save(); c.translate(S0.x, S0.z); c.rotate(S0.a);
     for (const [u, v, a, b] of [...FLATS, ...SHEDS]) box(c, u, v, a, b, '#c4bfb4', m);
     // трасса, рельсы, платформы
@@ -31,24 +33,27 @@ export default async function chart(ctx, J) {
     c.fillStyle = '#dcd6c4'; c.fillRect(-12, 5, 21, 22.8); c.fillRect(-38, 4, 26, 1.5); c.fillRect(9, 5, 15, 12); c.fillRect(Q.bike.u0, Q.bike.v0, Q.bike.u1 - Q.bike.u0, Q.bike.v1 - Q.bike.v0); c.strokeStyle = '#7a5a34'; c.lineWidth = Math.max(.4, 1.2 * m); c.strokeRect(Q.bike.u0, Q.bike.v0, Q.bike.u1 - Q.bike.u0, Q.bike.v1 - Q.bike.v0); c.fillRect(93, 5, 25, 35); c.strokeRect(93, 5, 25, 35);
     for (const [u, v, a, b, col] of [[-26, 5.5, 14, 22.4, '#6b7076'], [24, 6, 7.4, 20, '#7d92c8'], [7.4, 17, 8.2, 9, '#d79a62'], [15.7, 17, 8.2, 9, '#c9706a'], [41, 6.6, 4.4, 18.1, '#9aa48a'], [31.2, 17.4, 4.4, 10.9, '#9aa48a'], [47.2, 7.6, 35.8, 2.4, '#c7b26a'], [47.2, 13.6, 35.8, 2.4, '#c7b26a'], [53.4, -11.4, 14, 6, '#b06a5a'], [68.6, -10.4, 11.4, 5, '#6b7680'], [95.5, 7.6, 22, 2.4, '#c7b26a'], [95.5, 23, 22, 2.4, '#c7b26a'], [95.5, 30, 22, 2.4, '#c7b26a'], [73.6, 53.8, 9, 8.6, '#7fb894'], [35, 61.6, 17, 4, '#cbb98a'], [52, 62.6, 13.2, 3, '#6a94cc']]) box(c, u, v, a, b, col, m);
     c.fillStyle = '#c8352b'; for (const v of [Q.RZ - 5.4, Q.RZ + 5]) c.fillRect(Q.cross[0], v, Q.cross[1] - Q.cross[0], Math.max(.7, 1.6 * m)); c.restore(); c.restore(); }
+  const STUMP = { x: OX - 29, z: OZ - 47 };
   const at = (u, v) => { const [x, z] = south(u, v); return { x: OX + x, z: OZ + z }; }, P = (x, z) => ({ x: OX + x, z: OZ + z }), D = ctx.dacha;
   // Карта сначала почти пустая: дом, вокзал, маршрутка, магазин и свои вещи, если их оставили не у дома. Остальное лежит в разделах GROUPS, раздел открывают кнопкой под картой.
-  const fix = [ { ...P(6.4, -15), icon: 'home', color: '#ffb35c', far: true, name: 'Our house' }, { ...at(-8, 50), icon: 'rail', color: '#8fc4ff', name: 'Trains' }, { ...at(58, 66), icon: 'van', color: '#8fc4ff', name: 'Minibus to Kyiv' }, { ...at(-19, 17), icon: 'bag', color: '#ffd23c', name: 'Bdzhilka shop' } ];
+  const fix = [ { ...P(...(OLD ? [6.4, -15] : [4.1, -25.5])), icon: 'home', color: '#ffb35c', far: true, name: 'Our house' }, { ...at(-8, 50), icon: 'rail', color: '#8fc4ff', name: 'Trains' }, { ...at(58, 66), icon: 'van', color: '#8fc4ff', name: 'Minibus to Kyiv' }, { ...at(-19, 17), icon: 'bag', color: '#ffd23c', name: 'Bdzhilka shop' } ];
   const town = [ { ...at(105, 20), icon: 'tent', color: '#f3a08a', name: 'Bazaar' }, { ...at(-77, 33), icon: 'bike', color: '#9fe0c8', name: 'Bike parking' }, { ...at(78, 58), icon: 'cross', color: '#8fe0a8', name: 'Pharmacy' }, { ...at(38, 30), icon: 'stair', color: '#e6e0d2', name: 'Stairs' } ];
   const GL = GLADES.map(g => P(MX - g[0], MZ - g[1])), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), first = (L, q) => L.reduce((a, b) => a && dist(a, q) <= dist(b, q) ? a : b, null);
   const GROUPS = [ { id: 'fun', name: 'To do', icon: 'flag', color: '#ffb03c' }, { id: 'help', name: 'Help', icon: 'ask', color: '#ffd23c' }, { id: 'town', name: 'Town', icon: 'tent', color: '#f3a08a' } ];
   const open = new Set(); try { for (const k of (localStorage.getItem('dacha.map') ?? '').split(',')) if (GROUPS.some(g => g.id === k)) open.add(k); } catch { /* закрыто */ }
   const toggle = k => { open.delete(k) || open.add(k); try { localStorage.setItem('dacha.map', [...open].join()); } catch { /* закрыто */ } };
   function group(k) { const Y = D.yard, q = ctx.player; if (k === 'town') return town; if (k === 'help') return (Y.asks?.marks() ?? []).map(m => ({ ...m, icon: 'ask', color: '#ffd23c' }));
-    const g = first(GL, q), L = [{ ...g, icon: 'fire', color: '#ff9a4a', name: 'Campfire' }, { ...P(15.4, -16.2), icon: 'cards', color: '#e2574c', name: 'Cards' }]; if (Y.race) L.push({ ...Y.race.at, icon: 'flag', color: '#ffb03c', name: 'Bike race' }, { ...Y.hide.at, icon: 'eye', color: '#8fd06a', name: 'Hide and seek' }); if (ctx.badminton) L.push({ ...ctx.badminton.at, icon: 'cock', color: '#fff', name: 'Badminton' }); return L; }
+    const g = first(GL, q), L = [{ ...g, icon: 'fire', color: '#ff9a4a', name: 'Campfire' }, { ...P(...(OLD ? [15.4, -16.2] : [12.6, -21.2])), icon: 'cards', color: '#e2574c', name: 'Cards' }]; if (Y.race) L.push({ ...Y.race.at, icon: 'flag', color: '#ffb03c', name: 'Bike race' }, { ...Y.hide.at, icon: 'eye', color: '#8fd06a', name: 'Hide and seek' }); if (ctx.badminton) L.push({ ...ctx.badminton.at, icon: 'cock', color: '#fff', name: 'Badminton' }); return L; }
   // big: большая карта, k её масштаб. Иначе круглая карта в углу: там только то, что рядом, и у соседей с просьбой один ближний «!»
   function marks(big, k = 9) { const Y = D.yard, q = ctx.player, L = big ? [...fix] : fix.filter(m => m.far || dist(m, q) < 60), Q2 = Y.ride ?? {}, own = (o, icon, color, name) => { if (!o) return; const m = { ...P(o.x, o.z), icon, color, name }, home = Math.hypot(o.x - 13, o.z + 7) < 22; if (big ? !home || k > 4 : !home && dist(m, q) > 6) L.push(m); };
-    own(Q2.car?.gone ? null : Q2.car, 'car', '#cfd6dc', 'Our car'); own(Q2.bike, 'bike', '#ffb0a0', 'Our bike'); if (D.mini === 'dacha') own(Y.miniAt, 'car', '#8fd0c4', 'Mini'); own(Y.zoo?.dog, 'paw', '#e8b27a', 'Dunya');
+    own(Q2.car?.gone ? null : Q2.car, 'car', '#cfd6dc', 'Our car'); own(Q2.bike, 'bike', '#ffb0a0', 'Our bike'); if (D.mini === 'dacha') own(Y.miniAt, 'car', '#8fd0c4', 'Mini'); own(Y.zoo?.dog, 'paw', '#e8b27a', 'Busya');
     if (big) { for (const G of GROUPS) if (open.has(G.id)) L.push(...group(G.id)); return L; }
     if (!q.ride && !ctx.hud?.goal) for (const [G, r] of [['help', 45], ['fun', 30]]) { const m = first(group(G), q); if (m && dist(m, q) < r && dist(m, q) > 4) L.push(m); } return L; }
   // слова: [x, z, текст, с какого приближения, до какого]. Номера линий по разу и только вблизи
   const words = [[OX + MX - GLADES.reduce((s, g) => s + g[0], 0) / GLADES.length, OZ + MZ - GLADES.reduce((s, g) => s + g[1], 0) / GLADES.length, 'forest', 0], [OX + 40, OZ - 150, 'fields', 0], [...Object.values(at(18, Q.road)), 'highway to Kyiv →', 0], ...LINES.map(({ n, z }) => [OX + (n === 1 ? 10 : 112), OZ + z, 'Line ' + n, 1.7]), [...Object.values(at(60, 1)), 'Shop street', 1.7], [...Object.values(at(-34, 40)), 'to Fastiv', 2.6], [...Object.values(at(20, 50)), 'to Kyiv', 2.6], [...Object.values(at(28, 14)), 'Svitanok', 3.4], [...Object.values(at(60, -8)), 'Bakery', 3.4]];
-  return { paint, marks, words, groups: () => GROUPS.map(g => ({ ...g, n: group(g.id).length, on: open.has(g.id), all: () => group(g.id) })), toggle, edge: { x0: OX + X0, x1: OX - X0 - 20, z0: OZ + Z0, z1: OZ + 372 } };
+  // пенёк на большой карте
+  const tap = (x, z, r) => { const h = ctx.state.hour; return Math.hypot(x - STUMP.x, z - STUMP.z) < r && (OLD || h >= 23 && h < 24) && swap(); };
+  return { tap, paint, marks, words, groups: () => GROUPS.map(g => ({ ...g, n: group(g.id).length, on: open.has(g.id), all: () => group(g.id) })), toggle, edge: { x0: OX + X0, x1: OX - X0 - 20, z0: OZ + Z0, z1: OZ + 372 } };
 }
 // схема всей дороги для телефона: Киев, трасса, рельсы, Глеваха, где мы и где Mini
 export function scheme(ctx, cv) { const d = Math.min(devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight, c = cv.getContext('2d'); cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); const D = ctx.dacha, K = [W * .66, H * .2], G = [W * .3, H * .78], T = (s, x, y, px, col = INK, al = 'center', f = 800) => { c.font = `${f} ${px}px system-ui, sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = '#eef3d8'; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };

@@ -3,6 +3,7 @@
 // Mini обычно на Бастионной, а если приехать на нём, стоит у участка. Проверка: ?dacha, игра сразу начнётся у калитки, без Mini (?dacha=mini: с ним). Что где стоит и вся геометрия: dacha-yard.js.
 // Домой можно и на старой машине: прямо со двора или просто выехав на трассу. Она остаётся в Киеве рядом с Mini, и на ней можно поехать назад. Вернулся на дачу чем-то другим, машина уже дома. А к магазину и обратно машина прыгает сразу; оставил её там и уехал поездом, она ждёт.
 // Соседям: ctx.dacha { here, busy, go(чем), home(чем), x, z, mini, kia: 'kyiv' | 'dacha', kiaAt: где седан в Киеве } (x, z: угол участка на карте мира; чем: 'mini', 'bus', 'train', 'car').
+import { GO, OLD } from './dacha-which.js';
 import * as THREE from 'three';
 export default function dacha(ctx) {
   const p = ctx.player, M = ctx.mini; if (!p) return;
@@ -65,7 +66,7 @@ export default function dacha(ctx) {
     ctx.Batch = class extends B0 { constructor() { super(); made?.push(this); }
       mesh(mat, cast = true, receive = true) { if (this.g) { const m = new THREE.Mesh(this.g, mat); m.castShadow = cast; m.receiveShadow = receive; m.matrixAutoUpdate = false; return m; } /* та же деталь ещё раз */
         const v = mat.vertexColors; mat.vertexColors = true; const m = super.mesh(mat, cast, receive); mat.vertexColors = v; if (made) { geos.push(this.g = m.geometry); wipe(this); } return m; } };
-    try { const m = await import('./dacha-yard.js'), y = await m.default(ctx, X, Z); await ctx.precompile?.(ctx.scene); D.yard = y; }
+    try { const m = await (OLD ? import('./old/yard.js') : import('./dacha-yard.js')), y = await m.default(ctx, X, Z); await ctx.precompile?.(ctx.scene); D.yard = y; }
     finally { ctx.Batch = B0; made.forEach(wipe); made = null; }
     if (ctx.lean) for (const g of new Set(geos)) { if (g.attributes.position.count < 2000) continue; g.boundingSphere ?? g.computeBoundingSphere(); for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(function () { this.array = new this.array.constructor(0); }); } }
   async function ride(to, by) {
@@ -80,7 +81,7 @@ export default function dacha(ctx) {
       else if (T0) work = build().catch(e => { fail = e; });
       await work; trip?.stop(); if (dead()) return; if (T0 && !D.yard) { console.warn('[dacha]', fail); ctx.hint?.('This place is broken for now', 4); if (by === 'mini') D.mini === 'dacha' ? hideMini() : rest(park.x, park.z, park.yaw); land(back); document.documentElement.classList.remove('away'); return; }
       if (T0) { if (by === 'mini') { D.mini = 'dacha'; hideMini(); } D.here = D.yard.root.visible = true; D.yard.car(D.mini === 'dacha'); document.documentElement.classList.add('away'); ctx.shadowBox = D.yard.shadow; const s = by === 'mini' || kia || first && !ctx.query.get('dacha') ? D.yard.start : D.yard.at[by]; p.warp(X + s.x, s.y ?? D.yard.ground(s.x, s.z), Z + s.z, s.yaw, s.pitch ?? 0);
-        D.kia = 'dacha'; if (kia) { kia.home(); kia.beside(10.4, -14); } else if (by !== 'mini' && !(first && !ctx.query.get('dacha'))) { D.yard.town.velo?.ready(); setTimeout(() => D.here && ctx.hint?.(by === 'train' ? 'Your bike is at the bike parking, hook 13. Go straight on and jump off the platform' : 'Your bike is at the bike parking, hook 13, across the railway', 7), 1200); } }
+        D.kia = 'dacha'; if (kia) { kia.home(); kia.beside(...(OLD ? [10.4, -14] : [2.7, -13])); } else if (by !== 'mini' && !(first && !ctx.query.get('dacha'))) { D.yard.town.velo?.ready(); setTimeout(() => D.here && ctx.hint?.(by === 'train' ? 'Your bike is at the bike parking, hook 13. Go straight on and jump off the platform' : 'Your bike is at the bike parking, hook 13, across the railway', 7), 1200); } }
       else { ctx.shadowBox = null; document.documentElement.classList.remove('away'); if (by === 'mini') { D.mini = 'kyiv'; rest(park.x, park.z, park.yaw); land(back && Math.hypot(back.x - M.x, back.z - M.z) < 8 ? back : beside()); } else if (!kia) land({ x: STOP.x - 1.2, z: STOP.z - .6, yaw: Math.PI / 2 });
         if (kia) D.kia = 'kyiv'; if (D.kia === 'kyiv') city(); if (kia) { land({ x: D.kiaAt.x, z: KZ + 3.4, yaw: Math.PI }); setTimeout(() => ctx.hint?.('The old car stays here, next to the Mini. Take it back to the dacha any time', 5), 1500); } }
       if (by === 'mini') pending = null;
@@ -98,7 +99,7 @@ export default function dacha(ctx) {
   const trunk = { pos: V(), r: 1.9, aim: .8, label: () => 'Drive to the dacha', act: () => D.go('mini'), get off() { return !free() || !!ctx.drive?.on || D.mini !== 'kyiv'; } }; if (M) ctx.interactables.push(trunk);
   // старый седан в Киеве: сесть можно с любой стороны, точка держится у ближнего борта
   const kiaDoor = { pos: V(0, -99, 0), r: 2, label: () => 'Drive the old car to the dacha', act: () => D.go('car'), get off() { return !free() || !D.kiaAt; } }; ctx.interactables.push(kiaDoor);
-  let first = ctx.query.has('dacha');
+  let first = ctx.query.has('dacha') || !!GO;
   ctx.updaters.push(dt => {
     syncMini();
     // При входе в комнату обычный пакет парковки не передаёт координаты скрытой Mini.
