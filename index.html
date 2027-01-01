@@ -73,6 +73,14 @@
     </dl>
   </main>
 </div>
+<form id="gate" hidden>
+  <h2>bastionna 13</h2>
+  <p>The game is closed for a while. Friends have the password.</p>
+  <label for="gateWord">Password</label>
+  <input id="gateWord" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="40" aria-describedby="gateSay">
+  <p id="gateSay" role="status"></p>
+  <button type="submit">Come in</button>
+</form>
 <noscript><p style="position:fixed;inset:auto 0 0;margin:0;padding:16px;background:#fbfaf5;color:#35325a">Turn on JavaScript in your browser to come in.</p></noscript>
 
 <script>
@@ -83,7 +91,7 @@
   window.coverFail = function (text, retry) {
     if (failed) return; failed = true;
     document.documentElement.classList.remove('cam');
-    var c = $('cover'); c.hidden = false; c.className = 'failed';
+    $('gate').hidden = true; var c = $('cover'); c.hidden = false; c.className = 'failed';
     $('loadText').textContent = text;
     var b = $('enter'); b.disabled = false; b.textContent = 'Try again'; b.hidden = !retry;
     b.onclick = function () { location.reload(); };
@@ -117,6 +125,29 @@
 })();
 </script>
 <script>
+// Временный пароль на вход. Здесь только его отпечаток, самого пароля в коде нет. Это калитка, а не сейф: код игры открыт.
+// Убрать пароль: ON = false. На своём компьютере (localhost) не спрашивает, посмотреть экран: ?gate
+window.gate = (function () {
+  var ON = true, SALT = 'e04dafb57d2f14c0', MARK = '203805ea580cbcd2cb31c8b4ac187d8b65550180ebcf863f621e760ea5619091', KEY = 'bastionna.gate', $ = function (id) { return document.getElementById(id); };
+  var own = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !new URLSearchParams(location.search).has('gate');
+  function seen() { try { return localStorage.getItem(KEY) === MARK; } catch (e) { return false; } }
+  function print(word) { var b = new TextEncoder(); return crypto.subtle.importKey('raw', b.encode(word), 'PBKDF2', false, ['deriveBits'])
+    .then(function (k) { return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b.encode(SALT), iterations: 400000 }, k, 256); })
+    .then(function (d) { return Array.prototype.map.call(new Uint8Array(d), function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }); }
+  return new Promise(function (pass) {
+    if (!ON || own || seen()) return pass();
+    var f = $('gate'), i = $('gateWord'), say = $('gateSay'), b = f.querySelector('button');
+    if ($('cover').className === 'failed') return; // игра здесь не пойдёт, причина уже на экране
+    f.hidden = false; i.focus({ preventScroll: true });
+    i.addEventListener('input', function () { say.textContent = ''; });
+    f.addEventListener('submit', function (e) { e.preventDefault(); var w = i.value.trim().toLowerCase(); if (!w || b.disabled) return i.focus(); b.disabled = true; say.textContent = 'Checking';
+      print(w).then(function (p) { b.disabled = false; if (p !== MARK) { say.textContent = 'Wrong password, try again'; i.select(); return; }
+        try { localStorage.setItem(KEY, MARK); } catch (e) { /* закрыто: спросим ещё раз */ } i.blur(); f.hidden = true; pass(); },
+      function () { b.disabled = false; say.textContent = 'This browser could not check the password. Update it and try again.'; }); });
+  });
+})();
+</script>
+<script>
 // Обновления без чистки кеша. version.json (tools/version.py) хранит отпечатки файлов: при входе докачиваем изменившееся в обход кеша,
 // во время игры только предлагаем кнопку. Не ответил сервер: открываем то, что есть.
 (function () {
@@ -136,7 +167,7 @@
   Promise.race([ask().then(function (j) { now = j.v; return fresh(j); }), limit]).then(function (page) {
     // сама страница или стили сменились: один раз открываем заново, ещё до загрузки игры
     if (page) { var again = null; try { again = sessionStorage.getItem('bastionna.again'); sessionStorage.setItem('bastionna.again', now); } catch (e) { again = now; } if (again !== now) return location.reload(); }
-    run(); }, run);
+    gate.then(run); }, function () { gate.then(run); });
   function offer(v) { gone = v; if (box) return; box = document.createElement('div'); box.id = 'fresh'; box.setAttribute('role', 'status'); box.innerHTML = '<span>New version is ready</span><button type="button">Update</button><button type="button" aria-label="Later">Later</button>';
     var b = box.querySelectorAll('button'); b[0].onclick = function () { location.reload(); }; b[1].onclick = function () { box.remove(); box = null; }; document.body.appendChild(box); }
   window.checkVersion = function () { return ask().then(function (j) { if (now === null) now = j.v; else if (j.v !== now && j.v !== gone) offer(j.v); }, function () { /* нет сети */ }); };

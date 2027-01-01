@@ -514,3 +514,17 @@ body.playingChess #voicechat > div { left: auto; right: 0; }
 @media (max-height: 480px) { #bigmap.da footer small { display: none; } }
 #bigmap.da [data-map=plan] { display: none; }
 .gaming #dot { display: none; }
+
+/* временный пароль на вход, разметка и проверка в index.html */
+#gate { position: fixed; inset: 0; z-index: 30; box-sizing: border-box; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); background: linear-gradient(#1a0b13d9, #1a0b13d9), url(../cover/room.webp) 50% 60% / cover #1a0b13; color: #fff; text-align: center; font: 600 18px/1.35 var(--cond); }
+#gate[hidden] { display: none; }
+#gate > * { margin: 0; width: min(320px, 100%); box-sizing: border-box; }
+#gate h2 { font-size: 34px; line-height: 1.1; }
+#gate label { margin-top: 10px; text-align: left; }
+#gate input { padding: 13px 14px; border: 2px solid #fff6; border-radius: 10px; background: #0006; color: #fff; font: inherit; font-size: 20px; user-select: text; -webkit-user-select: text; }
+#gate input:focus-visible { outline: 0; border-color: #f2b950; }
+#gate #gateSay { min-height: 1.35em; color: #ffd58a; text-align: left; }
+#gate button { padding: 14px; border: 0; border-radius: 10px; background: #f2b950; color: #2c1420; font: inherit; font-weight: 800; font-size: 21px; cursor: pointer; }
+#gate button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#gate button:disabled { opacity: .6; }
+@media (max-height: 400px) { #gate { gap: 6px; font-size: 16px; } #gate > * { width: min(420px, 100%); } #gate h2 { font-size: 26px; } #gate label { margin-top: 0; } #gate input, #gate button { padding: 9px 12px; } }
