@@ -736,7 +736,7 @@ export default function (ctx) {
     const rd = ctx.renderer, old = rd.getRenderTarget(); mirror.visible = false; rd.setRenderTarget(mirT); rd.clear(); rd.render(scene, mirC); rd.setRenderTarget(old); mirror.visible = true; };
 
   // ---------- сборка ----------
-  for (const k in B) { if (!B[k].i.length) continue; const m = B[k].mesh(k === 'paint' ? mats.paint : M[k], k !== 'glass', k !== 'glass'); if (k === 'glass') m.renderOrder = 2; m.name = 'common:' + k; scene.add(m); }
+  for (const k in B) { if (!B[k].i.length) continue; const m = B[k].mesh(k === 'paint' ? mats.paint : M[k], k !== 'glass', k !== 'glass'); if (k === 'glass') m.renderOrder = 2; m.name = 'common:' + k; scene.add(m); B[k].free(); }
 
   const ledMat = lampMat('#f4f4ff', '#f3f1ff'); one(ledB, ledMat);
 

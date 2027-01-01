@@ -21,7 +21,7 @@ const BOX = [ // слово, фон, второй цвет, рисунок
 const ROUND = [ // тело, этикетка, цвет слова, слово, крышка. Первые восемь бутылки, дальше банки
   ['#cfe6f3', '#2f80c8', '#fff', 'ВОДА', '#2f80c8'], ['#cdeedd', '#36a064', '#fff', 'ВОДА', '#36a064'], ['#5a2a16', '#c63a2c', '#fff', 'КВАС', '#c63a2c'], ['#f2b23a', '#f7f2dc', '#d8641e', 'ЛИМОНАД', '#e8732a'], ['#f3f6f8', '#3b86d0', '#fff', 'КЕФІР', '#3b86d0'], ['#e8c24a', '#f8f0c8', '#8a6a14', 'ОЛІЯ', '#e8c24a'], ['#26361f', '#efe6cc', '#5c1f2a', 'ВИНО', '#5c1f2a'], ['#4a1622', '#f3ecdc', '#7a1c2c', 'ВИНО', '#1d1d1d'],
   ['#c8322a', '#fbe7c8', '#a82018', 'ТОМАТИ', '#d8d8d8'], ['#4f8f3a', '#f3f3dc', '#2f6a26', 'ГОРОШОК', '#d8d8d8'], ['#e8b13c', '#fdf6dc', '#8a5a12', 'КУКУРУДЗА', '#d8d8d8'], ['#6b8f3f', '#e9f0d0', '#38561c', 'ОГІРКИ', '#4b8a3b'], ['#8c1f3a', '#fbe3ea', '#8c1f3a', 'ВАРЕННЯ', '#c8a94a'], ['#d8942a', '#fff1cc', '#8a4d0c', 'МЕД', '#e0b33c'], ['#f4f4f0', '#5aa2d8', '#fff', 'ЙОГУРТ', '#e7eef2'], ['#f4f1ea', '#e07a9a', '#fff', 'ЙОГУРТ', '#f0d8de']];
-function atlas(size) {
+export function atlas(size) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d'), k = size / 2048; c.scale(k, k); c.fillStyle = '#fff'; c.fillRect(0, 0, 2048, 2048);
   const cell = (i, f) => { c.save(); c.translate(i % 8 * 256, floor(i / 8) * 256); c.beginPath(); c.rect(0, 0, 256, 256); c.clip(); f(); c.restore(); };
   const word = (t, x, y, w, px, col, font = 'Arial, sans-serif') => { c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `bold ${px}px ${font}`; const m = c.measureText(t).width; if (m > w) c.font = `bold ${px * w / m}px ${font}`; c.fillText(t, x, y); };
@@ -56,13 +56,13 @@ function atlas(size) {
   return cv;
 }
 // прямоугольник клетки в uv: [u0, v0, u1, v1]
-const cellUV = (i, w = 1, h = 1, row = 0) => { const e = .004, x = i % 8 / 8, y = 1 - floor(i / 8) / 8 - row / 8; return [x + e, y - h / 8 + e, x + w / 8 - e, y - e]; };
-const signUV = i => { const e = .002, x = i % 4 / 4, y = .25 - (i > 3 ? 1 / 16 : 0); return [x + e, y - 1 / 16 + e, x + .25 - e, y - e]; };
+export const cellUV = (i, w = 1, h = 1, row = 0) => { const e = .004, x = i % 8 / 8, y = 1 - floor(i / 8) / 8 - row / 8; return [x + e, y - h / 8 + e, x + w / 8 - e, y - e]; };
+export const signUV = i => { const e = .002, x = i % 4 / 4, y = .25 - (i > 3 ? 1 / 16 : 0); return [x + e, y - 1 / 16 + e, x + .25 - e, y - e]; };
 const W0 = cellUV(WHITE_CELL).map((v, i, a) => i % 2 ? (a[1] + a[3]) / 2 : (a[0] + a[2]) / 2);
 
 // ================= СБОРКА СЕТКИ: цвет, клетка атласа, блеск, свечение =================
 const col = new THREE.Color(), t3 = V(), nm3 = new THREE.Matrix3();
-class Mesher {
+export class Mesher {
   constructor() { this.p = []; this.n = []; this.t = []; this.c = []; this.k = []; this.i = []; this.m = M4(); }
   at(x = 0, y = 0, z = 0, yaw = 0, pitch = 0) { this.m.makeRotationFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).setPosition(x, y, z); return this; }
   quad(a, b, c, d, n, color, { uv = W0, g = 0, e = 0 } = {}) { const k = this.p.length / 3, [u0, v0, u1, v1] = uv, T = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; col.set(color); nm3.setFromMatrix4(this.m); const N = t3.set(...n).applyMatrix3(nm3).toArray();

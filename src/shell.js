@@ -506,5 +506,5 @@ export default function (ctx) {
   const eb = op('dBalcony');
   surfaces.push({ x0: 1.10, x1: 9.80, z0: .51, z1: 6.99, y: YF }, { x0: 7.12, x1: 9.80, z0: 6.99, z1: 12.11, y: YF }, { x0: eb.u[0], x1: eb.u[1], z0: 0, z1: .51, y: YF + eb.v[0] });
 
-  for (const k in B) if (B[k].i.length) { const cast = k !== 'glass' && k !== 'screen', m = B[k].mesh(M[k], cast, k !== 'glass'); m.name = 'shell:' + k; scene.add(m); }
+  for (const k in B) if (B[k].i.length) { const cast = k !== 'glass' && k !== 'screen', m = B[k].mesh(M[k], cast, k !== 'glass'); m.name = 'shell:' + k; scene.add(m); B[k].free(); }
 }
