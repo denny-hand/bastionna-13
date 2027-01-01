@@ -6,7 +6,7 @@ import voicechat from './voicechat.js';
 // Общее для всех: где кто стоит, сидит и куда смотрит, кофе и сигарета в руке, чат, время суток, лампы, двери, Mini, белый бус и тревога.
 // Mini: положение шлёт тот, кто за рулём. Бус и тревогу ведёт хост. Квесты друга и касса магазина у каждого свои.
 const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const VER = 7, HEROES = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara', 'natasha'], COLOR = { denis: '#ffd27a', vlados: '#7db7ff', romanych: '#b9e07a', danych: '#ff9fb0', natusha: '#c9a2ff', yarik: '#7fe0d0', tamara: '#ff8a5c', natasha: '#f2dc9b' }, MIN = 5, SAYMAX = 160;
+const VER = 8, HEROES = ['denis', 'vlados', 'romanych', 'danych', 'natusha', 'yarik', 'tamara', 'natasha'], COLOR = { denis: '#ffd27a', vlados: '#7db7ff', romanych: '#b9e07a', danych: '#ff9fb0', natusha: '#c9a2ff', yarik: '#7fe0d0', tamara: '#ff8a5c', natasha: '#f2dc9b' }, MIN = 5, SAYMAX = 160;
 const num = (v, a, b) => typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(a, v)) : null;
 const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
@@ -304,7 +304,10 @@ export default function room(ctx) {
     else if (m.t === 'off') { if (HEROES.includes(h)) { hide(h); if (c) all({ t: 'off', h }, c); } }
     else if (m.t === 'pick' && c) { if (claim(c, m.h)) { send(c, { t: 'you', h: c.hero, r: R.taken() }); tellAll(c); } else send(c, { t: 'r', r: R.taken() }); }
     else if (m.t === 'voice' && !c) voice.roster(m.players);
+    // игры на даче, велосипед и машина там же, приглашение поехать вместе: короткое имя и список чисел, разбирают их сами игры
+    else if (m.t === 'g') { const d = m.d; if (!HEROES.includes(h) || h === me || !PLAY.includes(m.k) || !Array.isArray(d) || d.length > 260 || !d.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 5000)) return; if (c) all({ t: 'g', h, k: m.k, d }, c); ctx.emit('game', { h, k: m.k, d }); }
     else if (m.t === 'r' && !c) roster(m.r); }
+  const PLAY = ['tv', 'tvs', 'bm', 'bh', 'bf', 'rd', 'go', 'gr', 'cf', 'th', 'dk', 'gd', 'rc', 'hs']; R.game = (k, d) => { if (!R.on) return; mode === 'host' ? all({ t: 'g', h: me, k, d }) : send(link, { t: 'g', k, d }); };
   const CALLS = ['ring', 'up', 'no', 'ask', 'yes', 'soon', 'cant', 'end', 'busy'], WISHES = ['coffee', 'garden', 'iona', 'come', 'mini'];
   R.ring = (to, k, w) => { if (!R.on || !taken.has(to) || to === me) return; if (mode === 'host') send(taken.get(to), { t: 'call', from: me, k, w }); else send(link, { t: 'call', to, k, w }); };
   let carBy = null, carHeard = -1e9, carAt = 0, carWas = '', fixAt = 0, fixWas = '';
@@ -361,11 +364,12 @@ export default function room(ctx) {
   function drop(h) { const o = others.get(h); if (!o) return; o.el.remove(); o.fig?.dispose(); others.delete(h); }
   const seatM = [0, 1, 2, 3].map(() => new THREE.Matrix4());
   ctx.updaters.push(dt => { if (!R.on) return; const t = now(); if (!(ctx.drive?.on && !p.paused)) sync(dt);
-    for (const o of others.values()) { if (o.seen && t - o.at > 6000) { o.seen = false; if (o.npc) { drop(o.h); continue; } } const q = o.q; if (!o.seen || !q.length) { o.fig?.update(dt, { visible: false }); o.el.hidden = true; continue; }
+    for (const o of others.values()) { if (o.seen && t - o.at > 6000) { o.seen = false; if (o.npc) { drop(o.h); continue; } } const q = o.q; if (!o.seen || !q.length || ctx.dacha?.trip?.on) { o.fig?.update(dt, { visible: false }); o.el.hidden = true; continue; }
       const at = t - o.off - 160; while (q.length > 2 && q[1].t <= at) q.shift(); const a = q[0], b = q[1] ?? a, far = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 4, k = b === a ? 1 : b.t - a.t > 700 ? Math.max(0, Math.min(1, (at - b.t + 90) / 90)) : Math.max(0, Math.min(1, (at - a.t) / (b.t - a.t))), m = far ? (k >= 1 ? 1 : 0) : k, L = (u, v) => u + (v - u) * m; // стоял и пошёл: старый снимок не растягиваем
       o.x = L(a.x, b.x); o.y = L(a.y, b.y); o.z = L(a.z, b.z); const dy = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)); o.yaw = a.yaw + dy * m; o.talk -= dt; o.crouch = L(a.c, b.c); o.sipT = b.sip && !o.sipOn ? 0 : (o.sipT ?? 9) + dt; o.sipOn = b.sip; const u = o.sipT, cup = !b.cup ? undefined : u < 1.75 ? (u < .5 ? u / .5 : u < 1.2 ? 1 : Math.max(0, 1 - (u - 1.2) / .55)) : 0, i = -1 - b.pose, D = ctx.drive;
       const car = i >= 0 && D?.seatM ? { m: D.seatM(i, seatM[i]), wheel: !i, back: i > 1, steer: D.steer } : null, h = b.pose > 0 ? b.pose : a.pose, sit = !car && h > 0 ? { h, k: L(a.k, b.k), yaw: b.pose > 0 ? b.body : a.body, ...(h > .6 ? { fz: .24, fy: .29 } : null) } : null; const lie = !car && (a.lie || b.lie) ? { k: L(a.lie ? a.k : 0, b.lie ? b.k : 0), yaw: b.lie ? b.body : a.body } : null; if (car) { o.x = D.x; o.y = D.y + .1; o.z = D.z; }
-      o.fig?.update(dt, { car, sit, lie, visible: true, x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch: L(a.pitch, b.pitch), crouch: L(a.c, b.c), grounded: b.g, gear: b.gear, talk: o.talk > 0, cup, side: b.side, work: o.h !== 'natasha' || b.lie || b.pose ? 0 : o.npc ? Math.min(5, Math.round(b.k * 10)) : ctx.repair?.theirs });
+      const ride = ctx.dacha?.here && ctx.dacha.yard?.ride.rider(o.h), on2 = ride?.kind === 'bike' ? { h: .88, k: 1, yaw: ride.yaw, fz: .1, fy: .3 } : null; if (ride) { o.x = ride.wx; o.z = ride.wz; o.y = ride.y; }
+      o.fig?.update(dt, { car: ride?.seat ?? car, sit: on2 ?? sit, lie, visible: !(ctx.dacha?.yard?.tv?.on && Math.hypot(o.x - p.x, o.z - p.z) < 3.5), x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch: L(a.pitch, b.pitch), crouch: L(a.c, b.c), grounded: b.g, gear: b.gear, talk: o.talk > 0, cup, side: b.side, work: o.h !== 'natasha' || b.lie || b.pose ? 0 : o.npc ? Math.min(5, Math.round(b.k * 10)) : ctx.repair?.theirs });
       v3.set(o.x, o.y + (ctx.heroes[o.h]?.height ?? 1.8) * (1 - .35 * b.c) * (lie ? 1 - .75 * lie.k : 1) + .22, o.z); const d = v3.distanceTo(camera.position); v3.project(camera); const on = v3.z < 1 && d < 90 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1; o.el.hidden = !on; if (on) { o.el.style.transform = `translate(-50%,-100%) translate(${((v3.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v3.y) / 2 * innerHeight).toFixed(1)}px) scale(${Math.max(.62, 1 - d / 90).toFixed(2)})`; o.el.style.opacity = d > 60 ? (90 - d) / 30 : 1; } } });
 
   // ---------- чат: Enter, на телефоне кнопка ----------

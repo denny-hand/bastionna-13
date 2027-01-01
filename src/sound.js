@@ -49,6 +49,20 @@ const BANK = {
  finch: [2, () => notes([...Array.from({ length: 11 }, (_, i) => [i * .115 * (1 - i * .018), .075, 4900 - i * 190, 3900 - i * 130, .5 + i * .04]), [1.17, .1, 2700, 4300], [1.3, .22, 4200, 2500, 1]]), { n: 2 }],
  blackbird: [2.4, () => notes([...seq(6, (i, t) => { const f = pick([1760, 1980, 2210, 2350, 2640]), n = [t + rr(.03, .09), rr(.14, .32), f, f * pick([.84, 1, 1.12, 1.19]), rr(.7, 1), 7, 25]; n.t = n[0] + n[1]; return n; }), ...Array.from({ length: 5 }, (_, i) => [1.9 + i * .06, .05, rr(4000, 5600), rr(4500, 6200), .22])]), { n: 4 }],
  swift: [1, () => { const f = notes([[0, .85, 5300, 6300, 1, 95, 420], [.04, .8, 5900, 6800, .5, 88, 380]]); return t => f(t) * S(0, .25, t); }, { n: 2 }],
+ // дача: лай, скулёж, мяуканье, мурлыканье, шипение. Гул связок через две полосы, как голос
+ bark: [.34, () => { const f0 = rr(300, 360), a = flt(720, 2.2), b = flt(1500, 2.6), c = flt(2700, 2); let ph = 0; return t => { const k = t / .2, f = f0 * (1 + .5 * sin(PI * cl(k * 1.1))) * (k > 1 ? .7 : 1); ph += f / SR; const u = ph % 1, e = S(0, .012, t) * S(.24, .09, t), x = ((1 - 2 * u) + .7 * wn()) * e; return 2.4 * a(x) + 1.6 * b(x) + .6 * c(x) + .5 * sin(TAU * 95 * t) * hit(t, .005, .04); }; }, { n: 3 }],
+ whine: [.9, () => { const f = notes([[0, .5, 820, 1150, .7, 9, 26], [.42, .45, 1150, 760, .5, 9, 30], [0, .5, 1640, 2300, .18], [.42, .45, 2300, 1520, .12]]); return t => f(t); }, { n: 2 }],
+ meow: [.95, () => { const f0 = rr(520, 600), a = flt(900, 2.4), b = flt(1700, 3), c = flt(2900, 3), d = rr(.65, .85); let ph = 0; return t => { const k = cl(t / d), f = f0 * (.82 + .42 * sin(PI * k ** .7)) * (1 + .012 * sin(TAU * 6 * t)); ph += f / SR; const u = ph % 1, e = S(0, .07, t) * S(d, d * .55, t), x = (1 - 2 * u + .1 * wn()) * e, o = sin(PI * k); return (1.1 + o) * a(x) + (.3 + 1.5 * o) * b(x) + .3 * c(x); }; }, { n: 3 }],
+ purr: [1.9, () => { const a = flt(190, 1), b = flt(520, .9); return t => { const inn = t < .95, k = (t * (inn ? 25 : 22.5)) % 1, e = S(0, .12, t) * S(1.9, 1.75, t) * (abs(t - .95) < .05 ? .4 : 1) * (inn ? .8 : 1), x = wn() * exp(-k * 7); return (3 * a(x) + 1.1 * b(x)) * e; }; }, { n: 2, sr: 16000 }],
+ hiss: [.7, () => { const a = flt(4200, .7), b = flt(2300, 1); return t => { const n = wn(); return (a(n) + .5 * b(n)) * S(0, .06, t) * S(.7, .3, t); }; }],
+ gnaw: [.42, () => { const f = [[1900, 3], [3100, 4], [850, 2.5]].map(([a, q]) => flt(a * rr(.85, 1.15), q)), l = Array.from({ length: 5 }, () => [rr(0, .3), rr(.3, 1)]); return t => { const n = wn(); let e = 0; for (const [a, v] of l) e += v * hit(t, a, .011); return e * (f[0](n) + .6 * f[1](n) + .9 * f[2](n)); }; }, { n: 3 }],
+ chew: [.4, () => { const n = flt(520, 1.4), m = flt(1500, 3), g = wander(26, 0, 1), f = rr(330, 420); let ph = 0; return t => { const e = S(0, .06, t) * S(.36, .2, t); ph += f * (1 + .5 * t + .08 * g()) / SR; return e * (n(wn()) * g() * 1.6 + .5 * m(wn()) * g() * g() + .1 * sin(TAU * ph) * g()); }; }, { n: 3, sr: 16000 }],
+ dig: [.24, () => { const a = flt(480, .8), b = flt(1700, .7), g = wander(90, .1, 1); return t => { const n = wn(); return S(0, .03, t) * S(.22, .06, t) * (1.3 * a(n) + .8 * g() * b(n)); }; }, { n: 3, sr: 16000 }],
+ cuckoo: [.8, () => { const f = rr(.97, 1.03), l = notes([[0, .2, 655 * f, 640 * f, 1], [.33, .3, 530 * f, 518 * f, .9], [0, .2, 1310 * f, 1280 * f, .08], [.33, .3, 1060 * f, 1036 * f, .07]]); return t => l(t); }, { sr: 16000 }],
+ rooster: [1.9, () => { const a = flt(950, 2.2), b = flt(1900, 2.6), c = flt(3000, 2.4), l = [[0, .16, 520, 660], [.2, .15, 600, 700], [.38, .28, 680, 860], [.68, 1.05, 880, 560]], k0 = rr(.95, 1.05); let ph = 0; return t => { const n = l.find(n => t >= n[0] && t < n[0] + n[1]); if (!n) return .6 * a(0) + b(0) + c(0); const k = (t - n[0]) / n[1], f = (n[2] + (n[3] - n[2]) * k) * k0 * (1 + .012 * sin(TAU * 9 * t)); ph += f / SR; const u = ph % 1, x = (1 - 2 * u + .12 * wn()) * S(0, .1, k) * S(1, .7, k); return .9 * a(x) + 1.3 * b(x) + .5 * c(x); }; }, { n: 2 }],
+ bee: [2.4, () => { const a = flt(420, 1), b = flt(1100, 1.2), w = wander(3, .93, 1.07); let ph = 0; return t => { ph += 178 * w() / SR; const u = ph % 1, x = 1 - 2 * u; return a(x) + .4 * b(x); }; }, { sr: 16000, loop: 1 }],
+ chop: [.5, () => { const f = rr(150, 185), a = ring([[f, .05, 1.1], [f * 2.3, .028, .7], [f * 4.4, .014, .4], [2300, .006, .25]]), n = flt(900, .7); return t => a(t) + 2.6 * n(wn(), 1) * hit(t, 0, .02); }, { n: 3 }],
+ split: [.8, () => { const a = ring([[rr(230, 280), .05, 1], [rr(560, 700), .03, .8], [rr(1300, 1700), .014, .5]]), b = flt(1900, .8), l = Array.from({ length: 7 }, () => rr(0, .11)), n = flt(700, .7); return t => { let k = 0; for (const u of l) k += hit(t, u, .006); return a(t) + .6 * a(t, .03) + 1.8 * b(wn()) * k + 2.2 * n(wn(), 1) * hit(t, 0, .025); }; }, { n: 3 }],
  coo: [2.1, () => { const f = rr(290, 330), l = notes([[0, .28, f, f * 1.12, .6, 22, 12], [.36, .75, f * 1.12, f * 1.4, 1, 24, 18], [1.18, .5, f * 1.25, f * .95, .8, 20, 12]]), n = flt(400, 1); return t => l(t) * (.75 + .25 * sin(TAU * 22 * t)) + .06 * n(wn()); }, { n: 3, sr: 16000 }],
  flap: [2.2, flaps(14, 1.6, 9)], flapFew: [1.8, flaps(5, 1.4, 9)],
  kids: [1.8, () => { const l = seq(3, (i, t) => { const n = [t + rr(.04, .25), rr(.18, .42), rr(420, 620), rr(380, 780), rr(.5, 1)]; n.t = n[0] + n[1]; return n; }), a = notes(l), b = notes(l.map(n => [n[0], n[1], n[2] * 2, n[3] * 2, n[4] * .7])), c = notes(l.map(n => [n[0], n[1], n[2] * 3, n[3] * 3, n[4] * .35])); return t => a(t) + b(t) + c(t); }, { n: 4, sr: 16000 }],
@@ -80,6 +94,11 @@ const BANK = {
  keys: [10, () => { const l = []; for (let t = .1; t < 9.7;) { const e = t + rr(.5, 2.4); for (; t < e && t < 9.7; t += rr(.07, .2)) l.push([t, rr(.4, 1), flt(rr(1700, 3200), 3), flt(rr(280, 420), 2)]); t += rr(.4, 1.6); } let i0 = 0; return t => { while (i0 < l.length && l[i0][0] < t - .2) i0++; let s = 0; const n = wn(); for (let i = i0; i < l.length && l[i][0] <= t; i++) { const [a, v, p, q] = l[i], x = n * v * (hit(t, a, .004) + .4 * hit(t, a + .055, .003)); s += p(x) * 2 + q(x) * 3; } return s; }; }],
  water: [4, () => { const a = flt(2300, .5), b = flt(700, 1.2), g = wander(22, .5, 1), h = wander(9, .1, 1); return () => { const n = wn(); return a(n) * g() + .8 * b(n) * h(); }; }, { loop: 1 }],
  gas: [4, () => { const a = flt(900, .5), b = flt(260, 1), g = wander(14, .6, 1); return () => { const n = wn(); return a(n) * .6 + b(n) * g(); }; }, { sr: 16000, loop: 1 }],
+ pour: [1.7, () => { const a = flt(900, 3), b = flt(2600, .7), g = wander(24, .4, 1); let ph = 0; return t => { const n = wn(), f = 420 + 420 * t; ph += TAU * f * g() / SR; return (1.2 * a(n) + .5 * b(n) + .25 * sin(ph)) * g() * S(0, .08, t) * S(1.7, 1.45, t); }; }],
+ gulp: [.55, () => { let ph = 0; const a = flt(700, 1); return t => { const u = t < .2 ? t / .2 : 0, k = t > .24 && t < .4 ? (t - .24) / .16 : 0; ph += TAU * (u ? 210 + 160 * u : 150 + 210 * k) / SR; return .9 * sin(ph) * (sin(PI * u) * .5 + sin(PI * k)) + .3 * a(wn()) * S(0, .05, t) * S(.2, .1, t); }; }, { n: 2 }],
+ grind: [2.4, () => { const a = flt(1900, 1), b = flt(420, 1.2), g = wander(40, .5, 1); return t => { const n = wn(); return (a(n) * g() + 1.4 * b(n) + .3 * sin(TAU * 98 * t)) * S(0, .06, t) * S(2.3, 2.1, t); }; }],
+ crackle: [7, () => { const a = flt(260, .6), g = wander(5, .5, 1), l = []; for (let t = .1; t < 6.8; t += rr(.03, .42)) l.push([t, rr(.15, 1) ** 2, rr(.002, .009), flt(rr(900, 3600), 2)]); return t => { const n = wn(); let s = 1.3 * a(n, 1) * g(); for (const [q, v, d, f] of l) if (t >= q && t < q + d * 9) s += 5 * v * f(n * hit(t, q, d)); return s; }; }, { loop: 1 }],
+ sizzle: [5, () => { const a = flt(4200, .6), b = flt(2100, 1), g = wander(28, .25, 1), w = wander(1.4, .6, 1); return () => { const n = wn(); return (a(n) * g() + .4 * b(n) * g()) * w(); }; }, { loop: 1 }],
  thump: [.7, () => { const f = rr(48, 66), n = flt(160, 1); return t => sin(TAU * f * t) * hit(t, 0, .09) + 3 * n(wn()) * hit(t, 0, .05); }, { n: 3, sr: 16000 }],
  creak: [.55, creak(34, 62, [540, 980, 1640], .55), { n: 3 }],
  // --- действия
@@ -229,9 +248,9 @@ export default function (ctx) {
  const s = A.createBufferSource(), g = A.createGain(); s.buffer = disc; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(.42, A.currentTime, .25); s.connect(g).connect(N.menu); s.start(); s.onended = () => g.disconnect(); deck = { s, g }; }
  ctx.on('title', w => { menu(w ?? null); }); ctx.on('titleMove', () => voice('uiMove', { bus: 'ui', gain: .07 })); ctx.on('titleOk', () => voice('uiOk', { bus: 'ui', gain: .1 }));
  let nap = 0; function wake() { if (!A?.suspend || A.constructor.name === 'OfflineAudioContext') return; clearTimeout(nap); const on = cfg.on && !document.hidden; if (on && A.state !== 'running') A.resume().catch(() => {}); volumes(on ? .3 : .12); if (!on) quiet?.pause(); if (!on) nap = setTimeout(() => A.suspend().catch(() => {}), 700); }
- // Айфон: беззвучный режим глушит Web Audio, пока страница не назовёт себя проигрывателем. До iOS 16.4 то же делает тихий зацикленный <audio>
+ // Айфон: беззвучный режим глушит Web Audio, пока страница не назовёт себя проигрывателем. До iOS 16.4 то же делает тихий зацикленный <audio>. В чужой рамке (iframe) назвать себя нельзя, там тоже нужен он
  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1; let quiet = null;
- function aloud(e) { if (navigator.audioSession) { try { if (navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch {} return; } if (!IOS || !/^(touchend|click|pointerup)$/.test(e?.type)) return;
+ function aloud(e) { if (navigator.audioSession) { try { if (navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch {} if (window.top === window) return; } if (!IOS || !/^(touchend|click|pointerup)$/.test(e?.type)) return;
   if (!quiet) { const n = 4000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), s = (o, t) => [...t].forEach((c, i) => { b[o + i] = c.charCodeAt(0); }); s(0, 'RIFF'); v.setUint32(4, 36 + n, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); s(36, 'data'); v.setUint32(40, n, true); quiet = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); quiet.loop = true; quiet.setAttribute('playsinline', ''); }
   if (quiet.paused && cfg.on && !document.hidden) quiet.play().catch(() => {}); }
  function gesture(e) { if (dead) return; aloud(e); if (!A) { const C = window.AudioContext || window.webkitAudioContext; if (!C) { dead = true; return; } try { boot(ctx.audioCtx ??= new C()); } catch (e) { dead = true; console.warn('[sound]', e.message); return; } } if (A.state !== 'running') wake(); if (where || ctx.title?.where) menu(); }
@@ -243,7 +262,9 @@ export default function (ctx) {
  const xyz = p => Array.isArray(p) ? p : [p.x, p.y, p.z], far = p => hypot(p[0] - P.x, p[1] - P.y, p[2] - P.z);
  function blockedByHouse(p) {
  const a = here === 'out' ? [P.x, P.z] : exitP ? [exitP[0], exitP[2] + (exitP[2] < 6 ? -.8 : .8)] : [P.x, P.z]; let t0 = 0, t1 = 1; for (const [o, d, lo, hi] of [[a[0], p[0] - a[0], BLD.x0, BLD.x1], [a[1], p[2] - a[1], BLD.z0, BLD.z1]]) { if (abs(d) < 1e-6) { if (o <= lo || o >= hi) return false; continue; } const m = (lo - o) / d, n = (hi - o) / d; t0 = max(t0, min(m, n)); t1 = min(t1, max(m, n)); } return t0 < t1; }
- const through = v => { const n = v.node ?? nodeAt(...v.p), g = path[n] ?? .04; return n === 'out' && v.p[1] < 14 && blockedByHouse(v.p) ? g * .3 : g; };
+ // дача: стены дома глушат то, что по другую сторону; открытая дверь впускает двор
+ const yard = () => ctx.dacha?.here ? ctx.dacha.yard : null;
+ const through = v => { const D = yard(); if (D) return D.inside(P.x, P.y, P.z) === D.inside(...v.p) ? 1 : D.airy() ? .62 : .34; const n = v.node ?? nodeAt(...v.p), g = path[n] ?? .04; return n === 'out' && v.p[1] < 14 && blockedByHouse(v.p) ? g * .3 : g; };
  const setP = (n, p) => { if (n.positionX) p.forEach((v, i) => { n['position' + 'XYZ'[i]].value = v; }); else n.setPosition(...p); };
  function chain(v) {
  v.g = A.createGain(); v.lp = A.createBiquadFilter(); v.lp.Q.value = .3; v.pn = A.createPanner(); v.pn.panningModel = 'equalpower'; v.pn.distanceModel = 'inverse'; v.pn.refDistance = v.ref; v.pn.rolloffFactor = 1;
@@ -265,7 +286,7 @@ export default function (ctx) {
  const sky = (n, o) => hum(n, { node: 'out', ...o }), hum = (n, o) => voice(n, { bus: 'amb', ...o }), play = (name, o) => { const v = voice(name, o); return () => quit(v); };
  // постоянные источники: далёкие не держим
  const points = {}; function point(id, name, pos, o = {}) { return points[id] = { name, o: { bus: 'amb', ...o, pos, loop: true }, want: 0, v: null }; }
- function points1() { for (const q of Object.values(points)) { const t = { p: xyz(q.o.pos), node: q.o.node, gain: q.want * (q.o.gain ?? .3), ref: q.o.ref ?? 1.4 }, h = q.want ? heard(t) : 0; if (q.v && !q.v.on) q.v = null; if (q.v) { if (h < .0014) { quit(q.v, .3); q.v = null; } else q.v.gain = t.gain; } else if (h > .002) q.v = voice(q.name, { ...q.o, gain: t.gain }); } }
+ function points1() { for (const q of Object.values(points)) { const t = { p: xyz(q.o.pos), node: q.o.node, gain: q.want * (q.o.gain ?? .3), ref: q.o.ref ?? 1.4 }, h = q.want ? heard(t) : 0; if (q.v && !q.v.on) q.v = null; if (q.v) { if (h < .0014) { quit(q.v, .3); q.v = null; } else { q.v.gain = t.gain; if (q.v.pn && far(t.p) !== far(q.v.p)) { q.v.p = t.p; const n = q.v.pn; if (n.positionX) t.p.forEach((c, i) => n['position' + 'XYZ'[i]].setTargetAtTime(c, A.currentTime, .06)); else n.setPosition(...t.p); } } /* источник едет: звук едет с ним */ } else if (h > .002) q.v = voice(q.name, { ...q.o, gain: t.gain }); } }
  let nLoop = 0; const loop = (name, o = {}) => { const id = 'guest' + nLoop++; point(id, name, o.pos ?? [P.x, P.y, P.z], { bus: 'fx', ...o }).want = 1; return () => { const q = points[id]; if (q) { quit(q.v); delete points[id]; } }; };
  // вход для соседей
  const ins = new Map(); function at(pos) { gesture(); if (!N) return null; if (!pos) return N.fx; const p = xyz(pos), k = p.map(v => v.toFixed(1)).join(); let v = ins.get(k); if (!v) { v = { p, gain: /^(out|stair|shop)$/.test(nodeAt(...p)) ? 1 : 2.4, ref: 1.4, bus: 'fx', on: true }; const t = chain(v); v.g.gain.value = t * v.gain; ins.set(k, v); } return v.g; }
@@ -281,7 +302,23 @@ export default function (ctx) {
  let g = lerp(e.a, e.b, S(0, 1, e.k)); for (const q of gusts) { const t = T - q.t - (pan * q.dir + 1) * q.pass; if (t > 0) g += q.v * (1 - exp(-t / q.up)) * exp(-t / q.down); } return g; }
  function blow(c, dt) { if ((nextGust -= dt) < 0) { nextGust = 9 - 24 * Math.log(1 - random() * .95) * (1.2 - .5 * c); const dir = pick([-1, 1]); for (let i = 0, t = T, n = random() < .3 ? 2 : 1; i < n; i++, t += rr(1, 2.6)) gusts.push({ t, dir, v: rr(.25, .7) / (i + 1), up: rr(.9, 2), down: rr(3, 7), pass: rr(.4, 1.1) }); } while (gusts[0] && T - gusts[0].t > 30) gusts.shift(); }
  let G = 0, tone = 0; const LEAF = .07, CROWN = .08;
+ // двор дачи летом: ветер то есть, то нет, листва отвечает порывам, вокруг птицы, вдали петух, кукушка и собака, у цветов шмель
+ function yardAir(dt, D) {
+ const h = st.hour, c = st.clouds ?? .25, x = P.x, z = P.z, night = max(S(20.2, 22, h), S(5.4, 4.2, h)), day = 1 - night, dawn = 1 + .8 * S(9.5, 6, h), inn = D.inside(x, P.y, z), g = inn ? D.airy() ? .6 : .32 : 1; G = 1;
+ blow(c, dt); for (const [id, v] of [['leafL', .085], ['leafR', .085], ['crownL', .1], ['crownR', .1]]) setBed(id, v * (.42 + 2.1 * max(0, windy(id, beds[id].pan, dt) - .95)) * (1 - .4 * night), .15);
+ setBed('cityL', 0); setBed('cityR', 0); setBed('cricketL', .06 * night); setBed('cricketR', .05 * night); setBed('hopper', .028 * S(9.5, 11.5, h) * S(20.5, 19, h) * (1 - .6 * c));
+ to(N.out.gain, g, .4); to(N.wall.frequency, inn ? D.airy() ? 5200 : 1300 : 18000, .4); to(N.pan.pan, 0, .2); if (tone) { tone = 0; to(N.echoFx.gain, 0, .3); to(N.echoAmb.gain, 0, .3); }
+ points.icebox.want = inn ? 1 : 0; const may = r => random() < r * dt / 60, round = (a, b, y0, y1) => { const q = random() * TAU, r = rr(a, b); return [x + cos(q) * r, rr(y0, y1), z + sin(q) * r]; };
+ if (may(13 * day * dawn)) sky(pick(['tit', 'sparrow', 'sparrow', 'finch', 'finch', 'blackbird']), { pos: round(10, 28, 3, 9), gain: rr(.1, .2), ref: 5, rate: rr(.93, 1.07) });
+ if (may(3 * day)) { const p = round(14, 26, 5, 9); for (let i = 0, n = pick([1, 2, 3]); i < n; i++) sky('coo', { pos: p, gain: .3, ref: 6, rate: .97, delay: i * 2.4 }); }
+ if (may(1.6 * day * S(16, 18, h) + .5 * day)) { const a = round(20, 34, 16, 26); for (let i = 0; i < 2; i++) sky('swift', { pos: a, to: [2 * x - a[0], a[1], 2 * z - a[2]], time: 2.6, gain: .12, ref: 8, rate: rr(.95, 1.08), delay: i * .3 }); }
+ if (may(.35 * day * dawn)) { const p = round(60, 80, 8, 12); for (let i = 0, n = 3 + random() * 6 | 0; i < n; i++) sky('cuckoo', { pos: p, gain: .5, ref: 14, delay: i * 1.35 }); }
+ if (may(.4 * day * dawn)) sky('rooster', { pos: round(50, 75, 1, 2), gain: .42, ref: 12, rate: rr(.94, 1.04) });
+ if (may(.45)) { const p = round(45, 70, 1, 2); for (let i = 0, n = 2 + random() * 5 | 0; i < n; i++) sky('bark', { pos: p, gain: .4, ref: 12, rate: .82, delay: i * rr(.38, .6) }); }
+ if (!inn && may(1.8 * day * S(8, 10, h))) { const s = pick([-1, 1]), y = rr(.8, 1.6); sky('bee', { pos: [x - s * 5, y, z + rr(-2, 2)], to: [x + s * 6, y + .5, z + rr(-2, 2)], time: rr(3, 5), loop: true, gain: .12, ref: 1, rate: rr(.85, 1.2) }); }
+ }
  function outside(dt) {
+ { const D = yard(); if (D) return yardAir(dt, D); points.icebox.want = 0; }
  const h = st.hour, c = st.clouds ?? .25, x = P.x, z = P.z, night = max(S(20.2, 22, h), S(5.4, 4.2, h)), day = 1 - night;
  G = max(S(-46, -88, z), S(BLD.x1 + 11, BLD.x1 + 31, x) * S(16, -4, z)); const street = S(12, 17, z) * (1 - G), trees = .55 + .35 * S(10, -10, z) + .4 * G, wind = (.85 + .45 * c) * (1 - .35 * night);
  blow(c, dt); for (const [id, v] of [['leafL', LEAF], ['leafR', LEAF], ['crownL', CROWN], ['crownR', CROWN]]) setBed(id, v * trees * wind * windy(id, beds[id].pan, dt), .12);
@@ -303,6 +340,7 @@ export default function (ctx) {
  // фон квартиры и подъезда
  const C = [3.8, YF + 1, 3.3]; // холодильник в нише
  point('fridge', 'fridge', C, { gain: .13, ref: .9 }); point('clock', 'clock', [4.1, YF + 1.93, 1.02], { gain: .05, ref: 1 }); point('aqua', 'aqua', [5.69, YF + 1.1, 6.35], { gain: .14, ref: .9 }); point('gas', 'gas', [2.4, YF + .95, .9], { gain: .22, ref: 1, bus: 'fx' }); point('tv', 'tv', [6.7, YF + .9, 1.3], { gain: .5, ref: 1.1, bus: 'fx' });
+ point('icebox', 'fridge', [-1200 + 3.75, 1.2, -1200 - 9.35], { gain: .1, ref: .9 }); // холодильник на даче
  for (let i = 0; i < 2; i++) point('lamp' + i, 'hum', [0, i ? 3.3 : YF + 2.44, 5.78], { gain: .012, ref: 1.2, node: 'stair' });
  const find = re => ctx.interactables.find(i => re.test(txt(i))); const got = {}; const watch = (k, re, on) => { const i = got[k] ??= find(re); return i && on.test(txt(i)) ? i : null; };
  if (Q) { [.2, .8].forEach((k, i) => point('cold' + i, 'fridge', [lerp(Q.x0, Q.x1, k), 1, Q.z0 + .6], { gain: .14, ref: 1.8, rate: 1.06 - i * .1 })); point('tubes', 'hum', [lerp(Q.x0, Q.x1, .5), 2.4, 10], { gain: .008, ref: 2.5 }); }
@@ -340,14 +378,15 @@ export default function (ctx) {
  // Mini за рулём (src/drive.js): мотор, шины, удар, радио
  const car = {}; let carT = -9, radio = null, tuning = false, radioT = 3, station = '';
  function part(id, name, g, rate) { let v = car[id]; if (v && !v.on) v = null; if (g < .003) { if (v) quit(v, .1); car[id] = null; return; } v ??= voice(name, { gain: 0, loop: true, bus: 'car' }); car[id] = v; if (!v) return; to(v.g.gain, g, .07); if (rate) to(v.src.playbackRate, rate, .05); }
- function driving(dt) { const d = ctx.drive, on = !!d?.on;
+ let kiaOn = false; const kia = () => { const c = ctx.dacha?.here && !ctx.dacha.trip?.on && ctx.dacha.yard?.ride?.car, on = !!c?.on; if (on && !kiaOn) { carT = T; voice('starter', { gain: .2, bus: 'car', delay: .3 }); } else if (!on && kiaOn && ctx.dacha?.here) voice('stall', { gain: .16, bus: 'car' }); kiaOn = on; return on ? c : null; }; // старый седан на даче: dacha-ride.js
+ function driving(dt) { const old = kia(), d = ctx.drive?.on ? ctx.drive : old ? old.motor : ctx.drive, on = !!d?.on;
  if (!on) { for (const k in car) if (car[k]) { quit(car[k], .08); car[k] = null; } if (radio) { to(radio.g.gain, 0, .1); radio.s.stop(A.currentTime + .6); radio = null; } radioT = 3; return; }
  const v = abs(d.speed ?? 0), n = cl(d.rpm ?? 0), gas = cl(d.gas ?? 0), slip = cl(d.slip ?? 0), f = lerp(28, 165, n), hi = S(.28, .55, n), e = (.24 + .2 * gas + .22 * n) * S(.75, 1.2, T - carT), soft = /ground|grass/.test(d.kind), go = S(.3, 16, v);
  to(N.car.frequency, d.inside ? 1500 : 16000, .15);
  part('lo', 'engLow', e * cos(hi * PI / 2) * 1.05, f / 45); part('hi', 'engHigh', e * sin(hi * PI / 2) * .8, f / 120);
  part('tyre', 'tyre', go * (soft ? .16 : d.kind === 'pave' ? .4 : .3), .75 + .025 * min(v, 25)); part('gravel', 'gravel', S(.2, 9, v) * (d.kind === 'ground' ? .42 : soft ? .22 : 0) * (1 + slip), .75 + .02 * min(v, 25));
  part('squeal', 'squeal', soft ? 0 : S(.25, .9, slip) * S(1, 4, v) * .3, .92 + .16 * slip);
- if (radio) to(radio.g.gain, d.inside ? .2 : .06, .3); else if (!tuning && !M.v && !M.busy && cfg.music > .01 && (radioT -= dt) < 0) { tuning = true; station = pick(Object.keys(TUNES).filter(k => k !== station)); voice('static', { bus: 'mus', gain: d.inside ? .05 : .015 });
+ if (radio) to(radio.g.gain, d.inside ? .2 : .06, .3); else if (!old && !tuning && !M.v && !M.busy && cfg.music > .01 && (radioT -= dt) < 0) { tuning = true; station = pick(Object.keys(TUNES).filter(k => k !== station)); voice('static', { bus: 'mus', gain: d.inside ? .05 : .015 });
  record(station).then(b => { if (!ctx.drive?.on || !N) return; const s = A.createBufferSource(), h = A.createBiquadFilter(), l = A.createBiquadFilter(), g = A.createGain(); h.type = 'highpass'; h.frequency.value = 330; l.frequency.value = 2600; g.gain.value = 0; s.buffer = b; s.playbackRate.value = 1.12; s.connect(h).connect(l).connect(g).connect(N.mus); s.start(); live.add(s); radio = { s, g }; s.onended = () => { g.disconnect(); live.delete(s); if (radio?.s === s) { radio = null; radioT = rr(2, 6); } }; }).catch(x => { console.warn('[sound] радио', x.message); radioT = 60; }).finally(() => { tuning = false; }); } }
  ctx.on('drive', e => { const o = (g, x) => ({ gain: g, bus: 'car', ...x }); if (e === 'in') { carT = T; voice('shut', o(.22, { rate: 1.1 })); voice('starter', o(.2, { delay: .35 })); } else if (e === 'out') { voice('stall', o(.16)); voice('latch', o(.1, { delay: .5 })); voice('shut', o(.22, { delay: .95, rate: 1.1 })); }
  else if (e === 'bump') { const h = cl(ctx.drive?.hit ?? .4); if (h < .03) return; voice('thump', o(.12 + .4 * h, { rate: 1.1 })); voice('shut', o(.05 + .16 * h, { rate: .75 })); if (h > .5) voice('metal', o(.1 * h, { rate: 1.3 })); } else if (e === 'horn') voice('horn', o(.14)); });
@@ -355,7 +394,7 @@ export default function (ctx) {
  // шаги, прыжки
  let gone = 0, foot = 0, air = false, vy = 0, scr = false;
  const bounce = () => ctx.surfaces.find(s => s.bouncy && !s.off && P.x > s.x0 && P.x < s.x1 && P.z > s.z0 && P.z < s.z1 && abs((s.y ?? 0) - P.foot) < .25);
- const KIND = { pave: 'concrete', ground: 'ground', grass: 'grass', asphalt: 'asphalt' };
+ const KIND = { wood: 'wood', pave: 'concrete', ground: 'ground', grass: 'grass', asphalt: 'asphalt' };
  function floorAt(x, y, z) { const n = nodeAt(x, y + .1, z); if (n === 'stair') return 'concrete'; if (/balcony|shop/.test(n)) return 'tile'; if (n !== 'out') return ROOMS.find(r => r.id === n)?.floor === 'tile' ? 'tile' : 'wood';
  return KIND[ctx.groundKind?.(x, z)] ?? 'ground'; }
  const LOUD = { wood: .11, tile: .1, concrete: .13, asphalt: .078, grass: .064, ground: .075, soft: .1 }, SOFT = /asphalt|grass|ground/;

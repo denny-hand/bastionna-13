@@ -635,7 +635,7 @@ export default function (ctx) {
     if (Math.abs(tgt - inside) < .002) inside = tgt;
     const er = mode === 'flat' && p.z > 0 ? roomAt(p) : null, et = er ? eyeOf[roomIndex(er.part ?? er.id)] : 1; eye = frame < 3 ? et : eye + (et - eye) * Math.min(1, dt * 2);
     renderer.toneMappingExposure = lerp(expOut, expIn * eye, inside); const out = 1 - inside, od = out * dayK;
-    sunA.color.copy(sunC); sunA.intensity = sunI; U.uSunA.value.copy(sunC).multiplyScalar(sunI); sun.intensity = sunI * (1 + .35 * od); sun.color.copy(sunC); sun.color.g *= 1 - .05 * od; sun.color.b *= 1 - .20 * od; sky.material.uniforms.uFresh.value = od; scene.fog.density = fogIn * (1 - .4 * dayK * (1 - out) + .6 * od);
+    sunA.color.copy(sunC); sunA.intensity = sunI; U.uSunA.value.copy(sunC).multiplyScalar(sunI); sun.intensity = sunI * (1 + .35 * od); sun.color.copy(sunC); sun.color.g *= 1 - .05 * od; sun.color.b *= 1 - .20 * od; sky.material.uniforms.uFresh.value = od; scene.fog.density = fogIn * (1 - .4 * dayK * (1 - out) + .6 * od) * (ctx.fogK ?? 1);
     hemi.color.copy(hemiC).lerp(hemiB, out); hemi.groundColor.copy(hemiG).lerp(hemiD, out); // вид за окном: из глубины комнаты чуть пересвечен, у самого окна глаз уже привык к улице
     let wd = 9; if (mode === 'flat') for (const W of U.uWinP.value) wd = Math.min(wd, W.distanceTo(p));
     viewK = mode === 'flat' ? 1 + (lerp(-.55, .2, sst(wd, .6, 4)) * (1 - .6 * cover)) * dayK * sst(inside, .45, 1) : 1;
