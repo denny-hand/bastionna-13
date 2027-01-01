@@ -47,9 +47,9 @@ function wrench() { const u = PX, D = 5, geo = [], ex = sh => new THREE.ExtrudeG
 
 export async function load(ctx, Figure) {
   const S = await inflate(DATA), P = {}; Object.keys(RIG.parts).forEach((k, i) => { P[k] = unpack(RIG.parts[k], S.slice(i * 5, i * 5 + 5), RIG.box); });
-  const sets = [join([P.head, P.day]), join([P.head, P.work])], own = { in: material(true), out: material(false) }, tool = wrench();
+  const sets = [join([P.head, P.day, P.shoe]), join([P.head, P.work, P.shoe])], own = { in: material(true), out: material(false) }, tool = wrench();
   class Natasha extends Figure {
-    constructor(look, foot) { super(ctx, { ...look, height: 1.67, alt: {}, rig: BN, sets }, own, foot); // 1.67: масштаб сетки, с каблуками и волосами выходит рост из LOOKS
+    constructor(look, foot) { super(ctx, { ...look, height: 1.67, alt: {}, rig: BN, sets }, own, foot); // 1.67: масштаб сетки, с кроссовками и волосами выходит рост из LOOKS
       this.own = own; this.lod = ctx.lean ? 3 : 1; this.day = true; const w = new THREE.Matrix4().makeScale(this.k, this.k, this.k); this.mesh.skeleton.boneInverses = BIND.map(b => w.clone().multiply(b).invert()); this.hip = HIP;
       const k = this.key = new THREE.Mesh(tool, own.out); k.name = 'friend:key'; k.position.set(13 * PX, -47 * PX, 0); k.visible = false; this.b[21].add(k); }
     wear(day) { super.wear(day); this.day = day; }
