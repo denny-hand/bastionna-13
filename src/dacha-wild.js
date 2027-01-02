@@ -8,7 +8,7 @@ const { sin, cos, PI, hypot, random, floor } = Math, V = (x = 0, y = 0, z = 0) =
 const KIND = [ // имя, шляпка, ножка, размер, съедобный
   ['a porcini', '#7a4a26', '#eadcc0', 1.15, 1], ['a chanterelle', '#e8a12c', '#efb850', .8, 1], ['a birch bolete', '#a5633a', '#e4e0d6', 1, 1], ['a fly agaric', '#c8261c', '#f4f0e6', 1.1, 0]];
 const SHELF = [9.45, 6.08], G5 = GLADES[4], FIND = [ // где лежит, что это
-  ['a glass marble', (OLD ? [17.6, -28.2] : [15.3, -25.9]), 'The kind you could trade for anything in second grade'], ['a horseshoe', [44.5, -30], 'It was lying on the road. So it is lucky'],
+  ['a glass marble', (OLD ? [17.6, -28.2] : [17.7, -23.9]), 'The kind you could trade for anything in second grade'], ['a horseshoe', [44.5, -30], 'It was lying on the road. So it is lucky'],
   ['a tin soldier', [-31, 1.9], 'One arm is missing. Still on duty'], ['a little bell', [54, -98], 'Somewhere a goat is walking in silence'],
   ['an old watch', [MX + 48, MZ - warp(-50, top(-50) - .5) + 3], 'It stopped at ten to five. Tea time'], ['a kopek from 1961', south(16, 6.4), 'Two glasses of soda water, no syrup'],
   ['a brass key', [MX - G5[0] + 3, MZ - G5[1] + 2], 'Nobody in the village knows the door'], ['a whistle', south(-64, 19.5), 'The bike guard has been looking for it since 1988']];

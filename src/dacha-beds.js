@@ -4,7 +4,7 @@ import { OLD } from './dacha-which.js';
 import * as THREE from 'three';
 import { share } from './dacha-fire.js';
 const { sin, cos, PI, min, max, hypot, random } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), T = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1));
-export const BEDS = (OLD ? [[14.05, -31.5], [15.55, -31.5], [17.05, -31.5]] : [[10.7, -9], [12.2, -9], [13.7, -9]]); const AT = BEDS, W = .5, L = 1.05, DRY = 150, KIND = [null, ['Radishes', 'radish', 200], ['Carrots', 'carrot', 300], ['Strawberries', 'berries', 400]], N = 15, KEY = 'dacha.beds';
+export const BEDS = (OLD ? [[14.05, -31.5], [15.55, -31.5], [17.05, -31.5]] : [[12.5, -26.4], [14, -26.4], [15.5, -26.4]]); const AT = BEDS, W = .5, L = 1.05, DRY = 150, KIND = [null, ['Radishes', 'radish', 200], ['Carrots', 'carrot', 300], ['Strawberries', 'berries', 400]], N = 15, KEY = 'dacha.beds';
 export default function beds(ctx, J) {
   const { OX, OZ, root, ground, mt } = J, p = ctx.player, B = AT.map(() => ({ c: 0, g: 0, w: 0 })), snd = (n, g, r = 1) => ctx.sound?.play?.(n, { gain: g, rate: r });
   const grow = (q, dt) => { const t = min(dt, q.w * DRY); q.w = max(0, q.w - dt / DRY); if (q.c && q.g < 1) q.g = min(1, q.g + t / KIND[q.c][2]); };
