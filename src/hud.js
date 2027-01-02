@@ -267,7 +267,8 @@ export default function (ctx) {
   function show(L, must) { const X = [p.x, ...L.map(m => m.x)], Z = [p.z, ...L.map(m => m.z)], a = Math.min(...X), b = Math.max(...X), u = Math.min(...Z), v = Math.max(...Z), low = H < 480 ? 112 : 190, top = H < 480 ? 76 : 100; if (!must && L.every(m => sx(m.x) > 30 && sx(m.x) < W - 30 && sz(m.z) > top && sz(m.z) < H - low)) return; view.k = Math.max(.45, Math.min(6, (W - 90) / Math.max(20, b - a), (H - top - low) / Math.max(20, v - u))); view.x = (a + b) / 2; view.z = (u + v) / 2 + (low - top) / 2 / view.k; keep(); }
   const me = () => { view.x = p.x; view.z = p.z; view.k = DA() ? 2 : inFlat() ? Math.min(46, innerWidth / 10, innerHeight / 14) : 3.4; keep(); };
   function tapMap(X, Y) {
-    const x = view.x + (X - W / 2) / view.k, z = view.z + (Y - H / 2) / view.k, hit = DA() ? marks(1, view.k).filter(m => m.icon !== 'pin').map(m => [Math.hypot(sx(m.x) - X, sz(m.z) - Y), m]).sort((a, b) => a[0] - b[0])[0] : null; // попал в значок: метка встаёт точно на него
+    const x = view.x + (X - W / 2) / view.k, z = view.z + (Y - H / 2) / view.k; if (DA()?.tap(x, z, 14 / view.k)) return;
+    const hit = DA() ? marks(1, view.k).filter(m => m.icon !== 'pin').map(m => [Math.hypot(sx(m.x) - X, sz(m.z) - Y), m]).sort((a, b) => a[0] - b[0])[0] : null; // попал в значок: метка встаёт точно на него
     const heap = hit?.[0] < 24 && pile.find(P => P.L.some(m => m.x === hit[1].x && m.z === hit[1].z)); if (heap && view.k < 6) { zoomAt(Math.max(1.6, Math.min(6 / view.k, 40 / (view.k * Math.max(1, ...heap.L.map(m => Math.hypot(m.x - heap.o.x, m.z - heap.o.z)))))), X, Y); return; } // куча значков: приближаем, пока не разойдутся
     pin = pin && Math.hypot(sx(pin.x) - X, sz(pin.z) - Y) < 22 ? null : hit?.[0] < 24 ? { x: hit[1].x, z: hit[1].z, name: hit[1].name } : { x, z }; key = ''; legend(); draw();
   }

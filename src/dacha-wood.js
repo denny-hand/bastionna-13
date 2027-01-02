@@ -1,6 +1,6 @@
 // ДАЧА, жизнь соснового леса: белки, дятел, ёжик под вечер, кукушка; на земле замшелые брёвна, валуны, пни, муравейники.
 // Сами деревья, трава, шишки и мох в dacha-land.js. Соседям: wood(ctx, J) → { step(dt), squirrels, pecker, hog }.
-// Белка скачет по земле, замирает столбиком и грызёт; подойдёшь или прибежит Дуня: взлетает по сосне винтом и прячется в кроне.
+// Белка скачет по земле, замирает столбиком и грызёт; подойдёшь или прибежит Буся: взлетает по сосне винтом и прячется в кроне.
 import * as THREE from 'three';
 import { flat, height, zone, toPath, glade, edge, LIM } from './dacha-map.js';
 const { sin, cos, PI, min, max, abs, hypot, atan2, exp, random } = Math, TAU = PI * 2, rr = (a, b) => a + random() * (b - a), pick = a => a[random() * a.length | 0], wrap = a => a - TAU * Math.round(a / TAU), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
